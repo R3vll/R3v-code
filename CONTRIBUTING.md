@@ -1,6 +1,6 @@
-# Contributing to Alphacode
+# Contributing to R3v-code
 
-Thanks for helping make Alphacode better! This guide keeps contributions fast,
+Thanks for helping make R3v-code better! This guide keeps contributions fast,
 predictable, and mergeable.
 
 ## Quick start

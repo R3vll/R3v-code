@@ -192,10 +192,10 @@ fn ps_quote(input: &str) -> String {
 #[cfg(test)]
 fn ps_dir_expr(dir: &str, last_dir_file: &str, last_repo_file: &str) -> String {
     match dir {
-        "$HOME" => "(Resolve-AlphacodeDir $null)".to_string(),
-        "$LAST_DIR" => format!("(Resolve-AlphacodeDir {})", ps_quote(last_dir_file)),
-        "$LAST_REPO" => format!("(Resolve-AlphacodeDir {})", ps_quote(last_repo_file)),
-        path => format!("(Resolve-AlphacodeFixedDir {})", ps_quote(path)),
+        "$HOME" => "(Resolve-R3v-codeDir $null)".to_string(),
+        "$LAST_DIR" => format!("(Resolve-R3v-codeDir {})", ps_quote(last_dir_file)),
+        "$LAST_REPO" => format!("(Resolve-R3v-codeDir {})", ps_quote(last_repo_file)),
+        path => format!("(Resolve-R3v-codeFixedDir {})", ps_quote(path)),
     }
 }
 
@@ -226,7 +226,7 @@ pub(crate) fn render_windows_listener_ps1(
         let id = 0x4A00 + index; // "J" namespace
         let label = display_windows_hotkey(entry);
         registrations.push_str(&format!(
-            "Register-AlphacodeHotkey -Id 0x{id:X} -Mods 0x{mods:X} -Vk 0x{vk:X} -Label {label}\n",
+            "Register-R3v-codeHotkey -Id 0x{id:X} -Mods 0x{mods:X} -Vk 0x{vk:X} -Label {label}\n",
             label = ps_quote(&format!("{label} ({})", entry.label)),
         ));
         let dir_expr = ps_dir_expr(&entry.dir, last_dir_file, last_repo_file);
@@ -277,7 +277,7 @@ $MOD_NOREPEAT = 0x4000
 $WM_HOTKEY = 0x0312
 $script:RegisteredIds = @()
 
-function Register-AlphacodeHotkey {{
+function Register-R3v-codeHotkey {{
     param([int]$Id, [uint32]$Mods, [uint32]$Vk, [string]$Label)
     if ([HotKeyHelper]::RegisterHotKey([IntPtr]::Zero, $Id, $Mods -bor $MOD_NOREPEAT, $Vk)) {{
         $script:RegisteredIds += $Id
@@ -287,7 +287,7 @@ function Register-AlphacodeHotkey {{
 }}
 
 # Resolve a dynamic launch dir from a tracking file, falling back to $HOME.
-function Resolve-AlphacodeDir {{
+function Resolve-R3v-codeDir {{
     param([string]$File)
     if ($File) {{
         try {{
@@ -299,7 +299,7 @@ function Resolve-AlphacodeDir {{
 }}
 
 # A baked absolute dir, falling back to $HOME when it no longer exists.
-function Resolve-AlphacodeFixedDir {{
+function Resolve-R3v-codeFixedDir {{
     param([string]$Dir)
     if ($Dir -and (Test-Path -LiteralPath $Dir -PathType Container)) {{ return $Dir }}
     return $env:USERPROFILE
@@ -429,17 +429,17 @@ mod tests {
         .unwrap();
 
         // Three registrations with distinct ids.
-        assert_eq!(script.matches("Register-AlphacodeHotkey").count(), 3 + 1); // 3 calls + fn def
+        assert_eq!(script.matches("Register-R3v-codeHotkey").count(), 3 + 1); // 3 calls + fn def
         assert!(script.contains("-Id 0x4A00"));
         assert!(script.contains("-Id 0x4A01"));
         assert!(script.contains("-Id 0x4A02"));
 
         // Fixed dir, home fallback, and dynamic repo file all present.
         assert!(script.contains("Win+Shift+F23"));
-        assert!(script.contains("Resolve-AlphacodeFixedDir 'C:\\Users\\u\\r3v_code'"));
-        assert!(script.contains("Resolve-AlphacodeDir $null"));
+        assert!(script.contains("Resolve-R3v-codeFixedDir 'C:\\Users\\u\\r3v_code'"));
+        assert!(script.contains("Resolve-R3v-codeDir $null"));
         assert!(
-            script.contains("Resolve-AlphacodeDir 'C:\\Users\\u\\.r3v_code\\hotkey\\last_repo'")
+            script.contains("Resolve-R3v-codeDir 'C:\\Users\\u\\.r3v_code\\hotkey\\last_repo'")
         );
 
         // Self-dev entry passes the subcommand; others do not.

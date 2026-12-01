@@ -1,6 +1,6 @@
 # Configuration
 
-Alphacode stores durable data outside the project. On Linux and macOS the
+R3v-code stores durable data outside the project. On Linux and macOS the
 default root is `~/.r3v_code/`. On Windows it is `%USERPROFILE%/.r3v_code/`.
 Set `R3V_CODE_HOME` to override this root on any platform. The root contains
 `config.toml`, `sessions/`, and `logs/`. Runtime sockets can use a separate root.
@@ -54,7 +54,7 @@ environment variable at use time, never persisted to disk.
 ## Per-project overrides
 
 Drop an `AGENTS.md` file in your project's working directory to add
-project-specific guidance. Alphacode reads it on every session start and
+project-specific guidance. R3v-code reads it on every session start and
 injects the contents into the system prompt as a `## Project Agents` section.
 
 Prepend `@/path/to/file.md` to reference additional files.
@@ -62,7 +62,7 @@ Prepend `@/path/to/file.md` to reference additional files.
 ## Sessions are crash-safe
 
 Every message, every tool call, every checkpoint is persisted to disk
-synchronously as it happens. Killing Alphacode with `Ctrl+C`, dropping your
+synchronously as it happens. Killing R3v-code with `Ctrl+C`, dropping your
 SSH connection, or a kernel panic all leave the session in a `Crashed`
 state — never a corrupted one. Resume with `r3v_code --resume`.
 

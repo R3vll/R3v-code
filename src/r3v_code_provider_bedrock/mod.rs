@@ -134,7 +134,7 @@ impl BedrockProvider {
         if let Some(profile) = profile {
             // Pin the credential provider itself, not just the profile name.
             // The default AWS chain checks process-wide AWS_ACCESS_KEY_ID first,
-            // which could otherwise override an explicit Alphacode Bedrock profile.
+            // which could otherwise override an explicit R3v-code Bedrock profile.
             if let Some(credentials) = Self::credentials_from_aws_login_profile(&profile).await {
                 loader = loader.credentials_provider(credentials);
             } else {

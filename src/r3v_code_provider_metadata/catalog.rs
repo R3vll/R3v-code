@@ -767,12 +767,12 @@ pub const R3V_CODE_LOGIN_PROVIDER: LoginProviderDescriptor = LoginProviderDescri
     id: "r3v_code",
     display_name: "R3v-code Subscription",
     auth_kind: LoginProviderAuthKind::ApiKey,
-    auth_state_key: LoginProviderAuthStateKey::Alphacode,
+    auth_state_key: LoginProviderAuthStateKey::R3v-code,
     auth_status_method: "API key",
     aliases: &["subscription", "r3v_code-subscription"],
     menu_detail: "curated r3v_code subscription models",
     recommended: false,
-    target: LoginProviderTarget::Alphacode,
+    target: LoginProviderTarget::R3v-code,
     order: LoginProviderSurfaceOrder::new(Some(3), Some(3), Some(3), Some(3), Some(3)),
 };
 

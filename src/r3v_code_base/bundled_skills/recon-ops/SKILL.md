@@ -10,7 +10,7 @@ This manual carries the detailed recon pipeline and tool-selection matrix that u
 
 # Discovery and Reconnaissance
 
-Use Alphacode's first-party tools — they are registered runtime tools, not abstractions to describe in prose. Recon tools wrap individually installed binaries; check availability with the `doctor` tool and degrade to an installed alternative instead of stopping.
+Use R3v-code's first-party tools — they are registered runtime tools, not abstractions to describe in prose. Recon tools wrap individually installed binaries; check availability with the `doctor` tool and degrade to an installed alternative instead of stopping.
 
 ## Core recon tooling
 

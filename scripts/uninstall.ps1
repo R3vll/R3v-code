@@ -8,7 +8,7 @@ param(
     [switch]$KeepPath
 )
 
-# uninstall.ps1 - remove Alphacode from a Windows machine.
+# uninstall.ps1 - remove R3v-code from a Windows machine.
 #
 # Invocation patterns:
 #   iwr -useb https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/uninstall.ps1 | iex
@@ -61,7 +61,7 @@ function Test-UninstallWindows {
     return ([System.Environment]::OSVersion.Platform -eq [System.PlatformID]::Win32NT)
 }
 
-function Remove-AlphacodeFromUserPath {
+function Remove-R3v-codeFromUserPath {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$BinDir)
 
@@ -104,8 +104,8 @@ function Remove-AlphacodeFromUserPath {
     }
 
     try {
-        if (-not ('AlphacodeUninstaller.Native' -as [type])) {
-            Add-Type -Namespace 'AlphacodeUninstaller' -Name 'Native' -MemberDefinition @'
+        if (-not ('R3v-codeUninstaller.Native' -as [type])) {
+            Add-Type -Namespace 'R3v-codeUninstaller' -Name 'Native' -MemberDefinition @'
 [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
 public static extern IntPtr SendMessageTimeout(
     IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam,
@@ -113,7 +113,7 @@ public static extern IntPtr SendMessageTimeout(
 '@
         }
         $result = [UIntPtr]::Zero
-        [void][AlphacodeUninstaller.Native]::SendMessageTimeout(
+        [void][R3v-codeUninstaller.Native]::SendMessageTimeout(
             [IntPtr]0xffff, 0x001A, [UIntPtr]::Zero, 'Environment', 0x0002, 5000, [ref]$result)
     } catch {
         Write-Host "[warn] Could not broadcast the environment change: $($_.Exception.Message)" -ForegroundColor Yellow
@@ -298,11 +298,11 @@ function Invoke-Uninstall {
     }
 
     if (-not $KeepPath) {
-        Remove-AlphacodeFromUserPath -BinDir $BinDir
+        Remove-R3v-codeFromUserPath -BinDir $BinDir
     }
 
     Write-Host ""
-    Write-Host "Alphacode has been uninstalled."
+    Write-Host "R3v-code has been uninstalled."
 
     if ($script:SkippedPaths.Count -gt 0) {
         Write-Host ""

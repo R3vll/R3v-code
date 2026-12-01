@@ -123,7 +123,7 @@ pub fn fingerprint_enabled() -> bool {
 /// Log a privacy-preserving fingerprint of the provider-specific prompt payload.
 ///
 /// `payload` should be the prompt/cache-relevant request shape after provider-specific
-/// normalization, not the high-level Alphacode message list. Do not include volatile transport
+/// normalization, not the high-level R3v-code message list. Do not include volatile transport
 /// IDs unless they are intentionally part of the cache key. `items` should be the ordered
 /// provider-visible message/content array so prefix drift can be diagnosed by index.
 ///

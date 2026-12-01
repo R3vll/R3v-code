@@ -67,7 +67,7 @@ processes can still send requests while the current session is idle.
 
 ## Measure a real run
 
-Enable before starting a fresh Alphacode process (including its daemon). Use a
+Enable before starting a fresh R3v-code process (including its daemon). Use a
 fresh directory for each measured run:
 
 ```powershell

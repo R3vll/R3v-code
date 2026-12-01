@@ -1,9 +1,9 @@
-//! Native SessionStart integrations for reminding users about Alphacode's global
+//! Native SessionStart integrations for reminding users about R3v-code's global
 //! launch shortcut when they open another coding CLI.
 //!
 //! Claude Code and Codex both expose lifecycle hooks. Using those hooks is more
 //! reliable and substantially less invasive than polling the process table or
-//! intercepting shell commands. The hook invokes a hidden, fast Alphacode command;
+//! intercepting shell commands. The hook invokes a hidden, fast R3v-code command;
 //! this module then applies a cooldown and sends a local desktop notification.
 
 use super::{LAUNCH_HOTKEY_LEARNED_USES, SetupHintsState, active_primary_launch_hotkey};
@@ -106,11 +106,11 @@ pub(super) fn maybe_notify(source: &str) -> Result<()> {
     state.save()?;
 
     let body = format!(
-        "{} is open. Press {} anytime to launch Alphacode.",
+        "{} is open. Press {} anytime to launch R3v-code.",
         source.label(),
         display
     );
-    send_desktop_notification("Alphacode shortcut", &body);
+    send_desktop_notification("R3v-code shortcut", &body);
     Ok(())
 }
 
@@ -300,7 +300,7 @@ fn trusted_r3v_code_executable() -> Result<PathBuf> {
         }
     }
 
-    std::env::current_exe().context("resolving the Alphacode executable for lifecycle hooks")
+    std::env::current_exe().context("resolving the R3v-code executable for lifecycle hooks")
 }
 
 fn quote_hook_executable(path: &Path) -> String {
@@ -359,7 +359,7 @@ fn send_desktop_notification(title: &str, body: &str) {
              [Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom,ContentType=WindowsRuntime]>$null;\
              $xml=New-Object Windows.Data.Xml.Dom.XmlDocument;\
              $xml.LoadXml(\"<toast><visual><binding template='ToastGeneric'><text>$title</text><text>$body</text></binding></visual></toast>\");\
-             [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('Alphacode').Show([Windows.UI.Notifications.ToastNotification]::new($xml))",
+             [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('R3v-code').Show([Windows.UI.Notifications.ToastNotification]::new($xml))",
             ps_quote(title),
             ps_quote(body)
         );
@@ -517,8 +517,8 @@ mod tests {
     #[test]
     fn unix_hook_executable_quoting_handles_spaces_and_single_quotes() {
         assert_eq!(
-            quote_hook_executable(Path::new("/tmp/Alphacode's bin/r3v_code")),
-            "'/tmp/Alphacode'\\''s bin/r3v_code'"
+            quote_hook_executable(Path::new("/tmp/R3v-code's bin/r3v_code")),
+            "'/tmp/R3v-code'\\''s bin/r3v_code'"
         );
     }
 }

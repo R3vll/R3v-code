@@ -95,13 +95,13 @@ struct SearchInput {
     /// Restrict to sessions updated/messages at or before this RFC3339 timestamp or YYYY-MM-DD date.
     #[serde(default)]
     before: Option<String>,
-    /// Restrict Alphacode sessions by saved/bookmarked flag.
+    /// Restrict R3v-code sessions by saved/bookmarked flag.
     #[serde(default)]
     saved: Option<bool>,
-    /// Restrict Alphacode sessions by debug flag.
+    /// Restrict R3v-code sessions by debug flag.
     #[serde(default)]
     debug: Option<bool>,
-    /// Restrict Alphacode sessions by canary flag.
+    /// Restrict R3v-code sessions by canary flag.
     #[serde(default)]
     canary: Option<bool>,
     /// Restrict source: r3v_code, claude, codex, pi, opencode, cursor, or all.
@@ -119,7 +119,7 @@ struct SearchInput {
     /// Bound the number of recent sessions scanned per source.
     #[serde(default)]
     max_scan_sessions: Option<i64>,
-    /// Scan every available Alphacode session instead of the recent indexed subset.
+    /// Scan every available R3v-code session instead of the recent indexed subset.
     #[serde(default)]
     exhaustive: Option<bool>,
 }
@@ -353,15 +353,15 @@ impl Tool for SessionSearchTool {
                 },
                 "saved": {
                     "type": "boolean",
-                    "description": "Restrict Alphacode sessions by saved/bookmarked flag."
+                    "description": "Restrict R3v-code sessions by saved/bookmarked flag."
                 },
                 "debug": {
                     "type": "boolean",
-                    "description": "Restrict Alphacode sessions by debug/test flag."
+                    "description": "Restrict R3v-code sessions by debug/test flag."
                 },
                 "canary": {
                     "type": "boolean",
-                    "description": "Restrict Alphacode sessions by canary flag."
+                    "description": "Restrict R3v-code sessions by canary flag."
                 },
                 "source": {
                     "type": "string",

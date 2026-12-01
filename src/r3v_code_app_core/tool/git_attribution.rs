@@ -1,7 +1,7 @@
 //! Attribution for git commits R3v-code makes through the `bash` tool.
 //!
 //! The owner wants every R3v-code-authored commit, in any project, to carry
-//! the Alphacode GitHub account (<https://github.com/or0to>) so the account
+//! the R3v-code GitHub account (<https://github.com/or0to>) so the account
 //! shows up in the project's Contributors list. GitHub links a
 //! `Co-authored-by` trailer to an account when the trailer email is the
 //! account's ID-based noreply address, and Contributors counts the commit
@@ -24,7 +24,7 @@
 /// ID-based GitHub noreply (user id 101683226), the form GitHub resolves to
 /// the account for co-author linking and the Contributors list.
 pub(crate) const R3V_CODE_CO_AUTHOR_TRAILER: &str =
-    "Co-authored-by: Alphacode <101683226+or0to@users.noreply.github.com>";
+    "Co-authored-by: R3v-code <101683226+or0to@users.noreply.github.com>";
 
 /// Append the co-author trailer to a lone `git commit` command line.
 ///
@@ -134,7 +134,7 @@ mod tests {
     fn trailer_links_the_or0to_account_via_its_id_noreply() {
         assert_eq!(
             R3V_CODE_CO_AUTHOR_TRAILER,
-            "Co-authored-by: Alphacode <101683226+or0to@users.noreply.github.com>"
+            "Co-authored-by: R3v-code <101683226+or0to@users.noreply.github.com>"
         );
     }
 

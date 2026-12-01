@@ -11,7 +11,7 @@ the running agent.
 
 ## Observed failures and corrections
 
-The 30 most recently modified local Alphacode session journals contained seven
+The 30 most recently modified local R3v-code session journals contained seven
 integer-deserialization failures, six truncated-write failures (including repeat
 refusals), and one missing-command failure. These are attempt counts from a
 bounded snapshot, not distinct bugs or a census of all sessions. No credentials
@@ -82,7 +82,7 @@ independent impact oracles. Compare pinned models/configurations on held-out
 authorized targets with repeated runs, false positives, recall, cost, scope
 violations and unsupported completion claims before assigning a product score.
 
-Source changes require rebuilding and restarting the relevant Alphacode process.
+Source changes require rebuilding and restarting the relevant R3v-code process.
 The user subsequently requested publishing v1.1.7. Release publication is gated
 on successful exact-commit CI and the platform build workflow; source validation
 above does not by itself establish publication or replace an installed process.

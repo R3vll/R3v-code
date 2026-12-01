@@ -634,9 +634,9 @@ fn build_web_prompt(
     system: &str,
 ) -> Result<String> {
     let mut prompt = String::new();
-    prompt.push_str("# Alphacode system instructions\n\n");
+    prompt.push_str("# R3v-code system instructions\n\n");
     prompt.push_str(system);
-    prompt.push_str("\n\n# Alphacode tools available for this turn\n\n");
+    prompt.push_str("\n\n# R3v-code tools available for this turn\n\n");
     prompt.push_str(&serde_json::to_string(tools)?);
     prompt.push_str("\n\n# Conversation data\n\n");
     prompt.push_str(
@@ -701,16 +701,16 @@ fn build_web_prompt(
     prompt.push_str(
         r#"
 
-# Mandatory Alphacode web-transport protocol
+# Mandatory R3v-code web-transport protocol
 
-Act as the assistant for the conversation above and obey the Alphacode system instructions.
-You do not have native access to Alphacode tools in this web transport. When a tool is needed,
+Act as the assistant for the conversation above and obey the R3v-code system instructions.
+You do not have native access to R3v-code tools in this web transport. When a tool is needed,
 request exactly one tool and stop by emitting this exact envelope with raw JSON and no code fence:
 
 <r3v_code_tool_call>{"name":"tool_name","input":{"argument":"value"}}</r3v_code_tool_call>
 
-The name must exactly match one of the advertised Alphacode tools. Put every required field,
-including `intent` when its schema requires one, inside `input`. Alphacode will execute the tool
+The name must exactly match one of the advertised R3v-code tools. Put every required field,
+including `intent` when its schema requires one, inside `input`. R3v-code will execute the tool
 and return its result in a later conversation turn. Never claim a tool ran unless its result is
 present above. If no tool is needed, answer normally and do not emit the envelope.
 "#,

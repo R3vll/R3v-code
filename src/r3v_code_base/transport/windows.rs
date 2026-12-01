@@ -490,7 +490,7 @@ mod tests {
 
     #[test]
     fn pipe_name_is_stable_and_normalizes_case_and_separators() {
-        let a = path_to_pipe_name(Path::new(r"C:\Temp\Alphacode\server.sock"));
+        let a = path_to_pipe_name(Path::new(r"C:\Temp\R3v-code\server.sock"));
         let b = path_to_pipe_name(Path::new("c:/temp/r3v_code/server.sock"));
         assert_eq!(a, b, "pipe names should be normalized consistently");
         assert!(

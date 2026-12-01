@@ -913,7 +913,7 @@ fn test_remote_final_catalog_replaces_post_login_loading_state_in_place() {
     app.handle_server_event(
         crate::protocol::ServerEvent::Notification {
             from_session: "r3v_code".to_string(),
-            from_name: Some("Alphacode".to_string()),
+            from_name: Some("R3v-code".to_string()),
             notification_type: crate::protocol::NotificationType::Message {
                 scope: Some("catalog_activity".to_string()),
                 channel: None,

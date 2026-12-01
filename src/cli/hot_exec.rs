@@ -14,7 +14,7 @@ pub fn has_requested_action(run_result: &RunResult) -> bool {
         || run_result.restart_session.is_some()
 }
 
-/// Restore terminal modes if an older Alphacode process left them active.
+/// Restore terminal modes if an older R3v-code process left them active.
 fn restore_terminal_after_cli_update() {
     use std::io::IsTerminal;
 

@@ -42,7 +42,7 @@ under the configured temporary target directory, outside OneDrive.
 
 The skill-creator validator accepts the revised investigation and scope
 references. Its generic schema rejects the bounty entrypoint's pre-existing
-Alphacode-specific `auto-invoke`, `triggers` and `aliases` fields. Those fields
+R3v-code-specific `auto-invoke`, `triggers` and `aliases` fields. Those fields
 remain intact; the YAML parses and the project's bundled-skill checks validate
 the embedded content.
 

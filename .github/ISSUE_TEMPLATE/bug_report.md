@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Report a bug to help us improve Alphacode
+about: Report a bug to help us improve R3v-code
 title: "[BUG] "
 labels: ["bug", "needs-triage"]
 assignees: []

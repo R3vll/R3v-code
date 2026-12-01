@@ -207,9 +207,9 @@ fn parse_account_command(trimmed: &str) -> Option<Result<AccountCommand, String>
             "login" => AccountCommand::Login {
                 provider_id: provider.id.to_string(),
             },
-            "status" if provider.id == "r3v_code" => AccountCommand::AlphacodeStatus,
-            "manage" if provider.id == "r3v_code" => AccountCommand::AlphacodeManage,
-            "logout" if provider.id == "r3v_code" => AccountCommand::AlphacodeLogout,
+            "status" if provider.id == "r3v_code" => AccountCommand::R3v-codeStatus,
+            "manage" if provider.id == "r3v_code" => AccountCommand::R3v-codeManage,
+            "logout" if provider.id == "r3v_code" => AccountCommand::R3v-codeLogout,
             "add" => AccountCommand::Add {
                 provider_id: provider.id.to_string(),
                 label: (!value.is_empty()).then(|| value.to_string()),
@@ -389,9 +389,9 @@ pub(crate) fn execute_account_command_local(app: &mut App, command: AccountComma
                 ))),
             }
         }
-        AccountCommand::AlphacodeStatus => app.show_r3v_code_subscription_status(),
-        AccountCommand::AlphacodeManage => app.open_r3v_code_account_management(),
-        AccountCommand::AlphacodeLogout => app.start_r3v_code_account_logout(),
+        AccountCommand::R3v-codeStatus => app.show_r3v_code_subscription_status(),
+        AccountCommand::R3v-codeManage => app.open_r3v_code_account_management(),
+        AccountCommand::R3v-codeLogout => app.start_r3v_code_account_logout(),
         AccountCommand::Add { provider_id, label } => {
             execute_account_add_local(app, &provider_id, label.as_deref())
         }
@@ -1203,15 +1203,15 @@ mod tests {
         ));
         assert!(matches!(
             parse_account_command("/account r3v_code status"),
-            Some(Ok(AccountCommand::AlphacodeStatus))
+            Some(Ok(AccountCommand::R3v-codeStatus))
         ));
         assert!(matches!(
             parse_account_command("/account r3v_code manage"),
-            Some(Ok(AccountCommand::AlphacodeManage))
+            Some(Ok(AccountCommand::R3v-codeManage))
         ));
         assert!(matches!(
             parse_account_command("/account r3v_code logout"),
-            Some(Ok(AccountCommand::AlphacodeLogout))
+            Some(Ok(AccountCommand::R3v-codeLogout))
         ));
     }
 

@@ -2,7 +2,7 @@
 
 ## Our pledge
 
-We want Alphacode's community — issues, pull requests, Discord, anywhere
+We want R3v-code's community — issues, pull requests, Discord, anywhere
 people collaborate on the project — to be welcoming and productive for
 everyone, regardless of experience level, background, or identity.
 
@@ -28,7 +28,7 @@ everyone, regardless of experience level, background, or identity.
 
 This Code of Conduct applies within all project spaces — the GitHub
 repository, issue tracker, pull requests, discussions, and any official
-Alphacode chat channels. It also applies when an individual is
+R3v-code chat channels. It also applies when an individual is
 representing the project in public spaces.
 
 ## Enforcement

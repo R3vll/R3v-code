@@ -16,8 +16,8 @@ use crossterm::event::{KeyCode, KeyModifiers};
 use std::sync::Arc;
 
 const ALPHAX_FREE_PRIVACY_NOTICE: &str = "\n\n⚠️ **Privacy note — Alphax Free**\n\n\
-Alphax Free is a remote model service, not an on-device model. Alphacode sends your prompt and relevant conversation context to it; content from files you ask Alphacode to inspect may be included too.\n\n\
-Because this is a free service, requests may be logged or retained, and its policies may allow them to be used to improve or train models. Alphacode cannot guarantee the service's data-handling practices.\n\n\
+Alphax Free is a remote model service, not an on-device model. R3v-code sends your prompt and relevant conversation context to it; content from files you ask R3v-code to inspect may be included too.\n\n\
+Because this is a free service, requests may be logged or retained, and its policies may allow them to be used to improve or train models. R3v-code cannot guarantee the service's data-handling practices.\n\n\
 Please avoid sharing passwords, API keys, personal information, or confidential work. For sensitive data, switch to a local model or a provider whose privacy terms you trust.";
 
 impl App {
@@ -118,7 +118,7 @@ impl App {
             } else {
                 ""
             };
-            let tier_suffix = if model.min_tier == crate::subscription_catalog::AlphacodeTier::Plus
+            let tier_suffix = if model.min_tier == crate::subscription_catalog::R3v-codeTier::Plus
             {
                 String::new()
             } else {
@@ -136,7 +136,7 @@ impl App {
         }
 
         message.push_str("\nTiers\n\n");
-        for tier in crate::subscription_catalog::AlphacodeTier::ALL
+        for tier in crate::subscription_catalog::R3v-codeTier::ALL
             .iter()
             .copied()
         {
@@ -197,11 +197,11 @@ impl App {
                                 == Some(&crate::subscription_api::AccountApiError::Unauthorized)
                             {
                                 let _ = crate::subscription_catalog::clear_account_credentials();
-                                "Alphacode Account Status\n\nThe saved account key was revoked or expired. Local credentials were cleared. Use /account r3v_code login to sign in again."
+                                "R3v-code Account Status\n\nThe saved account key was revoked or expired. Local credentials were cleared. Use /account r3v_code login to sign in again."
                                     .to_string()
                             } else {
                                 format!(
-                                    "Alphacode Account Status\n\nCould not load /v1/me: {}\n\nThe local credential was retained. Retry /account r3v_code status, open /account r3v_code manage, or use /account r3v_code logout.",
+                                    "R3v-code Account Status\n\nCould not load /v1/me: {}\n\nThe local credential was retained. Retry /account r3v_code status, open /account r3v_code manage, or use /account r3v_code logout.",
                                     error
                                 )
                             };
@@ -209,7 +209,7 @@ impl App {
                                 crate::bus::UiActivity::background(
                                     Some(session_id),
                                     message,
-                                    Some("Alphacode account status unavailable"),
+                                    Some("R3v-code account status unavailable"),
                                 ),
                             ));
                         }
@@ -319,7 +319,7 @@ impl App {
     ) {
         use crate::r3v_code_tui::provider_catalog::LoginProviderTarget;
 
-        if matches!(provider.target, LoginProviderTarget::Alphacode) {
+        if matches!(provider.target, LoginProviderTarget::R3v-code) {
             self.start_r3v_code_account_logout();
             return;
         }
@@ -557,7 +557,7 @@ impl App {
                     }
                 }
             }
-            crate::provider_catalog::LoginProviderTarget::Alphacode => self.start_r3v_code_login(),
+            crate::provider_catalog::LoginProviderTarget::R3v-code => self.start_r3v_code_login(),
             crate::provider_catalog::LoginProviderTarget::Claude => self.start_claude_login(),
             crate::provider_catalog::LoginProviderTarget::ClaudeApiKey => {
                 self.start_anthropic_api_key_login()
@@ -657,14 +657,14 @@ impl App {
 
     fn start_r3v_code_login(&mut self) {
         self.push_display_message(DisplayMessage::system(
-            "Alphacode Account Login\n\nRequesting a secure browser approval flow. No email or API key will be requested in the terminal."
+            "R3v-code Account Login\n\nRequesting a secure browser approval flow. No email or API key will be requested in the terminal."
                 .to_string(),
         ));
-        self.set_status_notice("Alphacode account: requesting browser approval");
+        self.set_status_notice("R3v-code account: requesting browser approval");
         let session_id = self.session.id.clone();
         let Ok(handle) = tokio::runtime::Handle::try_current() else {
             self.push_display_message(DisplayMessage::error(
-                "Alphacode account login requires the async runtime.".to_string(),
+                "R3v-code account login requires the async runtime.".to_string(),
             ));
             return;
         };
@@ -688,7 +688,7 @@ impl App {
             let device = match crate::subscription_api::request_device_authorization(
                 &client,
                 &api_base,
-                Some(crate::subscription_catalog::AlphacodeTier::Pro),
+                Some(crate::subscription_catalog::R3v-codeTier::Pro),
             )
             .await
             {
@@ -696,10 +696,10 @@ impl App {
                 Err(error) => {
                     publish(
                         format!(
-                            "Alphacode Account Login\n\nCould not start browser approval: {}\n\nRetry /account r3v_code login. No credential was saved.",
+                            "R3v-code Account Login\n\nCould not start browser approval: {}\n\nRetry /account r3v_code login. No credential was saved.",
                             error
                         ),
-                        "Alphacode account login failed",
+                        "R3v-code account login failed",
                     );
                     return;
                 }
@@ -708,7 +708,7 @@ impl App {
             let opened = App::open_auth_browser(&device.verification_uri_complete);
             publish(
                 format!(
-                    "Alphacode Account Login\n\n{}\n\nApprove the request in the same browser. Alphacode is waiting for the single-use exchange.{}",
+                    "R3v-code Account Login\n\n{}\n\nApprove the request in the same browser. R3v-code is waiting for the single-use exchange.{}",
                     device.verification_uri_complete,
                     if opened {
                         ""
@@ -716,7 +716,7 @@ impl App {
                         "\n\nThe browser could not be opened automatically. Open the public URL above manually."
                     }
                 ),
-                "Alphacode account: waiting for browser approval",
+                "R3v-code account: waiting for browser approval",
             );
 
             let approved = {
@@ -746,7 +746,7 @@ impl App {
                                 .to_string(),
                         ),
                         Ok(TokenPollOutcome::Denied) => break Err(
-                            "Alphacode account login was canceled or denied in the browser."
+                            "R3v-code account login was canceled or denied in the browser."
                                 .to_string(),
                         ),
                         Err(error) if error.is_temporary() => backoff.on_offline_error(),
@@ -758,8 +758,8 @@ impl App {
                 Ok(approved) => approved,
                 Err(error) => {
                     publish(
-                        format!("Alphacode Account Login\n\n{error}\n\nRetry /account r3v_code login."),
-                        "Alphacode account login stopped",
+                        format!("R3v-code Account Login\n\n{error}\n\nRetry /account r3v_code login."),
+                        "R3v-code account login stopped",
                     );
                     return;
                 }
@@ -772,18 +772,18 @@ impl App {
                 Some(&approved.tier),
             ) {
                 publish(
-                    format!("Alphacode Account Login\n\nBrowser approval succeeded, but secure credential persistence failed: {error}"),
-                    "Alphacode account credential save failed",
+                    format!("R3v-code Account Login\n\nBrowser approval succeeded, but secure credential persistence failed: {error}"),
+                    "R3v-code account credential save failed",
                 );
                 return;
             }
             crate::r3v_code_base::auth::AuthStatus::invalidate_cache();
             publish(
                 format!(
-                    "Alphacode Account Approved\n\nSigned in as {}. The key is stored with owner-only permissions. Waiting for an active paid plan on /v1/me...",
+                    "R3v-code Account Approved\n\nSigned in as {}. The key is stored with owner-only permissions. Waiting for an active paid plan on /v1/me...",
                     approved.email
                 ),
-                "Alphacode account: waiting for plan activation",
+                "R3v-code account: waiting for plan activation",
             );
 
             match crate::subscription_api::poll_for_paid_activation(
@@ -797,30 +797,30 @@ impl App {
             {
                 ActivationOutcome::Active(me) => publish(
                     format!(
-                        "Alphacode Account Ready\n\n{} is active for {}.\n\nStatus: /account r3v_code status\nManage: /account r3v_code manage\nLogout: /account r3v_code logout",
+                        "R3v-code Account Ready\n\n{} is active for {}.\n\nStatus: /account r3v_code status\nManage: /account r3v_code manage\nLogout: /account r3v_code logout",
                         me.parsed_tier()
                             .map(|tier| tier.display_name().to_string())
                             .unwrap_or(me.tier),
                         me.email
                     ),
-                    "Alphacode account plan active",
+                    "R3v-code account plan active",
                 ),
                 ActivationOutcome::Canceled(_) => publish(
-                    "Alphacode Account Login\n\nCheckout was canceled. The valid account key remains saved, but no paid plan is active.\n\nStatus: /account r3v_code status\nManage: /account r3v_code manage\nLogout: /account r3v_code logout".to_string(),
-                    "Alphacode account plan not active",
+                    "R3v-code Account Login\n\nCheckout was canceled. The valid account key remains saved, but no paid plan is active.\n\nStatus: /account r3v_code status\nManage: /account r3v_code manage\nLogout: /account r3v_code logout".to_string(),
+                    "R3v-code account plan not active",
                 ),
                 ActivationOutcome::TimedOut { last_error_was_offline } => publish(
                     format!(
-                        "Alphacode Account Login\n\nPlan activation was not confirmed before timeout{}. The valid account key remains saved.\n\nStatus: /account r3v_code status\nManage: /account r3v_code manage\nLogout: /account r3v_code logout",
+                        "R3v-code Account Login\n\nPlan activation was not confirmed before timeout{}. The valid account key remains saved.\n\nStatus: /account r3v_code status\nManage: /account r3v_code manage\nLogout: /account r3v_code logout",
                         if last_error_was_offline { " because the API remained unreachable" } else { "" }
                     ),
-                    "Alphacode account activation pending",
+                    "R3v-code account activation pending",
                 ),
                 ActivationOutcome::Revoked | ActivationOutcome::Denied => {
                     let _ = crate::subscription_catalog::clear_account_credentials();
                     publish(
-                        "Alphacode Account Login\n\nThe issued key was revoked or denied during activation checks. Local credentials were cleared. Retry /account r3v_code login.".to_string(),
-                        "Alphacode account key rejected",
+                        "R3v-code Account Login\n\nThe issued key was revoked or denied during activation checks. Local credentials were cleared. Retry /account r3v_code login.".to_string(),
+                        "R3v-code account key rejected",
                     );
                 }
             }
@@ -831,7 +831,7 @@ impl App {
         let url = crate::subscription_catalog::R3V_CODE_ACCOUNT_URL;
         let opened = Self::open_auth_browser(url);
         self.push_display_message(DisplayMessage::system(format!(
-            "Alphacode Account Management\n\n{}{}",
+            "R3v-code Account Management\n\n{}{}",
             url,
             if opened {
                 "\n\nOpened in your browser."
@@ -839,21 +839,21 @@ impl App {
                 "\n\nThe browser could not be opened automatically. Open the public URL above manually."
             }
         )));
-        self.set_status_notice("Alphacode account management");
+        self.set_status_notice("R3v-code account management");
     }
 
     pub(super) fn start_r3v_code_account_logout(&mut self) {
-        self.set_status_notice("Alphacode account: logging out");
+        self.set_status_notice("R3v-code account: logging out");
         let session_id = self.session.id.clone();
         let Ok(handle) = tokio::runtime::Handle::try_current() else {
             let result = crate::subscription_catalog::clear_account_credentials();
             match result {
                 Ok(()) => self.push_display_message(DisplayMessage::system(
-                    "Alphacode account credentials and cache were cleared locally. Remote revocation could not be attempted without the async runtime."
+                    "R3v-code account credentials and cache were cleared locally. Remote revocation could not be attempted without the async runtime."
                         .to_string(),
                 )),
                 Err(error) => self.push_display_message(DisplayMessage::error(format!(
-                    "Failed to clear local Alphacode account credentials: {error}"
+                    "Failed to clear local R3v-code account credentials: {error}"
                 ))),
             }
             return;
@@ -874,21 +874,21 @@ impl App {
             crate::r3v_code_base::auth::AuthStatus::invalidate_cache();
             let message = match local {
                 Err(error) => format!(
-                    "Alphacode Account Logout\n\nFailed to securely clear local credentials: {error}"
+                    "R3v-code Account Logout\n\nFailed to securely clear local credentials: {error}"
                 ),
                 Ok(()) => match (api_key.is_some(), remote) {
-                    (false, _) => "Alphacode Account Logout\n\nNo local credential was present. Local account cache is clear.".to_string(),
-                    (true, Ok(())) => "Alphacode Account Logout\n\nThe current key was revoked. Local credentials and account cache were securely cleared.".to_string(),
-                    (true, Err(crate::subscription_api::AccountApiError::Unauthorized)) => "Alphacode Account Logout\n\nThe key was already revoked. Local credentials and account cache were securely cleared.".to_string(),
-                    (true, Err(crate::subscription_api::AccountApiError::Offline(_))) => "Alphacode Account Logout\n\nLocal credentials and account cache were securely cleared. The API was offline, so remote revocation could not be confirmed.".to_string(),
-                    (true, Err(error)) => format!("Alphacode Account Logout\n\nLocal credentials and account cache were securely cleared. Remote revocation could not be confirmed: {error}"),
+                    (false, _) => "R3v-code Account Logout\n\nNo local credential was present. Local account cache is clear.".to_string(),
+                    (true, Ok(())) => "R3v-code Account Logout\n\nThe current key was revoked. Local credentials and account cache were securely cleared.".to_string(),
+                    (true, Err(crate::subscription_api::AccountApiError::Unauthorized)) => "R3v-code Account Logout\n\nThe key was already revoked. Local credentials and account cache were securely cleared.".to_string(),
+                    (true, Err(crate::subscription_api::AccountApiError::Offline(_))) => "R3v-code Account Logout\n\nLocal credentials and account cache were securely cleared. The API was offline, so remote revocation could not be confirmed.".to_string(),
+                    (true, Err(error)) => format!("R3v-code Account Logout\n\nLocal credentials and account cache were securely cleared. Remote revocation could not be confirmed: {error}"),
                 },
             };
             crate::bus::Bus::global().publish(crate::bus::BusEvent::UiActivity(
                 crate::bus::UiActivity::background(
                     Some(session_id),
                     message,
-                    Some("Alphacode account logout complete"),
+                    Some("R3v-code account logout complete"),
                 ),
             ));
         });
@@ -3361,7 +3361,7 @@ impl App {
                     )
                 } else {
                     format!(
-                        "{} Model Discovery Started\n\nSaved credentials are active. Alphacode is fetching the live model catalog, will only switch to a model returned by that catalog, and will show what changed when discovery finishes.",
+                        "{} Model Discovery Started\n\nSaved credentials are active. R3v-code is fetching the live model catalog, will only switch to a model returned by that catalog, and will show what changed when discovery finishes.",
                         provider_label
                     )
                 },
@@ -3615,7 +3615,7 @@ impl App {
                                 crate::bus::UiActivity::catalog(
                                     Some(session_id),
                                     format!(
-                                        "{} Model Discovery Still Updating\n\nSaved credentials are active, but this local refresh pass did not find a selectable {} route yet. Alphacode is still processing the auth-change catalog refresh and will switch once provider routes are available. If the model list still looks stale after the auth catalog update, run /refresh-model-list.",
+                                        "{} Model Discovery Still Updating\n\nSaved credentials are active, but this local refresh pass did not find a selectable {} route yet. R3v-code is still processing the auth-change catalog refresh and will switch once provider routes are available. If the model list still looks stale after the auth catalog update, run /refresh-model-list.",
                                         provider_label, provider_label
                                     ),
                                     Some(format!(
@@ -3638,7 +3638,7 @@ impl App {
                             crate::bus::UiActivity::catalog(
                                 Some(session_id),
                                 format!(
-                                    "{} Model Discovery Still Updating\n\nSaved credentials are active, but this local refresh pass failed before the server auth-change catalog refresh finished. Alphacode is still processing the auth-change catalog refresh and will switch once provider routes are available. If the model list still looks stale after the auth catalog update, run /refresh-model-list.\n\nLocal refresh error: {}",
+                                    "{} Model Discovery Still Updating\n\nSaved credentials are active, but this local refresh pass failed before the server auth-change catalog refresh finished. R3v-code is still processing the auth-change catalog refresh and will switch once provider routes are available. If the model list still looks stale after the auth catalog update, run /refresh-model-list.\n\nLocal refresh error: {}",
                                     provider_label, error
                                 ),
                                 Some(format!(

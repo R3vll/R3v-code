@@ -826,7 +826,7 @@ mod tests {
             </li>
             <li class="b_algo"><h2><a href="https://www.bing.com/aclk">ad</a></h2></li>
             <li class="b_algo">
-              <h2><a href="https://example.org/r3v_code">Alphacode</a></h2>
+              <h2><a href="https://example.org/r3v_code">R3v-code</a></h2>
               <div class="b_caption"><p>Agentic coding.</p></div>
             </li>
         "#;
@@ -836,7 +836,7 @@ mod tests {
         assert_eq!(results[0].title, "Rust & Cargo");
         assert_eq!(results[0].url, "https://example.com/rust");
         assert_eq!(results[0].snippet, "A systems language.");
-        assert_eq!(results[1].title, "Alphacode");
+        assert_eq!(results[1].title, "R3v-code");
     }
 
     #[test]

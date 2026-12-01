@@ -379,7 +379,7 @@ fn build_linux_systemd_inhibit_command(ttl: Duration) -> Command {
     command
         .arg("--what=sleep:handle-lid-switch")
         .arg("--who=r3v_code")
-        .arg("--why=Alphacode is streaming or processing active work")
+        .arg("--why=R3v-code is streaming or processing active work")
         .arg("--mode=block")
         .arg("sleep")
         .arg(ttl.as_secs().to_string())

@@ -3,7 +3,7 @@
 //! Historically every surface spelled the product name itself: the header
 //! wordmark, the splash banner, the status bar, the terminal window title and
 //! the side-panel session widget each embedded their own literal, and they had
-//! drifted (`r3v_code` vs `Alphacode` vs `R3V_CODE`). Reading the name from
+//! drifted (`r3v_code` vs `R3v-code` vs `R3V_CODE`). Reading the name from
 //! one module makes that class of drift impossible and gives a single edit
 //! point for a future rename.
 //!

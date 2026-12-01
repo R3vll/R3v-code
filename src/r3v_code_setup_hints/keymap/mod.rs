@@ -20,7 +20,7 @@ pub mod terminal;
 
 pub use chord::KeyChord;
 pub use conflicts::{
-    AlphacodeBinding, Conflict, r3v_code_bindings, conflict_signature, detect_conflicts,
+    R3v-codeBinding, Conflict, r3v_code_bindings, conflict_signature, detect_conflicts,
 };
 pub use report::{render_report, render_status_line};
 pub use source::{DiscoveredBinding, KeySource};

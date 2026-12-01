@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# uninstall.sh — remove Alphacode installed by install.sh
+# uninstall.sh — remove R3v-code installed by install.sh
 set -euo pipefail
 
 # --- Determine paths (mirrors install.sh and launcher_dir() in Rust) ---
@@ -62,4 +62,4 @@ if [ -f "$PLIST" ]; then
 fi
 
 echo ""
-echo "Alphacode has been uninstalled."
+echo "R3v-code has been uninstalled."

@@ -130,7 +130,7 @@ impl MultiProvider {
             .is_available();
         let has_bedrock_creds = bedrock::BedrockProvider::has_credentials();
         let has_openrouter_creds = openrouter::has_credentials();
-        // Muse.ai is "available" when Alphacode holds a captured account
+        // Muse.ai is "available" when R3v-code holds a captured account
         // session. The check is a local file read: no network, no subprocess.
         let has_muse_creds = crate::r3v_code_muse::login::has_stored_session();
 

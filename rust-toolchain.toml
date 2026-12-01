@@ -1,4 +1,4 @@
-# Pinned Rust toolchain for Alphacode contributors.
+# Pinned Rust toolchain for R3v-code contributors.
 #
 # Having this in the repo means `cargo build`, `cargo test`, `cargo clippy`,
 # and `cargo fmt` all run on the same Rust version CI uses, with no manual

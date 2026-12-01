@@ -76,7 +76,7 @@ Read directly from the signed-in account rather than inferred:
 | Object | State |
 |---|---|
 | Project `r3v_code` | `VALID` |
-| Policy `test-signing` | valid, Test certificate 2026 (`CN=Test certificate for 'Alphacode [OSS]'`, expires 2029-11-25, software key store) |
+| Policy `test-signing` | valid, Test certificate 2026 (`CN=Test certificate for 'R3v-code [OSS]'`, expires 2029-11-25, software key store) |
 | Policy `release-signing` | `INVALID` -- certificate is `CSR PENDING` |
 | Certificate `release_certificate_2026` | `X.509`, HSM key store, method "CA-issued certificate (from CSR)", RSA 4096, **no** `Valid from` / `Valid to` |
 
@@ -174,7 +174,7 @@ CN=SignPath Foundation, O=SignPath Foundation, C=US, S=DE, L=Lewes
 ```
 
 So the Authenticode publisher on a signed release will read **"SignPath
-Foundation"**, not "Alphacode" or "Ali Essam". This is how the Foundation's free
+Foundation"**, not "R3v-code" or "Ali Essam". This is how the Foundation's free
 OSS programme works: it vouches that the binary came from the linked repository
 (it verifies the origin policy) rather than transferring its identity to the
 project. It is strictly better than "Unknown publisher" -- the chain is trusted,
@@ -290,8 +290,8 @@ OK: R3v-code.Desktop.exe contains none of the known AV trigger strings
 and both report a signer:
 
 ```
-r3v_code.exe        : signer=CN=Test certificate for 'Alphacode [OSS]'
-R3v-code.Desktop.exe: signer=CN=Test certificate for 'Alphacode [OSS]'
+r3v_code.exe        : signer=CN=Test certificate for 'R3v-code [OSS]'
+R3v-code.Desktop.exe: signer=CN=Test certificate for 'R3v-code [OSS]'
 ```
 
 `Get-AuthenticodeSignature` reports `UnknownError` rather than `Valid` because

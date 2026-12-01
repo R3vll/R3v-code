@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest a new feature for Alphacode
+about: Suggest a new feature for R3v-code
 title: "[FEATURE] "
 labels: ["enhancement", "needs-triage"]
 assignees: []
@@ -12,7 +12,7 @@ assignees: []
 
 ## Proposed solution
 
-<!-- What do you want Alphacode to do? -->
+<!-- What do you want R3v-code to do? -->
 
 ## Alternatives
 

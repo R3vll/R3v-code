@@ -233,9 +233,9 @@ pub enum OpenRouterTransportState {
     /// Real OpenRouter BYOK. The provider implementation is both the runtime identity
     /// and the HTTP transport.
     OpenRouterApiKey,
-    /// Alphacode subscription access currently reuses the OpenRouter HTTP slot, but is
+    /// R3v-code subscription access currently reuses the OpenRouter HTTP slot, but is
     /// not user BYOK/OpenRouter billing.
-    AlphacodeSubscription,
+    R3v-codeSubscription,
     /// A direct OpenAI-compatible endpoint that needs a user key, Azure credential,
     /// or provider-profile secret while reusing the OpenRouter-compatible transport.
     DirectApiKey,
@@ -254,7 +254,7 @@ impl OpenRouterTransportState {
             .filter(|value| !value.is_empty());
 
         if matches!(runtime_provider.as_deref(), Some("r3v_code")) {
-            return Self::AlphacodeSubscription;
+            return Self::R3v-codeSubscription;
         }
 
         if matches!(runtime_provider.as_deref(), Some("openrouter")) {
@@ -291,7 +291,7 @@ impl OpenRouterTransportState {
                 Some(Self::OpenRouterApiKey)
             }
             "r3v_code" | "r3v_code-subscription" | "subscription" => {
-                Some(Self::AlphacodeSubscription)
+                Some(Self::R3v-codeSubscription)
             }
             "direct" | "direct-api-key" | "openai-compatible" | "compatible-api-key" => {
                 Some(Self::DirectApiKey)

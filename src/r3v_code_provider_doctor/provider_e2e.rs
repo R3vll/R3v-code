@@ -275,7 +275,7 @@ const FULL_PIPELINE_LABELS: &[(&str, &str)] = &[
     (checkpoints::TOOL_RESULT_FOLLOWUP, "Tool-result followup"),
     (
         checkpoints::REAL_R3V_CODE_TOOL_SMOKE,
-        "Real Alphacode tool smoke",
+        "Real R3v-code tool smoke",
     ),
     (checkpoints::REASONING_CAPABILITY, "Reasoning capability"),
 ];
@@ -1305,7 +1305,7 @@ pub enum NativeProviderKind {
     Cursor,
     Copilot,
     Bedrock,
-    Alphacode,
+    R3v-code,
     Azure,
 }
 
@@ -1318,7 +1318,7 @@ impl NativeProviderKind {
             "cursor" => Some(Self::Cursor),
             "copilot" => Some(Self::Copilot),
             "bedrock" => Some(Self::Bedrock),
-            "r3v_code" => Some(Self::Alphacode),
+            "r3v_code" => Some(Self::R3v-code),
             "azure-openai" => Some(Self::Azure),
             _ => None,
         }
@@ -1396,11 +1396,11 @@ impl NativeProviderKind {
                 auth_env_key: Some("AWS_BEARER_TOKEN_BEDROCK"),
                 login_hint: "r3v_code login --provider bedrock",
             },
-            Self::Alphacode => NativeProviderSpec {
+            Self::R3v-code => NativeProviderSpec {
                 provider_id: "r3v_code",
                 label: "R3v-code Subscription",
                 // The transport is OpenAI-compatible internally, but the public
-                // route identity is the managed Alphacode subscription. Model
+                // route identity is the managed R3v-code subscription. Model
                 // switches use a bare model id so they stay on that runtime.
                 contract: WiringContract {
                     api_method:
@@ -1413,7 +1413,7 @@ impl NativeProviderKind {
                     expected_namespace: None,
                     switch_prefix: String::new(),
                 },
-                auth_source: "Alphacode subscription API key (R3V_CODE_API_KEY)",
+                auth_source: "R3v-code subscription API key (R3V_CODE_API_KEY)",
                 auth_env_key: Some("R3V_CODE_API_KEY"),
                 login_hint: "r3v_code login --provider r3v_code",
             },
@@ -1492,8 +1492,8 @@ impl NativeProviderKind {
             Self::Bedrock => std::sync::Arc::new(
                 crate::r3v_code_base::provider::bedrock::BedrockProvider::new(),
             ),
-            Self::Alphacode => std::sync::Arc::new(
-                crate::r3v_code_base::provider::r3v_code::AlphacodeProvider::new(),
+            Self::R3v-code => std::sync::Arc::new(
+                crate::r3v_code_base::provider::r3v_code::R3v-codeProvider::new(),
             ),
             Self::Azure => {
                 // Azure OpenAI is the OpenRouter transport configured via Azure
@@ -1565,14 +1565,14 @@ impl NativeProviderKind {
                 }
                 Ok("AWS Bedrock credential resolved".to_string())
             }
-            Self::Alphacode => {
+            Self::R3v-code => {
                 if !crate::r3v_code_base::subscription_catalog::has_credentials() {
                     anyhow::bail!(
-                        "no Alphacode subscription credential found (set R3V_CODE_API_KEY or run \
+                        "no R3v-code subscription credential found (set R3V_CODE_API_KEY or run \
                          `r3v_code login --provider r3v_code`)"
                     );
                 }
-                Ok("Alphacode subscription credential resolved".to_string())
+                Ok("R3v-code subscription credential resolved".to_string())
             }
             Self::Azure => {
                 if !crate::r3v_code_base::auth::azure::has_configuration() {
@@ -1604,7 +1604,7 @@ impl NativeProviderKind {
             Self::Cursor => &["composer", "fast", "mini"],
             Self::Copilot => &["mini", "haiku", "flash", "fast"],
             Self::Bedrock => &["haiku", "micro", "lite", "mini", "flash"],
-            Self::Alphacode => &["mini", "flash", "haiku", "lite", "nano"],
+            Self::R3v-code => &["mini", "flash", "haiku", "lite", "nano"],
             Self::Azure => &["mini", "nano", "flash", "haiku"],
         };
         for marker in cheap_markers {
@@ -2446,7 +2446,7 @@ mod tests {
             ("cursor", NativeProviderKind::Cursor),
             ("copilot", NativeProviderKind::Copilot),
             ("bedrock", NativeProviderKind::Bedrock),
-            ("r3v_code", NativeProviderKind::Alphacode),
+            ("r3v_code", NativeProviderKind::R3v-code),
             ("azure-openai", NativeProviderKind::Azure),
         ] {
             assert_eq!(NativeProviderKind::from_normalized(id), Some(expected));
@@ -2467,16 +2467,16 @@ mod tests {
             NativeProviderKind::Cursor,
             NativeProviderKind::Copilot,
             NativeProviderKind::Bedrock,
-            NativeProviderKind::Alphacode,
+            NativeProviderKind::R3v-code,
             NativeProviderKind::Azure,
         ] {
             let spec = kind.spec();
             assert!(!spec.provider_id.is_empty(), "{kind:?} has empty id");
             assert!(!spec.label.is_empty(), "{kind:?} has empty label");
-            if kind == NativeProviderKind::Alphacode {
+            if kind == NativeProviderKind::R3v-code {
                 assert!(
                     spec.contract.switch_prefix.is_empty(),
-                    "Alphacode switches must use bare managed model ids"
+                    "R3v-code switches must use bare managed model ids"
                 );
             } else {
                 assert!(
@@ -2572,7 +2572,7 @@ mod tests {
             NativeProviderKind::Cursor,
             NativeProviderKind::Copilot,
             NativeProviderKind::Bedrock,
-            NativeProviderKind::Alphacode,
+            NativeProviderKind::R3v-code,
             NativeProviderKind::Azure,
         ] {
             let id = kind.spec().provider_id;
@@ -2601,7 +2601,7 @@ mod tests {
 
     #[test]
     fn native_r3v_code_contract_uses_managed_subscription_identity() {
-        let contract = NativeProviderKind::Alphacode.spec().contract;
+        let contract = NativeProviderKind::R3v-code.spec().contract;
         assert_eq!(
             contract.api_method,
             crate::r3v_code_base::subscription_catalog::R3V_CODE_ROUTE_API_METHOD

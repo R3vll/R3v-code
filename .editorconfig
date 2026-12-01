@@ -1,4 +1,4 @@
-# Alphacode source is UTF-8 without exception: string literals carry box-drawing
+# R3v-code source is UTF-8 without exception: string literals carry box-drawing
 # characters for the banner and the header glyphs (U+2501, U+25CF, U+2026), and
 # tests assert on those exact codepoints.
 #

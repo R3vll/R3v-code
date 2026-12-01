@@ -89,7 +89,7 @@ fn estimate_preview_message_bytes(message: &PreviewMessage) -> usize {
 
 fn estimate_resume_target_bytes(value: &ResumeTarget) -> usize {
     match value {
-        ResumeTarget::AlphacodeSession { session_id } => session_id.capacity(),
+        ResumeTarget::R3v-codeSession { session_id } => session_id.capacity(),
         ResumeTarget::ClaudeCodeSession {
             session_id,
             session_path,

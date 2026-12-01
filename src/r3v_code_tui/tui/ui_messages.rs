@@ -3618,7 +3618,7 @@ fn render_discovery_card(
             push_compact_discovery_kv(
                 &mut content,
                 "review",
-                "Alphacode maintainers only; not approval or availability",
+                "R3v-code maintainers only; not approval or availability",
                 block_width,
                 label_style,
                 muted_style,

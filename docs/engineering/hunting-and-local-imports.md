@@ -22,7 +22,7 @@ standard resource directories. Existing directories are preserved. Loose-file
 imports do not copy unrelated adjacent files. Resources are copied without
 execution; linked and overly nested resources are rejected.
 
-Local plugin directories and `plugin.json` paths use Alphacode's plugin installer.
+Local plugin directories and `plugin.json` paths use R3v-code's plugin installer.
 `/add` preserves installed plugins and refreshes the client skill list. Plugin
 tools remain unsupported. Imports are local to the terminal client; separate
 remote servers do not receive uploads. The browser reuses the existing action

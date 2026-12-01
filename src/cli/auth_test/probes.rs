@@ -6,7 +6,7 @@ fn generic_credential_paths_for_provider(
     };
 
     match provider.target {
-        crate::provider_catalog::LoginProviderTarget::Alphacode => {
+        crate::provider_catalog::LoginProviderTarget::R3v-code => {
             vec![config_dir.join(crate::subscription_catalog::R3V_CODE_ENV_FILE)]
         }
         crate::provider_catalog::LoginProviderTarget::OpenRouter => {

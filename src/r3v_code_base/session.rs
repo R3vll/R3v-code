@@ -24,7 +24,7 @@ impl StreamingGuard {
         Self {
             _marker: crate::storage::StreamingGuard::new(session_id),
             sleep_assertion: crate::platform::PowerAssertion::prevent_user_idle_system_sleep(
-                "Alphacode streaming model response",
+                "R3v-code streaming model response",
             ),
         }
     }

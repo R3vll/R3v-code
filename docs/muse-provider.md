@@ -1,26 +1,26 @@
 # Muse.ai provider
 
 Muse.ai is a **stateful personal agent**, not a model inference endpoint. It keeps
-its own conversation, memory and tooling on the user's VM, and Alphacode reaches
+its own conversation, memory and tooling on the user's VM, and R3v-code reaches
 it over an encrypted gateway instead of a `/v1/chat/completions` API.
 
-Alphacode implements the Muse transport **natively in Rust** — no `muse-cli`, no
+R3v-code implements the Muse transport **natively in Rust** — no `muse-cli`, no
 Python, no Node, and no browser automation at run time.
 
 ## Authentication
 
 Muse has **no OAuth**. The web app authenticates with a cookie (`hatch_sess`) and
-the API mints short-lived tokens from it. Alphacode therefore imports the
+the API mints short-lived tokens from it. R3v-code therefore imports the
 *account session* the user already has:
 
 1. Sign in once at <https://muse.ai/> in Firefox.
 2. `r3v_code login --provider muse`
-3. Alphacode reads the `muse.ai` cookies through its browser bridge (HttpOnly
+3. R3v-code reads the `muse.ai` cookies through its browser bridge (HttpOnly
    cookies included — `hatch_sess` is invisible to `document.cookie`), then
    validates them against the live API before storing anything:
    `POST /api/auth/check` (access token), `GET /api/session` (VM id) and
    `POST /api/hatch/token` (gateway token).
-4. On success the cookie is saved to Alphacode's protected config directory
+4. On success the cookie is saved to R3v-code's protected config directory
    (`muse_session.json`, owner-only permissions).
 
 If no signed-in session is visible, the command says so and offers a session
@@ -35,7 +35,7 @@ A session without a Muse session cookie is rejected, and a failed validation
 never replaces a working stored session.
 
 Muse's API rejects requests that omit the `Sec-Fetch-*` browser headers with
-`403 Forbidden`; Alphacode sends them on every auth call.
+`403 Forbidden`; R3v-code sends them on every auth call.
 
 No Muse secret is ever logged, placed in model context, or sent anywhere except
 `muse.ai`.
@@ -61,7 +61,7 @@ Implementation: `src/r3v_code_muse/`
   Curve25519 implementation for X25519) so the handshake does not depend on
   `protoc`, a Python runtime, or a native CLI
 - `proto.rs` — hand-written `prost` messages, so no `prost-build`/`protoc` step
-  is required to build Alphacode
+  is required to build R3v-code
 - `login.rs` — browser session capture, export import, validation
 
 The provider adapter is `src/r3v_code_provider_muse/mod.rs`.
@@ -73,7 +73,7 @@ The provider adapter is `src/r3v_code_provider_muse/mod.rs`.
 | Send a message, receive the reply | Yes |
 | Dedicated remote side chat per conversation | Yes |
 | Resume a remote session id | Yes |
-| Alphacode's local tools (read/edit/bash/...) | Yes, via the marked-JSON bridge below |
+| R3v-code's local tools (read/edit/bash/...) | Yes, via the marked-JSON bridge below |
 | Token streaming | **No** - the gateway returns completed replies only |
 | Native function calling | **No** - Muse has no tool-call wire format |
 | System prompt | Sent once, on the first turn of a side chat |
@@ -81,16 +81,16 @@ The provider adapter is `src/r3v_code_provider_muse/mod.rs`.
 
 ### What each turn sends
 
-Muse keeps its own conversation state, so Alphacode sends the system prompt and
+Muse keeps its own conversation state, so R3v-code sends the system prompt and
 the tool contract **only when it opens the remote side chat**. Every later turn
 on that chat carries just the new content: the user's message and any tool
-results Alphacode produced since Muse's previous reply. Re-sending the persona
+results R3v-code produced since Muse's previous reply. Re-sending the persona
 and the whole transcript each turn duplicated it inside the chat and eventually
 pushed a request past the single-Noise-message limit.
 
 ### How local tools work
 
-Muse cannot emit native tool calls, so Alphacode asks for one explicitly marked
+Muse cannot emit native tool calls, so R3v-code asks for one explicitly marked
 block:
 
 ```text
@@ -99,7 +99,7 @@ R3V_CODE_TOOL
 END_R3V_CODE_TOOL
 ```
 
-Alphacode then:
+R3v-code then:
 
 1. accepts the request **only** from that marked block - a JSON object appearing
    in ordinary prose is never executed;
@@ -128,7 +128,7 @@ at the top of `/model`.
   truncated).
 - If the personal VM is restarting, `/api/session` reports it as unavailable —
   this is surfaced as a retryable error, not an auth failure.
-- Cross-process session sharing is not implemented: each Alphacode process opens
+- Cross-process session sharing is not implemented: each R3v-code process opens
   its own gateway connection.
-- Browser capture requires the Alphacode browser bridge and a running Firefox;
+- Browser capture requires the R3v-code browser bridge and a running Firefox;
   the session export path is the fallback.

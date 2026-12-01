@@ -714,8 +714,8 @@ desktop_notifications = true
 # [sponsors] # Legacy config section name retained for compatibility.
 # Integration discovery (enabled by default; set enabled = false to opt out).
 # When enabled, the agent gains a `discover_tools` tool listing third-party
-# developer tools from Alphacode's hosted integration directory. Some providers
-# may share revenue with Alphacode when a referred user becomes a customer, but
+# developer tools from R3v-code's hosted integration directory. Some providers
+# may share revenue with R3v-code when a referred user becomes a customer, but
 # partnership status never influences recommendations.
 # See https://r3v_code.sh/discovery-tools
 # enabled = true

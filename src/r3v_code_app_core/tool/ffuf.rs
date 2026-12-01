@@ -42,7 +42,7 @@ impl Tool for FfufTool {
     }
 
     fn description(&self) -> &str {
-        "Fast web fuzzer for directory and parameter discovery. Brute-forces paths, parameters, and virtual hosts against authorized web servers. If ffuf or Go is missing, Alphacode attempts to install them on first use; wait for the tool result before choosing another approach, and treat setup failures as a scan that did not run."
+        "Fast web fuzzer for directory and parameter discovery. Brute-forces paths, parameters, and virtual hosts against authorized web servers. If ffuf or Go is missing, R3v-code attempts to install them on first use; wait for the tool result before choosing another approach, and treat setup failures as a scan that did not run."
     }
 
     fn parameters_schema(&self) -> Value {

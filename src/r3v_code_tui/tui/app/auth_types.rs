@@ -135,9 +135,9 @@ pub(crate) enum AccountCommand {
     Login {
         provider_id: String,
     },
-    AlphacodeStatus,
-    AlphacodeManage,
-    AlphacodeLogout,
+    R3v-codeStatus,
+    R3v-codeManage,
+    R3v-codeLogout,
     Add {
         provider_id: String,
         label: Option<String>,

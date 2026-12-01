@@ -458,7 +458,7 @@ fn test_remote_r3v_code_subscription_catalog_is_not_augmented_with_local_auth_ro
         let expected = crate::subscription_catalog::curated_models()
             .iter()
             .filter(|model| {
-                crate::subscription_catalog::AlphacodeTier::Plus.allows(model.min_tier)
+                crate::subscription_catalog::R3v-codeTier::Plus.allows(model.min_tier)
             })
             .map(|model| model.id)
             .collect::<std::collections::BTreeSet<_>>();
@@ -664,7 +664,7 @@ fn test_remote_hydrated_catalog_adds_entitled_r3v_code_subscription_routes() {
         let expected = crate::subscription_catalog::curated_models()
             .iter()
             .filter(|model| {
-                crate::subscription_catalog::AlphacodeTier::Plus.allows(model.min_tier)
+                crate::subscription_catalog::R3v-codeTier::Plus.allows(model.min_tier)
             })
             .map(|model| model.id)
             .collect::<std::collections::BTreeSet<_>>();
@@ -690,7 +690,7 @@ fn test_remote_hydrated_catalog_adds_entitled_r3v_code_subscription_routes() {
             route.provider != crate::subscription_catalog::R3V_CODE_PROVIDER_DISPLAY_NAME
                 || crate::subscription_catalog::find_curated_model(&route.model)
                     .is_some_and(|model| {
-                        crate::subscription_catalog::AlphacodeTier::Plus.allows(model.min_tier)
+                        crate::subscription_catalog::R3v-codeTier::Plus.allows(model.min_tier)
                     })
         }));
     });

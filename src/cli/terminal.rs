@@ -319,7 +319,7 @@ fn init_tui_terminal(inherited_terminal: bool) -> Result<ratatui::DefaultTermina
         return init_tui_terminal_resume();
     }
 
-    // Alphacode already owns panic cleanup. Construct the terminal directly so
+    // R3v-code already owns panic cleanup. Construct the terminal directly so
     // Ratatui cannot install another hook that prints during a console failure.
     crossterm::terminal::enable_raw_mode().context("Failed to enable raw terminal input")?;
     crossterm::execute!(io::stdout(), crossterm::terminal::EnterAlternateScreen)

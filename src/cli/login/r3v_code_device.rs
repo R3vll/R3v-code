@@ -112,13 +112,13 @@ pub(super) async fn login_r3v_code_device_flow(no_browser: bool) -> Result<Login
     let device = subscription_api::request_device_authorization(
         &client,
         &api_base,
-        Some(crate::subscription_catalog::AlphacodeTier::Pro),
+        Some(crate::subscription_catalog::R3v-codeTier::Pro),
     )
     .await
     .map_err(anyhow::Error::new)
     .context("Failed to start R3v-code account login")?;
 
-    eprintln!("\nAlphacode Account Login");
+    eprintln!("\nR3v-code Account Login");
     eprintln!("  Opening the secure account approval page:");
     eprintln!("  {}", device.verification_uri_complete);
     eprintln!("\n  Approve the request in that browser. No terminal email entry is needed.");

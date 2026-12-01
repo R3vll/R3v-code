@@ -1827,7 +1827,7 @@ mod tests {
     #[test]
     fn test_dominant_direction_mixed_english_arabic() {
         // Line with mostly English and some Arabic: dominant direction should be LTR
-        let text = "Alphacode, can you explain? أنا أتساءل";
+        let text = "R3v-code, can you explain? أنا أتساءل";
         assert_eq!(detect_dominant_direction(text), Level::ltr());
 
         // In PresentationForms mode, the English question with trailing '?' must stay intact
@@ -1836,7 +1836,7 @@ mod tests {
             let prepared = prepare_rtl_text(text);
             let rendered = prepared.as_ref();
             assert!(
-                rendered.contains("Alphacode, can you explain?"),
+                rendered.contains("R3v-code, can you explain?"),
                 "English question with ? must remain intact: got '{}'",
                 rendered
             );
@@ -1857,7 +1857,7 @@ mod tests {
     #[test]
     fn test_dominant_direction_arabic_dominant() {
         // Line with mostly Arabic and some English: dominant direction should be RTL
-        let text = "هل يمكنك شرح كود Alphacode في هذا الملف؟";
+        let text = "هل يمكنك شرح كود R3v-code في هذا الملف؟";
         assert_eq!(detect_dominant_direction(text), Level::rtl());
     }
 

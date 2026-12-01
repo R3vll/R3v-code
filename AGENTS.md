@@ -1,4 +1,4 @@
-# Alphacode project instructions
+# R3v-code project instructions
 
 ## Build and verification
 
@@ -63,7 +63,7 @@ When working in a shared checkout, inspect diffs before reverting or stashing; p
 
 Use security tools only within the target and actions authorized by the user, challenge, or program scope. Read supplied challenge files and scope first, keep testing within that boundary, avoid unrelated data, and report evidence and limitations accurately.
 
-Alphacode includes native recon tools: `subfinder`, `httpx`, `waybackurls`, `gau`, `katana`, `ffuf`, and `dnsx`. They invoke separately installed binaries. Typical Go installs:
+R3v-code includes native recon tools: `subfinder`, `httpx`, `waybackurls`, `gau`, `katana`, `ffuf`, and `dnsx`. They invoke separately installed binaries. Typical Go installs:
 
 ```text
 go install github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest

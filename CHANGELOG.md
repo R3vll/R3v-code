@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Alphacode are documented here. The format follows
+All notable changes to R3v-code are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/).
 
@@ -53,10 +53,10 @@ adheres to [Semantic Versioning](https://semver.org/).
   Implemented natively in Rust - session auth over HTTPS, a Noise-XX
   (`Noise_XX_25519_AESGCM_SHA256`) WebSocket gateway client and hand-written
   protobuf envelopes - so no `muse-cli`, Python, Node or browser automation is
-  needed at run time. Each Alphacode conversation gets its own remote side chat,
+  needed at run time. Each R3v-code conversation gets its own remote side chat,
   so the personal main chat is never used implicitly.
-- **Muse can drive Alphacode's local tools.** The provider asks Muse for an
-  explicitly marked JSON block, then Alphacode validates the requested tool
+- **Muse can drive R3v-code's local tools.** The provider asks Muse for an
+  explicitly marked JSON block, then R3v-code validates the requested tool
   against its own registry and runs it under its own permissions before feeding
   the result back - so read/edit/bash and the rest of the local toolkit work
   through Muse. A JSON object appearing in ordinary prose is never executed.
@@ -2364,7 +2364,7 @@ adheres to [Semantic Versioning](https://semver.org/).
   invisible.
 - `scripts/tests/install-path.tests.ps1` passes again. It was asserting on
   `Fail` and `Warn`, which the installer had renamed to
-  `Stop-AlphacodeInstall` and `Write-AlphacodeWarn`, and on `$localAppData`,
+  `Stop-R3v-codeInstall` and `Write-R3v-codeWarn`, and on `$localAppData`,
   now `$lad`, so the suite failed before reaching a single real assertion. The
   prefix test now checks the shape of the default path rather than the name of
   a local variable, `Assert-Contains` escapes `-like` wildcards so a literal
@@ -2473,7 +2473,7 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 - Antigravity login now reserves an available loopback port instead of a fixed
   one. A hard-coded port that another application already owned prevented the
-  browser callback from ever reaching Alphacode.
+  browser callback from ever reaching R3v-code.
 - Windows shell commands are spawned with `CREATE_NO_WINDOW`, so a tool run
   from a GUI host no longer flashes a separate console window.
 
@@ -2544,7 +2544,7 @@ adheres to [Semantic Versioning](https://semver.org/).
   progress rendering for clearer interaction and more reliable layout.
 - Combined model, context, usage, and memory into a compact Session panel, with
   short error summaries and expandable full diagnostics.
-- Added Alphacode's public homepage to default outbound User-Agent headers, the
+- Added R3v-code's public homepage to default outbound User-Agent headers, the
   OpenRouter attribution fields, CLI help, package metadata, and the wide TUI
   header.
 
@@ -2653,7 +2653,7 @@ adheres to [Semantic Versioning](https://semver.org/).
   10's `no_unicode_dependence` scan is documented as counting load-bearing prose,
   with "logo is decorative" excluded. It detected art with a single heuristic —
   a line whose letters are under half its non-space characters — and three lines
-  slipped past it: the version banner `┌ Alphacode v1.0.52-test ┐` (0.56, mostly
+  slipped past it: the version banner `┌ R3v-code v1.0.52-test ┐` (0.56, mostly
   letters), the title rule `─── Welcome to r3v_code ───`, and the logo
   `✨ r3v_code`. Nine glyphs, which is what the assertion reported. Decorative
   framing is now stripped from the edges of a prose line and the text kept, on

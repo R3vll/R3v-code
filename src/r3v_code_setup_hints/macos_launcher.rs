@@ -6,11 +6,11 @@ use super::{
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
 
-const MACOS_APP_ICON_FILE_NAME: &str = "Alphacode.icns";
+const MACOS_APP_ICON_FILE_NAME: &str = "R3v-code.icns";
 #[cfg(target_os = "macos")]
 const MACOS_APP_ICON_BYTES: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/assets/app-icons/Alphacode.icns"
+    "/assets/app-icons/R3v-code.icns"
 ));
 #[cfg(not(target_os = "macos"))]
 const MACOS_APP_ICON_BYTES: &[u8] = &[];
@@ -64,9 +64,9 @@ pub(super) fn install_macos_app_launcher() -> Result<(PathBuf, MacTerminalKind)>
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>Alphacode</string>
+    <string>R3v-code</string>
     <key>CFBundleDisplayName</key>
-    <string>Alphacode</string>
+    <string>R3v-code</string>
     <key>CFBundleIdentifier</key>
     <string>com.r3v_code.launcher</string>
     <key>CFBundleVersion</key>
@@ -103,7 +103,7 @@ pub(super) fn install_macos_app_launcher() -> Result<(PathBuf, MacTerminalKind)>
 
 fn macos_app_launcher_dir() -> Result<PathBuf> {
     let home = dirs::home_dir().context("Could not find home directory")?;
-    Ok(home.join("Applications").join("Alphacode.app"))
+    Ok(home.join("Applications").join("R3v-code.app"))
 }
 
 fn legacy_macos_app_launcher_dir() -> Result<PathBuf> {
@@ -181,7 +181,7 @@ fn should_refresh_macos_app_launcher_paths(
 /// Check that `path` exists under its exact byte-for-byte file name.
 ///
 /// macOS system volumes are case-insensitive by default, so a plain
-/// `Path::exists()` on `r3v_code.app` also matches `Alphacode.app`. The legacy-bundle
+/// `Path::exists()` on `r3v_code.app` also matches `R3v-code.app`. The legacy-bundle
 /// check needs an exact-name match or the launcher would refresh itself on
 /// every launch once the new bundle exists.
 fn path_exists_with_exact_name(path: &Path) -> bool {
@@ -202,11 +202,11 @@ fn macos_launcher_script(terminal: MacTerminalKind, exe_path: &str, app_dir: &Pa
     let shell_command = paused_r3v_code_shell_command(exe_path);
     let launch_command = launch_command_for_macos_terminal(terminal, &shell_command);
     let missing_message = escape_applescript_text(&format!(
-        "Alphacode could not launch because the executable was not found.\n\nExpected path:\n{}\n\nTry reinstalling r3v_code or rerun:\nr3v_code setup-launcher",
+        "R3v-code could not launch because the executable was not found.\n\nExpected path:\n{}\n\nTry reinstalling r3v_code or rerun:\nr3v_code setup-launcher",
         exe_path
     ));
     let terminal_failure_message = escape_applescript_text(&format!(
-        "Alphacode could not open {}.\n\nTry rerunning:\nr3v_code setup-launcher\n\nLauncher log:\n~/.r3v_code/launcher/macos-launcher.log",
+        "R3v-code could not open {}.\n\nTry rerunning:\nr3v_code setup-launcher\n\nLauncher log:\n~/.r3v_code/launcher/macos-launcher.log",
         terminal.label()
     ));
 
@@ -221,13 +221,13 @@ mkdir -p "$LOG_DIR" >/dev/null 2>&1 || true
 
 show_missing_executable() {{
   /usr/bin/osascript <<'APPLESCRIPT' >/dev/null 2>&1 || true
-display alert "Alphacode launch failed" message "{missing_message}" as critical
+display alert "R3v-code launch failed" message "{missing_message}" as critical
 APPLESCRIPT
 }}
 
 show_terminal_launch_failure() {{
   /usr/bin/osascript <<'APPLESCRIPT' >/dev/null 2>&1 || true
-display alert "Alphacode launch failed" message "{terminal_failure_message}" as critical
+display alert "R3v-code launch failed" message "{terminal_failure_message}" as critical
 APPLESCRIPT
 }}
 

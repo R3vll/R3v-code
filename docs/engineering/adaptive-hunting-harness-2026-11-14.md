@@ -59,8 +59,8 @@ catalog traffic are outside this count. The machine-wide log can grow after this
 snapshot. Aggregate observations are saved separately as JSON.
 
 Source inspection found the shared rolling budget configurable through
-`ALPHACODE_PROVIDER_REQUESTS_PER_MINUTE` and
-`ALPHACODE_PROVIDER_REQUESTS_PER_HOUR`. Alphax has no default rolling RPM cap;
+`R3V_CODE_PROVIDER_REQUESTS_PER_MINUTE` and
+`R3V_CODE_PROVIDER_REQUESTS_PER_HOUR`. Alphax has no default rolling RPM cap;
 TokenHarbor defaults to 50/minute and 1500/hour. The concurrency gate defaults to
 two requests awaiting headers and 150 ms spacing under contention. Neither is
 a fixed requests-per-minute rate. No rate settings were changed by this pass.
@@ -99,7 +99,7 @@ use direct HTTP sends rather than the shared generation-transport RPM limiter.
 Multiple daemon processes have separate catalog refresh guards. This audit does
 not establish a complete physical HTTP count across those paths.
 
-`ALPHACODE_DISABLE_CATALOG_REFRESH=1` disables scheduled sweeps only. It does not
+`R3V_CODE_DISABLE_CATALOG_REFRESH=1` disables scheduled sweeps only. It does not
 disable explicit refresh, active-provider cache refresh, startup prefetch or the
 separate free-pool discovery path. No user configuration was changed.
 

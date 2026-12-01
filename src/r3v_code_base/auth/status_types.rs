@@ -12,7 +12,7 @@ use serde::Serialize;
 /// the canonical provider auth contract (`ProviderAuthAssessment`).
 #[derive(Debug, Clone, Default)]
 pub struct AuthStatus {
-    /// Alphacode subscription router credentials
+    /// R3v-code subscription router credentials
     pub r3v_code: AuthState,
     /// Anthropic provider (Claude models) - via OAuth or API key
     pub anthropic: ProviderAuth,
@@ -48,7 +48,7 @@ pub struct AuthStatus {
     pub cursor: AuthState,
     /// Google/Gmail OAuth configured
     pub google: AuthState,
-    /// Muse.ai account session imported into Alphacode.
+    /// Muse.ai account session imported into R3v-code.
     pub muse: AuthState,
     /// Google Gmail has send capability (Full tier)
     pub google_can_send: bool,

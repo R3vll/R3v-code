@@ -1,4 +1,4 @@
-# Alphacode improvement roadmap
+# R3v-code improvement roadmap
 
 Build toward an agent that finishes complex work with verifiable results, runs for days through interruptions, and stays responsive on Windows Terminal. Give small local and free models the best chance of succeeding by moving repeatable decisions into the harness and showing the model only the context it needs. Benchmark frontier-model and human performance on the same tasks so any parity or advantage claim has a defined scope.
 
@@ -31,7 +31,7 @@ Extend the [checkpoint manager](../src/r3v_code_app_core/autonomous/checkpoint_m
 
 ## 3. Lower token cost and improve small-model results
 
-Extend [adaptive tool selection](../src/r3v_code_app_core/agent/turn_execution.rs) and [compaction](../src/r3v_code_app_core/agent/compaction.rs). Alphacode already has short prompts and bounded schema selection for small local contexts. Apply the same budgeting to providers based on observed capabilities, including hosted free models.
+Extend [adaptive tool selection](../src/r3v_code_app_core/agent/turn_execution.rs) and [compaction](../src/r3v_code_app_core/agent/compaction.rs). R3v-code already has short prompts and bounded schema selection for small local contexts. Apply the same budgeting to providers based on observed capabilities, including hosted free models.
 
 - Count the assembled request by component before sending it. Reserve output and tool-result headroom, preserve stable cacheable prefixes, and audit every repeated schema, instruction, and tool result. Use provider token counts when available, calibrate estimates against usage, and track effective context size separately from billed cache usage.
 - Keep user constraints, the active task, and recent verified state in the working prompt. Retrieve older evidence by file, symbol, task, or artifact ID. Store large logs, screenshots, diffs, and DOM results once and give the model a typed summary with targeted retrieval. Deduplicate repeated results while retaining errors, counterexamples, and evidence provenance. Test that facts needed late in a run survive compaction and can be recovered after restart.
@@ -108,7 +108,7 @@ Run `cargo fmt --all -- --check`, `cargo check --workspace`, `cargo check --work
 
 ### Follow-up fixes
 
-- Firefox working-tab selection tries the remaining owned tabs if the last one was closed outside Alphacode. At the managed limit, allocation checks the live tab inventory and frees capacity for closed tabs. Fake-bridge regressions cover both paths, including refusal when every slot is still occupied.
+- Firefox working-tab selection tries the remaining owned tabs if the last one was closed outside R3v-code. At the managed limit, allocation checks the live tab inventory and frees capacity for closed tabs. Fake-bridge regressions cover both paths, including refusal when every slot is still occupied.
 - Checkpoint restore recovers the saved project objective when `STATE.json` is missing or empty. A restart regression removes the file after committing a checkpoint and verifies the restored objective and index.
 - Alphax Free handles an opaque HTTP 400 with one alternate on the configured free profile. A second rejection restores the composer and leaves the route-switch action available. The gateway redacted the underlying rejection reason.
 - The LM Studio picker uses endpoint-scoped catalogs and the advertised wire model ID. A live request to the user's local server returned `qwen3.8-9b-heretic-uncensored`. The server streamed reasoning deltas before its final usage sample.

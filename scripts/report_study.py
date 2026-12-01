@@ -90,7 +90,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def download(url: str, limit: int) -> bytes:
     request = urllib.request.Request(url, headers={
-        "User-Agent": "Alphacode-Report-Study/1.0 (public disclosed-report research)",
+        "User-Agent": "R3v-code-Report-Study/1.0 (public disclosed-report research)",
         "Accept": "application/json",
     })
     with urllib.request.build_opener(NoRedirect).open(request, timeout=30) as response:

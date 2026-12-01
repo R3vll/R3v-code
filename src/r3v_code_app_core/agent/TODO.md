@@ -1,4 +1,4 @@
-# Alphacode Improvement Roadmap
+# R3v-code Improvement Roadmap
 
 ## UI Components
 - [x] Theme system (25+ curated presets with smooth transitions)

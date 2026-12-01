@@ -1,9 +1,9 @@
 //! Prompt construction and tool-request parsing for the Muse provider.
 //!
-//! Muse is a prose agent: it has no native function calling, so Alphacode asks
+//! Muse is a prose agent: it has no native function calling, so R3v-code asks
 //! for a tool request in one explicit, marked JSON block. Only that block is
 //! interpreted — a JSON object appearing in ordinary prose is never executed —
-//! and the requested tool name is still validated against Alphacode's own
+//! and the requested tool name is still validated against R3v-code's own
 //! registry and run under its own permissions.
 
 use crate::r3v_code_message_types::{ContentBlock, Message, Role, ToolDefinition};
@@ -16,7 +16,7 @@ pub const TOOL_MARKER_CLOSE: &str = "END_R3V_CODE_TOOL";
 /// Build the message Muse receives for this turn.
 ///
 /// Carries the system prompt, the tool contract, the conversation so far, and
-/// any tool results Alphacode produced for an earlier request.
+/// any tool results R3v-code produced for an earlier request.
 ///
 /// This is the **first** turn of a remote side chat. Later turns use
 /// [`build_followup_prompt`]: Muse keeps its own conversation state, so
@@ -43,7 +43,7 @@ pub fn build_prompt(messages: &[Message], tools: &[ToolDefinition], system: &str
             .collect::<Vec<_>>()
             .join("\n");
         prompt.push_str(
-            "You are running inside Alphacode, which executes tools on the user's own \
+            "You are running inside R3v-code, which executes tools on the user's own \
              machine. To run one of these tools, reply with ONLY this block and nothing \
              else:\n\n",
         );
@@ -51,7 +51,7 @@ pub fn build_prompt(messages: &[Message], tools: &[ToolDefinition], system: &str
         prompt.push_str("\n{\"name\": \"<tool name>\", \"input\": {}}\n");
         prompt.push_str(TOOL_MARKER_CLOSE);
         prompt.push_str(
-            "\n\nAlphacode runs that tool locally under its own permissions and sends you \
+            "\n\nR3v-code runs that tool locally under its own permissions and sends you \
              the result as the next message. Otherwise answer normally, in prose.\n\n\
              Available tools:\n",
         );
@@ -66,7 +66,7 @@ pub fn build_prompt(messages: &[Message], tools: &[ToolDefinition], system: &str
 /// Messages that arrived after the last assistant turn.
 ///
 /// Muse already knows everything up to and including its own previous reply, so
-/// a follow-up turn only needs the new user text and any tool results Alphacode
+/// a follow-up turn only needs the new user text and any tool results R3v-code
 /// produced since then.
 pub fn messages_since_last_assistant(messages: &[Message]) -> &[Message] {
     match messages

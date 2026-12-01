@@ -25,7 +25,7 @@ Read supplied descriptions, files, hints, and competition rules before choosing
 an approach. Record the exact success condition, flag format if supplied,
 authorized services, submission rules, remaining time, and local tool limits in
 `challenge.md`. Preserve existing notes and source attribution. Keep a current
-summary under 12 KiB; archive verbose transcripts separately. Alphacode reloads
+summary under 12 KiB; archive verbose transcripts separately. R3v-code reloads
 this ledger after compaction through `ctf-workflow`.
 
 A challenge description identifies the task; it does not authorize unrelated

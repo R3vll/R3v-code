@@ -21,7 +21,7 @@ use super::source::{DiscoveredBinding, KeySource};
 
 /// One configured r3v_code binding, tied back to its config field.
 #[derive(Debug, Clone)]
-pub struct AlphacodeBinding {
+pub struct R3v-codeBinding {
     /// The dotted config path, e.g. `keybindings.model_switch_next`.
     pub field: String,
     /// Human-friendly description of what the binding does.
@@ -36,7 +36,7 @@ pub struct AlphacodeBinding {
 #[derive(Debug, Clone)]
 pub struct Conflict {
     /// The r3v_code binding that may not reach the app.
-    pub r3v_code: AlphacodeBinding,
+    pub r3v_code: R3v-codeBinding,
     /// The machine binding that intercepts it.
     pub interceptor: DiscoveredBinding,
 }
@@ -90,7 +90,7 @@ fn describe_action(b: &DiscoveredBinding) -> String {
 /// disabled or fail to parse are skipped. Multi-binding fields (the workspace
 /// navigation keys accept a comma-separated list) expand into one entry per
 /// chord.
-pub fn r3v_code_bindings(cfg: &KeybindingsConfig) -> Vec<AlphacodeBinding> {
+pub fn r3v_code_bindings(cfg: &KeybindingsConfig) -> Vec<R3v-codeBinding> {
     // (field, action, raw-value) for single-chord fields.
     let single: &[(&str, &str, &str)] = &[
         ("scroll_up", "Scroll up", cfg.scroll_up.as_str()),
@@ -191,7 +191,7 @@ pub fn r3v_code_bindings(cfg: &KeybindingsConfig) -> Vec<AlphacodeBinding> {
     let mut out = Vec::new();
     for (field, action, raw) in single {
         if let Some(chord) = KeyChord::parse(raw) {
-            out.push(AlphacodeBinding {
+            out.push(R3v-codeBinding {
                 field: format!("keybindings.{field}"),
                 action: action.to_string(),
                 raw: raw.to_string(),
@@ -227,7 +227,7 @@ pub fn r3v_code_bindings(cfg: &KeybindingsConfig) -> Vec<AlphacodeBinding> {
         for piece in raw.split(',') {
             let piece = piece.trim();
             if let Some(chord) = KeyChord::parse(piece) {
-                out.push(AlphacodeBinding {
+                out.push(R3v-codeBinding {
                     field: format!("keybindings.{field}"),
                     action: action.to_string(),
                     raw: piece.to_string(),
@@ -262,7 +262,7 @@ pub fn r3v_code_bindings(cfg: &KeybindingsConfig) -> Vec<AlphacodeBinding> {
             } else {
                 "Jump to next prompt (built-in)"
             };
-            out.push(AlphacodeBinding {
+            out.push(R3v-codeBinding {
                 field: format!("keybindings.{field} (built-in fallback)"),
                 action: action.to_string(),
                 raw: (*raw).to_string(),

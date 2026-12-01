@@ -1,6 +1,6 @@
 # Third-party content notices
 
-The Alphacode source code remains under the repository's MIT license. The
+The R3v-code source code remains under the repository's MIT license. The
 following adapted reference has its own content license:
 
 - `src/r3v_code_base/bundled_skills/bugbounty/researcher-reasoning/SKILL.md`
@@ -9,7 +9,7 @@ following adapted reference has its own content license:
   [`8ac4242ee0a108e65ac1343b56cce6c50ba456ef`](https://github.com/elementalsouls/Claude-BugHunter/tree/8ac4242ee0a108e65ac1343b56cce6c50ba456ef).
   Upstream skill content and this adapted reference are provided under
   [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
-  Changes include a rewrite for Alphacode's native investigation engine,
+  Changes include a rewrite for R3v-code's native investigation engine,
   explicit applicability and counterexamples, controlled-fixture proofs,
   bounded experiments and source-grounded lesson compilation. See that
   reference's attribution section for source files and adaptation details.

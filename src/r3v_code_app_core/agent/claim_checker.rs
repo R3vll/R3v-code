@@ -34,7 +34,7 @@ use crate::r3v_code_security_core::proof::{
 
 /// Tools whose results can contain a real HTTP request/response exchange.
 ///
-/// `httpflow` is Alphacode's own HTTP tool; the others are common recon tools
+/// `httpflow` is R3v-code's own HTTP tool; the others are common recon tools
 /// that emit a raw response when used with a manual probe. A tool is listed
 /// here only if its output can be parsed back into an exchange — an
 /// unparseable result yields no exchange and therefore no verification.

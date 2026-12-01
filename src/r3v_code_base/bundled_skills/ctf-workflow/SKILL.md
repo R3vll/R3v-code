@@ -89,7 +89,7 @@ Activities may include:
 
 Avoid unnecessary damage to the host beyond what is needed to solve the challenge.
 
-Alphacode exposes wrappers for a CTF arsenal (verify advertised schemas and installed dependencies first): `pwntools`, `radare2`, `ghidra`, `angr`, `binwalk`, `steghide`, `exiftool`, `volatility`, `tshark`, `z3`, `hashcat`, `john`, plus the `flag_scanner`, `challenge_classifier`, and `ctf_auto_solver` helpers. Reach for the matching tool instead of hand-assembling bash equivalents; `challenge_classifier` is useful for a fast first pass and then run targeted tools yourself.
+R3v-code exposes wrappers for a CTF arsenal (verify advertised schemas and installed dependencies first): `pwntools`, `radare2`, `ghidra`, `angr`, `binwalk`, `steghide`, `exiftool`, `volatility`, `tshark`, `z3`, `hashcat`, `john`, plus the `flag_scanner`, `challenge_classifier`, and `ctf_auto_solver` helpers. Reach for the matching tool instead of hand-assembling bash equivalents; `challenge_classifier` is useful for a fast first pass and then run targeted tools yourself.
 
 For artifact-driven category analysis and reproducible scripts, load this
 skill's `solver-engineering` reference with `skill_manage` (action=read).

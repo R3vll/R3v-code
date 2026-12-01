@@ -1788,7 +1788,7 @@ fn enrich_browser_error(action: &str, err: anyhow::Error) -> anyhow::Error {
     // requirement instead of leaving the agent to re-read the bridge source.
     if action == "upload" && lower.contains("requires file or files") {
         return anyhow::anyhow!(
-            "{msg}\n\nHint: the bridge expects the file's bytes inline as 'files: [{{name, type, data}}]' with base64 data (it cannot read the agent's filesystem). Alphacode now sends that automatically; if you reached this via action='provider_command', pass 'files' yourself rather than a filesystem path."
+            "{msg}\n\nHint: the bridge expects the file's bytes inline as 'files: [{{name, type, data}}]' with base64 data (it cannot read the agent's filesystem). R3v-code now sends that automatically; if you reached this via action='provider_command', pass 'files' yourself rather than a filesystem path."
         );
     }
     if action == "upload" && lower.contains("no file input") {

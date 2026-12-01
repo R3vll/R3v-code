@@ -27,7 +27,7 @@ pub fn helper_command(program: impl AsRef<std::ffi::OsStr>) -> std::process::Com
 /// Resolve Git for Windows' real Bash executable without ever selecting the
 /// WindowsApps/System32 WSL compatibility shim. The latter prints an encoded
 /// "no distributions installed" message (or opens setup) on machines without
-/// WSL, which is never a valid shell for Alphacode's POSIX command contract.
+/// WSL, which is never a valid shell for R3v-code's POSIX command contract.
 #[cfg(windows)]
 pub fn git_bash_path() -> Option<std::path::PathBuf> {
     let mut candidates = vec![

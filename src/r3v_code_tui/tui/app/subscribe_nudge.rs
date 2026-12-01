@@ -152,7 +152,7 @@ pub(super) fn subscribe_pitch_markdown() -> String {
     message.push_str("  - Funds r3v_code development - r3v_code is open source\n");
 
     message.push_str("\nPlans\n\n");
-    for tier in crate::subscription_catalog::AlphacodeTier::ALL
+    for tier in crate::subscription_catalog::R3v-codeTier::ALL
         .iter()
         .copied()
     {
@@ -331,7 +331,7 @@ mod tests {
         assert!(pitch.contains("/login r3v_code"));
         assert!(pitch.contains("/subscription"));
         // Every launched tier appears with its retail price.
-        for tier in crate::subscription_catalog::AlphacodeTier::ALL
+        for tier in crate::subscription_catalog::R3v-codeTier::ALL
             .iter()
             .copied()
         {

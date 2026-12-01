@@ -1,6 +1,6 @@
 # Quality evidence: 2026-11-13
 
-This record tracks the request to improve Alphacode across the categories used
+This record tracks the request to improve R3v-code across the categories used
 in its comparison with Codex and Claude Code. A 10/10 score is not established
 by feature counts, unit-test counts, or this document.
 

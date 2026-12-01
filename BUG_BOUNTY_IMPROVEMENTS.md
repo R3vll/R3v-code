@@ -1,6 +1,6 @@
-# Alphacode Bug Bounty Improvements
+# R3v-code Bug Bounty Improvements
 
-This document summarizes all improvements made to Alphacode's bug bounty hunting capabilities, including skills, logic, workflow, mindset, techniques, performance, accuracy, speed, and bug fixes.
+This document summarizes all improvements made to R3v-code's bug bounty hunting capabilities, including skills, logic, workflow, mindset, techniques, performance, accuracy, speed, and bug fixes.
 
 ## Issues Fixed
 

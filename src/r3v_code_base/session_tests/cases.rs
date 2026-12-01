@@ -2260,7 +2260,7 @@ fn streaming_guard_creates_visible_macos_sleep_assertion() {
     let temp = tempfile::tempdir().expect("tempdir");
     let _home = EnvVarGuard::set("R3V_CODE_HOME", temp.path());
 
-    let reason = "Alphacode streaming model response";
+    let reason = "R3v-code streaming model response";
     {
         let _streaming = StreamingGuard::new("session_power");
 

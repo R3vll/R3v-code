@@ -262,7 +262,7 @@ fn session_row(info: &SessionInfo) -> Value {
 
 fn source_name(source: SessionSource) -> &'static str {
     match source {
-        SessionSource::Alphacode => "r3v_code",
+        SessionSource::R3v-code => "r3v_code",
         SessionSource::ClaudeCode => "claude-code",
         SessionSource::Codex => "codex",
         SessionSource::Pi => "pi",
@@ -310,7 +310,7 @@ mod tests {
 
     #[test]
     fn source_names_are_stable() {
-        assert_eq!(source_name(SessionSource::Alphacode), "r3v_code");
+        assert_eq!(source_name(SessionSource::R3v-code), "r3v_code");
         assert_eq!(source_name(SessionSource::Codex), "codex");
         assert_eq!(source_name(SessionSource::ClaudeCode), "claude-code");
     }
@@ -360,8 +360,8 @@ mod tests {
             search_index: String::new(),
             server_name: None,
             server_icon: None,
-            source: SessionSource::Alphacode,
-            resume_target: crate::r3v_code_session_types::ResumeTarget::AlphacodeSession {
+            source: SessionSource::R3v-code,
+            resume_target: crate::r3v_code_session_types::ResumeTarget::R3v-codeSession {
                 session_id: "test".into(),
             },
             external_path: None,

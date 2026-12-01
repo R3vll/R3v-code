@@ -1,7 +1,7 @@
 # Provider request budgets
 
 Provider admission now combines the existing in-process concurrency gate with
-rolling request budgets and persistent cooldowns shared by local Alphacode
+rolling request budgets and persistent cooldowns shared by local R3v-code
 processes. The ledger lives under the OS local cache directory at
 `r3v_code/provider-limits`. Files contain timestamps, with hashed endpoint
 origins as filenames; API keys and prompts are never stored there.

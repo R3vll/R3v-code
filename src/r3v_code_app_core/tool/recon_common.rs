@@ -47,7 +47,7 @@ pub const MAX_OUTPUT_BYTES: usize = 2 * 1024 * 1024;
 /// of this, but allowing some headroom avoids rejecting ordinary large scans.
 const MAX_CAPTURE_BYTES: usize = 64 * 1024 * 1024;
 
-/// Add Alphacode identification to scanners that accept repeated `-H` request
+/// Add R3v-code identification to scanners that accept repeated `-H` request
 /// headers. Preserve an explicitly supplied User-Agent.
 pub fn append_default_user_agent_header(args: &mut Vec<String>, headers: &[String]) {
     let has_user_agent = headers.iter().any(|header| {

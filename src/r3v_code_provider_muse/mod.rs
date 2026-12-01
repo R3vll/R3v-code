@@ -1,13 +1,13 @@
 //! Muse.ai remote-agent provider.
 //!
 //! Muse is a *stateful remote agent*: it owns the conversation, memory and tools
-//! on the user's VM. Alphacode sends the system prompt and tool contract once,
+//! on the user's VM. R3v-code sends the system prompt and tool contract once,
 //! when it opens the dedicated Muse side chat, and thereafter forwards only the
 //! new content of each turn.
 //!
 //! Consequences that are reported honestly rather than faked:
 //!
-//! * **No native tool calling.** Muse has no tool-call wire format, so Alphacode
+//! * **No native tool calling.** Muse has no tool-call wire format, so R3v-code
 //!   asks for an explicitly marked JSON block, validates the tool against its own
 //!   registry, and executes it locally.
 //! * **System prompt is sent once.** The side chat keeps it; repeating it every
@@ -39,9 +39,9 @@ pub const MODEL_ID: &str = "Muse Assistant";
 /// Stable, machine-facing transport key used inside model specs (`muse:`).
 pub const TRANSPORT_KEY: &str = "muse";
 
-/// Muse.ai provider bound to one Alphacode conversation.
+/// Muse.ai provider bound to one R3v-code conversation.
 pub struct MuseProvider {
-    /// Remote Muse side-chat id for this Alphacode conversation. Created lazily
+    /// Remote Muse side-chat id for this R3v-code conversation. Created lazily
     /// so a provider that is never used costs nothing.
     session_id: Arc<AsyncMutex<Option<String>>>,
     /// Optional title used when the remote side chat is created.
@@ -126,7 +126,7 @@ impl Provider for MuseProvider {
         let reply = reply?;
 
         // Turn the agent's structured tool request into the local tool-call
-        // events Alphacode's agent loop already understands. Alphacode then runs
+        // events R3v-code's agent loop already understands. R3v-code then runs
         // the tool itself, under its own permission and validation rules, and
         // feeds the result back on the next turn.
         let mut events: Vec<Result<StreamEvent>> =
@@ -147,7 +147,7 @@ impl Provider for MuseProvider {
         // Every provider stream must end with an explicit completion marker, or
         // the agent loop treats the turn as truncated ("Unexpected EOF").
         let stop_reason = if matches!(events.last(), Some(Ok(StreamEvent::ToolUseEnd))) {
-            // A tool request continues the turn after Alphacode runs the tool.
+            // A tool request continues the turn after R3v-code runs the tool.
             "tool_use"
         } else {
             "end_turn"
@@ -205,7 +205,7 @@ impl Provider for MuseProvider {
         Some(self.fork())
     }
 
-    /// Muse never executes Alphacode's tools itself: Alphacode receives a
+    /// Muse never executes R3v-code's tools itself: R3v-code receives a
     /// structured request and runs the tool locally.
     fn handles_tools_internally(&self) -> bool {
         false
@@ -261,7 +261,7 @@ mod tests {
 
     #[test]
     fn muse_never_handles_tools_internally() {
-        // Alphacode must own tool execution so permissions and validation apply.
+        // R3v-code must own tool execution so permissions and validation apply.
         assert!(!MuseProvider::new().handles_tools_internally());
     }
 }

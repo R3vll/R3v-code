@@ -146,6 +146,6 @@ especially `bb-methodology`, `redteam-mindset`, `triage-validation`,
 `hunt-exceptional-conditions` and `hunt-shadow-api`. That project's skill content
 is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 This adapted reference is provided under CC BY 4.0. Changes: rewritten for
-Alphacode's evidence model, controlled fixtures, explicit scope and budgets;
+R3v-code's evidence model, controlled fixtures, explicit scope and budgets;
 removed automatic severity, status-based reachability inference and unnecessary
 credential/data extraction. No upstream installation or execution code is copied.

@@ -220,7 +220,7 @@ fn is_session_alive(name: &str) -> bool {
     use std::os::unix::fs::FileTypeExt;
 
     // These paths belong to the browser CLI. It uses XDG_RUNTIME_DIR or /tmp,
-    // independently of the Alphacode daemon's runtime or storage directory.
+    // independently of the R3v-code daemon's runtime or storage directory.
     let dir = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("/tmp"));
@@ -405,7 +405,7 @@ pub async fn ensure_browser_setup() -> Result<String> {
     }
 
     // Step 1: Check/download native CLI + host binaries. Firefox installs the
-    // signed extension directly from AMO; Alphacode never sideloads or opens a
+    // signed extension directly from AMO; R3v-code never sideloads or opens a
     // bundled XPI.
     if !browser_binary_path().exists() || !host_binary_path().exists() {
         log.push_str("[1/3] Downloading browser bridge binaries... ");

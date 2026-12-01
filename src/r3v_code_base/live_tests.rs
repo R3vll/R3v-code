@@ -65,7 +65,7 @@ const END_TO_END_CHECKPOINTS: &[LiveVerificationCheckpointDefinition] = &[
         category: "auth",
         required_for_user_ready: true,
         spends_balance: false,
-        description: "Alphacode can load the credential from the expected env/config source and records only a fingerprint.",
+        description: "R3v-code can load the credential from the expected env/config source and records only a fingerprint.",
     },
     LiveVerificationCheckpointDefinition {
         id: checkpoints::CREDENTIAL_PERSISTENCE,
@@ -145,7 +145,7 @@ const END_TO_END_CHECKPOINTS: &[LiveVerificationCheckpointDefinition] = &[
         category: "tools",
         required_for_user_ready: true,
         spends_balance: true,
-        description: "A full Alphacode turn executes a harmless local tool requested by the model.",
+        description: "A full R3v-code turn executes a harmless local tool requested by the model.",
     },
     LiveVerificationCheckpointDefinition {
         id: checkpoints::TOOL_RESULT_FOLLOWUP,
@@ -157,11 +157,11 @@ const END_TO_END_CHECKPOINTS: &[LiveVerificationCheckpointDefinition] = &[
     },
     LiveVerificationCheckpointDefinition {
         id: checkpoints::REAL_R3V_CODE_TOOL_SMOKE,
-        label: "Real Alphacode tool smoke",
+        label: "Real R3v-code tool smoke",
         category: "tools",
         required_for_user_ready: true,
         spends_balance: true,
-        description: "A normal Alphacode agent turn uses the real streamed parser, advertised tool schema, registry execution, tool-result followup, and transcript validation without malformed tool calls.",
+        description: "A normal R3v-code agent turn uses the real streamed parser, advertised tool schema, registry execution, tool-result followup, and transcript validation without malformed tool calls.",
     },
     LiveVerificationCheckpointDefinition {
         id: checkpoints::REASONING_CAPABILITY,
@@ -1450,7 +1450,7 @@ pub fn strict_live_provider_model_coverage_summary(
         coverage_source: coverage_source.into(),
         denominator: "observed canonical provider/model pairs in the live verification coverage ledger"
             .to_string(),
-        covered_definition: "covered means every strict provider/model E2E checkpoint passed for the exact canonical provider id and model after login-provider alias normalization: live catalog, current-session catalog refresh, TUI picker visibility/fallback labeling, model switch route, non-streaming completion, streaming completion, tool-call parse, tool execution loop, tool-result followup, and real Alphacode tool smoke".to_string(),
+        covered_definition: "covered means every strict provider/model E2E checkpoint passed for the exact canonical provider id and model after login-provider alias normalization: live catalog, current-session catalog refresh, TUI picker visibility/fallback labeling, model switch route, non-streaming completion, streaming completion, tool-call parse, tool execution loop, tool-result followup, and real R3v-code tool smoke".to_string(),
         total_provider_model_pairs,
         covered_provider_model_pairs,
         coverage_percent: percent(covered_provider_model_pairs, total_provider_model_pairs),
@@ -1868,7 +1868,7 @@ pub fn format_strict_live_provider_model_coverage_summary(
         stage_count,
     ));
     out.push_str(
-        "A pair is READY only after every stage below passes in a real Alphacode runtime.\n",
+        "A pair is READY only after every stage below passes in a real R3v-code runtime.\n",
     );
     out.push_str("Anything short of READY is work-in-progress, not necessarily broken -- the\n");
     out.push_str("list below shows exactly how far each pair got and what to run next.\n\n");

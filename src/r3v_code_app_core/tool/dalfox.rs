@@ -191,7 +191,7 @@ impl Tool for DalfoxTool {
     }
 
     fn description(&self) -> &str {
-        "XSS scanner and payload generator. Use to detect and exploit XSS vulnerabilities in authorized web applications. If Dalfox or Go is missing, Alphacode attempts to install them on first use; wait for the tool result before choosing another approach, and treat setup failures as a scan that did not run."
+        "XSS scanner and payload generator. Use to detect and exploit XSS vulnerabilities in authorized web applications. If Dalfox or Go is missing, R3v-code attempts to install them on first use; wait for the tool result before choosing another approach, and treat setup failures as a scan that did not run."
     }
 
     fn parameters_schema(&self) -> Value {

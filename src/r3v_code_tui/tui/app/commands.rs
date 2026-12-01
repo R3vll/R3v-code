@@ -1064,7 +1064,7 @@ fn begin_ssh_target_prompt(app: &mut App, name: &str) {
     app.push_display_message(DisplayMessage::system(format!(
         "SSH setup: {}
 
-Step 1/4: Tell Alphacode where to connect.
+Step 1/4: Tell R3v-code where to connect.
 
 Enter only the SSH target, meaning the part after ssh:
 
@@ -1073,9 +1073,9 @@ Enter only the SSH target, meaning the part after ssh:
 You can also enter an SSH config alias like school.
 
 Security model
-  - Alphacode stores this host/user target so you can run /ssh {} later.
-  - Alphacode does not ask for or store your SSH password.
-  - If a password is needed, it will be typed into your system ssh prompt, not into Alphacode.
+  - R3v-code stores this host/user target so you can run /ssh {} later.
+  - R3v-code does not ask for or store your SSH password.
+  - If a password is needed, it will be typed into your system ssh prompt, not into R3v-code.
 
 Type cancel to stop setup.",
         name, name
@@ -1095,7 +1095,7 @@ Start with:
 
   /ssh school
 
-Alphacode will ask for the SSH target, then use your system SSH client for authentication. Alphacode never stores SSH passwords."
+R3v-code will ask for the SSH target, then use your system SSH client for authentication. R3v-code never stores SSH passwords."
                     .to_string(),
             ));
         }
@@ -1118,7 +1118,7 @@ Alphacode will ask for the SSH target, then use your system SSH client for authe
                     .to_string(),
             );
             lines.push("".to_string());
-            lines.push("Security: Alphacode stores targets only, never SSH passwords.".to_string());
+            lines.push("Security: R3v-code stores targets only, never SSH passwords.".to_string());
             app.push_display_message(DisplayMessage::system(lines.join("\n")));
         }
         Err(error) => app.push_display_message(DisplayMessage::error(format!(
@@ -1141,14 +1141,14 @@ fn connect_ssh_remote(app: &mut App, profile: crate::ssh_remote::SshRemoteProfil
 
 Step 4/4: Connected.
 
-Alphacode verified that {} is reachable through your system SSH client.
+R3v-code verified that {} is reachable through your system SSH client.
 
 What this means:
   - Authentication is handled by OpenSSH / your SSH agent.
-  - Alphacode did not see or store your password.
-  - The SSH connection setup is ready for remote Alphacode tools.
+  - R3v-code did not see or store your password.
+  - The SSH connection setup is ready for remote R3v-code tools.
 
-Next implementation step: start the remote Alphacode server over this verified SSH connection.",
+Next implementation step: start the remote R3v-code server over this verified SSH connection.",
             profile.name, profile.ssh_target
         )));
         app.set_status_notice(format!("SSH {} connected 4/4", profile.name));
@@ -1162,17 +1162,17 @@ Next implementation step: start the remote Alphacode server over this verified S
 
 Step 2/4: Opening secure SSH login terminal.
 
-Alphacode could not connect without an interactive login, so it opened a separate terminal running your system ssh command.
+R3v-code could not connect without an interactive login, so it opened a separate terminal running your system ssh command.
 
 What to expect in that terminal
   1. OpenSSH may ask for your password or two-factor prompt.
-  2. You type credentials into OpenSSH, not into Alphacode.
+  2. You type credentials into OpenSSH, not into R3v-code.
   3. After login, SSH creates a temporary background control socket.
   4. The terminal verifies that socket before closing.
 
 Security model
-  - Alphacode cannot read what you type in the SSH terminal.
-  - Alphacode stores only the target {}.
+  - R3v-code cannot read what you type in the SSH terminal.
+  - R3v-code stores only the target {}.
   - Close or disconnect later with /ssh disconnect {}.",
                 profile.name, profile.ssh_target, profile.name
             )));
@@ -1183,11 +1183,11 @@ Security model
 
 Step 2/4: Manual login needed.
 
-Alphacode could not open a terminal automatically. Run this command yourself:
+R3v-code could not open a terminal automatically. Run this command yourself:
 
   ssh -f -M -S {} -N {}
 
-Type your password into that SSH prompt if asked. Alphacode will not see or store it.",
+Type your password into that SSH prompt if asked. R3v-code will not see or store it.",
             profile.name,
             crate::ssh_remote::control_socket_path(&profile.name)
                 .map(|p| p.display().to_string())
@@ -2104,7 +2104,7 @@ pub(super) fn build_remote_release_prompt() -> String {
 pub(super) fn build_triage_prompt(focus: &str) -> String {
     let mut prompt = String::from(
         "Triage the open GitHub issues for the repository in the current working directory, then autonomously fix the ones that are safe to fix. \
-        Hard rules: every public comment, issue reply, or PR description you post MUST end with a clear agent attribution line like '--- *— Alphacode agent (automated triage), on behalf of @<repo-owner>*' so it can never be mistaken for the human. \
+        Hard rules: every public comment, issue reply, or PR description you post MUST end with a clear agent attribution line like '--- *— R3v-code agent (automated triage), on behalf of @<repo-owner>*' so it can never be mistaken for the human. \
         Never close an issue as wontfix/invalid without user confirmation (closing as completed is fine only after a verified fix). Be brief, friendly, and factual toward reporters. Prefer a branch + PR unless the repo's established norm is committing directly to the default branch. \
         Workflow: (1) Collect: verify gh auth status, identify the repo with gh repo view, list open issues newest-first (gh issue list --state open --limit 50 --json number,title,labels,createdAt,author,comments,body), focus on untriaged ones (no labels or no maintainer/agent comment), and read each candidate fully with gh issue view <n> --comments. \
         (2) Classify each into exactly one bucket and track them in a todo list: auto-fix (clear, reproducible, low-risk, verifiable), needs-info (comment asking for the specific missing details), needs-human (design decisions, breaking changes, security-sensitive, large refactors), duplicate (link the original, do not close without confirmation unless unambiguous), or question/support (answer directly if verifiable against the code or docs). Apply existing labels only (check gh label list first, never invent labels). \
@@ -2509,7 +2509,7 @@ fn build_test_verification_prompt(claim: &str) -> String {
         claim.trim()
     };
     format!(
-        "Run Alphacode's /test verification orchestrator for: {target}\n\n\
+        "Run R3v-code's /test verification orchestrator for: {target}\n\n\
 Goal: become as sure as reasonably possible before the user checks manually. Do not stop at compile success. Build and execute a verification plan, update todos as needed, and finish with an evidence-backed proof packet.\n\n\
 Required verification layers to consider and run when applicable:\n\
 1. Reproduction-first: if this is a bug, create or identify the exact failing repro and prove it now passes.\n\
@@ -2905,7 +2905,7 @@ pub(super) fn handle_swarm_prompt_command(app: &mut App, trimmed: &str) -> bool 
         Ok(path) => path,
         Err(error) => {
             app.push_display_message(DisplayMessage::error(format!(
-                "Failed to locate the Alphacode config directory: {}",
+                "Failed to locate the R3v-code config directory: {}",
                 error
             )));
             return true;
@@ -2946,7 +2946,7 @@ pub(super) fn handle_swarm_prompt_command(app: &mut App, trimmed: &str) -> bool 
     {
         Ok(_) => {
             app.push_display_message(DisplayMessage::system(format!(
-                "Opening the active swarm routing prompt in {}:\n{}\n\nChanges apply after restarting or reloading Alphacode because running agent tool registries cache the prompt.",
+                "Opening the active swarm routing prompt in {}:\n{}\n\nChanges apply after restarting or reloading R3v-code because running agent tool registries cache the prompt.",
                 editor,
                 path.display()
             )));

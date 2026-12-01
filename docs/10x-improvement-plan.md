@@ -1,10 +1,10 @@
-# Alphacode 10× Improvement Plan (Full Audit)
+# R3v-code 10× Improvement Plan (Full Audit)
 
 **Scope:** performance, speed, accuracy, UI/UX, TUI, output, input, animations, content, agents, harness, logic, tools.
 
 **Basis:** read-through of the agent turn loop (`turn_loops.rs`, `turn_execution.rs`, `turn_streaming_mpsc.rs`, `agent.rs`), tool registry (`tool/mod.rs`), TUI run loop (`app/run_shell.rs`, `redraw_schedule.rs`, `ui_smoothness.rs`, `stream_buffer.rs`, `ui_animations.rs`, `improved_input.rs`), config defaults (`r3v_code_config_types/display.rs`, `r3v_code_base/config/default_file.rs`), prompt content (`system_prompt.md`, `swarm_prompt.md`), swarm core, and the existing `docs/tui-model-picker-100x-review.md`.
 
-**Honest framing first:** Alphacode already ships unusually good engineering in several of these areas — partial-repaint fast paths, a semantic stream buffer, perf tiers, smart output truncation, prefix-hash cache tracking, smoothness recording, health monitoring. Several "obvious 10×" wins are already taken. The plan below targets what is *actually* still slow, inaccurate, or friction-y, verified against code that exists today. Each item lists evidence, expected gain, and effort. Nothing requires new dependencies.
+**Honest framing first:** R3v-code already ships unusually good engineering in several of these areas — partial-repaint fast paths, a semantic stream buffer, perf tiers, smart output truncation, prefix-hash cache tracking, smoothness recording, health monitoring. Several "obvious 10×" wins are already taken. The plan below targets what is *actually* still slow, inaccurate, or friction-y, verified against code that exists today. Each item lists evidence, expected gain, and effort. Nothing requires new dependencies.
 
 ---
 

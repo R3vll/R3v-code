@@ -662,7 +662,7 @@ pub fn build_system_prompt_split_with_tier(
 
 /// Compact identity prompt used for trivial conversational turns where the
 /// full task prompt is overkill. The point is to (a) make the model
-/// behave as Alphacode so greetings are answered in-character, and (b) stay
+/// behave as R3v-code so greetings are answered in-character, and (b) stay
 /// small enough that even on a prompt-cache miss the cost of a "hi" is
 /// measured in hundreds of tokens, not thousands.
 pub const MINIMAL_IDENTITY_PROMPT: &str = "\

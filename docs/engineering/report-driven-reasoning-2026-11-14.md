@@ -2,7 +2,7 @@
 
 ## Intended behavior
 
-Alphacode should transfer a researcher's causal investigation logic to unfamiliar
+R3v-code should transfer a researcher's causal investigation logic to unfamiliar
 products: challenge an assumption, name the invariant and prerequisites, choose
 a discriminating experiment, assess counterexamples and verify actual effects.
 Remembering old targets, payloads or severity labels does not accomplish this.
@@ -18,7 +18,7 @@ not train model weights. No competitive ranking or universal 10/10 claim follows
   `fc32c25136f84875e63d85942e2d5f59332057498243d6906d501631d8557ac8`.
   It contains titles, categories and links, not full report narratives. No repository
   license was declared at review time. The snapshot and full reports are kept in
-  local study storage; they are not redistributed in Alphacode.
+  local study storage; they are not redistributed in R3v-code.
 - Public HackerOne JSON responses for 23 reports: **14 narratives and nine
   summaries**. The initial curriculum distills **16 rules from 17 of those reports**.
   Sources, accessible-text hashes, basis and short grounding anchors accompany

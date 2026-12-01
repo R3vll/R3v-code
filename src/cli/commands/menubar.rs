@@ -394,7 +394,7 @@ mod macos {
            // does not implement Drop.
            #[unsafe(super(NSObject))]
            #[thread_kind = MainThreadOnly]
-           #[name = "AlphacodeMenubarHandler"]
+           #[name = "R3v-codeMenubarHandler"]
            struct MenuHandler;
 
            impl MenuHandler {

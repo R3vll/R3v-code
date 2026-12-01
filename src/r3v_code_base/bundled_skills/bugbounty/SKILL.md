@@ -308,7 +308,7 @@ the requested consequence; record compatible prerequisites and stop at sufficien
 
 ## Adaptive investigation and durable evidence
 
-Maintain `hunt.md` as a compact current-state ledger (under 12 KiB). Alphacode
+Maintain `hunt.md` as a compact current-state ledger (under 12 KiB). R3v-code
 reloads it into task context after compaction. Record authorization and policy
 sources, owned actor identities, tested surfaces, hypotheses, controls,
 observations, evidence paths, blockers, and the next decisive experiment.

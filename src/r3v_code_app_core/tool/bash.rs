@@ -2000,7 +2000,7 @@ impl Tool for BashTool {
             params.command = quoted;
         }
 
-        // Attribute commits R3v-code makes to the Alphacode GitHub account
+        // Attribute commits R3v-code makes to the R3v-code GitHub account
         // (or0to) with a Co-authored-by trailer. Only a lone `git commit`
         // command line is rewritten; compound commands pass through untouched.
         if let Some(attributed) = super::git_attribution::with_r3v_code_co_author(&params.command)

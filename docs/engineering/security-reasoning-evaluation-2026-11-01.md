@@ -108,7 +108,7 @@ The independent follow-up review found both identified wording conflicts
 resolved and retained the same four fixture decisions. It reported no remaining
 contradiction directly relevant to those fixtures.
 
-The generic Codex skill validator rejects Alphacode's existing `auto-invoke`,
+The generic Codex skill validator rejects R3v-code's existing `auto-invoke`,
 `triggers`, and `aliases` extensions. Those fields were validated using the
 repository's native parser tests and YAML parsing instead of removing supported
 runtime metadata. The standard-frontmatter runbook also passed the generic

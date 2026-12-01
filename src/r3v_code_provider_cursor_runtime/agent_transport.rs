@@ -585,7 +585,7 @@ pub async fn run_agent_turn(
         .header(
             "user-agent",
             concat!(
-                "connect-es/1.6.1 Alphacode/",
+                "connect-es/1.6.1 R3v-code/",
                 env!("CARGO_PKG_VERSION"),
                 " (+https://alphacli.github.io/)"
             ),

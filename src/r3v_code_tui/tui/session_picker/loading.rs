@@ -500,7 +500,7 @@ fn classify_session_source(
         return SessionSource::Cursor;
     }
 
-    SessionSource::Alphacode
+    SessionSource::R3v-code
 }
 
 fn collect_files_recursive(root: &Path, extension: &str) -> Vec<PathBuf> {
@@ -1455,7 +1455,7 @@ fn parse_r3v_code_session_info(
         server_name: None,
         server_icon: None,
         source,
-        resume_target: ResumeTarget::AlphacodeSession {
+        resume_target: ResumeTarget::R3v-codeSession {
             session_id: stem.to_string(),
         },
         external_path: None,
@@ -1524,7 +1524,7 @@ pub fn load_sessions() -> Result<Vec<SessionInfo>> {
         // burst of self-dev or swarm workers consume the entire recency budget and
         // crowd out ordinary sessions. Keep a separate bounded debug budget so the
         // test-session toggle still has useful recent entries without making the
-        // default list appear to jump from a handful of Alphacode rows straight to old
+        // default list appear to jump from a handful of R3v-code rows straight to old
         // external transcripts.
         let mut visible_session_count = 0usize;
         let mut debug_session_count = 0usize;

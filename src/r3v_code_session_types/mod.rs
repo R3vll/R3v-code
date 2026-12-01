@@ -9,7 +9,7 @@ use std::collections::HashSet;
 /// depending on any `r3v_code-tui-*` crate. The session-picker UI re-exports it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ResumeTarget {
-    AlphacodeSession {
+    R3v-codeSession {
         session_id: String,
     },
     ClaudeCodeSession {
@@ -36,7 +36,7 @@ pub enum ResumeTarget {
 impl ResumeTarget {
     pub fn stable_id(&self) -> &str {
         match self {
-            Self::AlphacodeSession { session_id } => session_id,
+            Self::R3v-codeSession { session_id } => session_id,
             Self::ClaudeCodeSession { session_id, .. } => session_id,
             Self::CodexSession { session_id, .. } => session_id,
             Self::PiSession { session_path } => session_path,
@@ -727,7 +727,7 @@ pub fn format_session_search_results(
     ));
 
     output.push_str(&format!(
-        "_Scanned: {} Alphacode sessions ({} candidates), {} external sessions{}{}._\n\n",
+        "_Scanned: {} R3v-code sessions ({} candidates), {} external sessions{}{}._\n\n",
         report.scanned_r3v_code_sessions,
         report.candidate_r3v_code_sessions,
         report.scanned_external_sessions,

@@ -9,10 +9,10 @@ When R3v-code runs a **lone** `git commit` command through its `bash`
 tool, it appends this trailer to the commit:
 
 ```
-Co-authored-by: Alphacode <101683226+or0to@users.noreply.github.com>
+Co-authored-by: R3v-code <101683226+or0to@users.noreply.github.com>
 ```
 
-The address is the Alphacode GitHub account's (or0to, user id 101683226)
+The address is the R3v-code GitHub account's (or0to, user id 101683226)
 ID-based noreply address, so GitHub links the commit to that account and
 counts it on the repository's Contributors list once it lands on the
 default branch.
@@ -28,7 +28,7 @@ This rewrite used to be silent. Since review-28, whenever a trailer is
 actually appended, a one-line notice is printed to **stderr**:
 
 ```
-r3v_code: appending git attribution trailer (Co-authored-by: Alphacode
+r3v_code: appending git attribution trailer (Co-authored-by: R3v-code
 <101683226+or0to@users.noreply.github.com>); set
 R3V_CODE_GIT_ATTRIBUTION=0 to disable
 ```

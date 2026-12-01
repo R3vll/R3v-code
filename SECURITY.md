@@ -1,6 +1,6 @@
 # Security Policy
 
-Alphacode is an AI coding agent that runs arbitrary code, including shell
+R3v-code is an AI coding agent that runs arbitrary code, including shell
 commands proposed by a language model. While the agent has built-in safety
 gates for destructive commands (see `bash_destructive_gate.rs`), it is still a
 powerful tool. Please use it responsibly and report vulnerabilities
@@ -37,7 +37,7 @@ We are interested in real vulnerabilities. Please do **not** report:
 
 ## Built-in safety features
 
-Alphacode ships with several layers designed to limit blast radius:
+R3v-code ships with several layers designed to limit blast radius:
 
 - **Destructive-command gate** (`bash_destructive_gate.rs`, deciding in
   `r3v_code_command_risk::gate`): refuses catastrophic targets (`/`,

@@ -23,7 +23,7 @@ use crate::r3v_code_app_core::external_auth::{
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum ProviderChoice {
-    Alphacode,
+    R3v-code,
     Claude,
     #[value(alias = "claude-api", alias = "anthropic-key", alias = "claude-key")]
     AnthropicApi,
@@ -165,7 +165,7 @@ impl ProviderChoice {
     #[allow(deprecated)]
     pub fn as_arg_value(&self) -> &'static str {
         match self {
-            Self::Alphacode => "r3v_code",
+            Self::R3v-code => "r3v_code",
             Self::Claude => "claude",
             Self::AnthropicApi => "anthropic-api",
             Self::ClaudeSubprocess => "claude-subprocess",
@@ -232,7 +232,7 @@ impl ProviderChoice {
 #[allow(deprecated)]
 const PROVIDER_CHOICE_LOGIN_PROVIDERS: &[(ProviderChoice, LoginProviderDescriptor)] = &[
     (
-        ProviderChoice::Alphacode,
+        ProviderChoice::R3v-code,
         crate::provider_catalog::R3V_CODE_LOGIN_PROVIDER,
     ),
     (
@@ -1390,7 +1390,7 @@ pub async fn login_and_bootstrap_provider(
             disable_subscription_runtime_mode();
             Arc::new(provider::MultiProvider::new())
         }
-        LoginProviderTarget::Alphacode => Arc::new(provider::r3v_code::AlphacodeProvider::new()),
+        LoginProviderTarget::R3v-code => Arc::new(provider::r3v_code::R3v-codeProvider::new()),
         LoginProviderTarget::Claude
         | LoginProviderTarget::ClaudeApiKey
         | LoginProviderTarget::AgentRouterAnthropic => {
@@ -1566,9 +1566,9 @@ async fn init_provider_with_options(
     };
 
     let provider: Arc<dyn provider::Provider> = match choice {
-        ProviderChoice::Alphacode => {
+        ProviderChoice::R3v-code => {
             init_notice("Using R3v-code subscription provider");
-            Arc::new(provider::r3v_code::AlphacodeProvider::new())
+            Arc::new(provider::r3v_code::R3v-codeProvider::new())
         }
         ProviderChoice::Claude => {
             disable_subscription_runtime_mode();

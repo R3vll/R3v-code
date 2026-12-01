@@ -6,7 +6,7 @@
 //!
 //! `/bugbounty` is a 16-subskill workflow that chains tools like
 //! `subfinder` -> `httpx` -> `katana` -> `nuclei`. None of these ship with
-//! Alphacode — they're external Go / Python / native binaries the
+//! R3v-code — they're external Go / Python / native binaries the
 //! operator installs themselves. A user running `/bugbounty hunt-sqli`
 //! on a fresh install will hit a wall on the first pipeline step.
 //!

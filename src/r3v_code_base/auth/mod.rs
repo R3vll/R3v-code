@@ -482,7 +482,7 @@ impl AuthStatus {
                     AuthState::NotConfigured
                 }
             }
-            LoginProviderAuthStateKey::Alphacode => self.r3v_code,
+            LoginProviderAuthStateKey::R3v-code => self.r3v_code,
             LoginProviderAuthStateKey::Anthropic => self.anthropic.state,
             LoginProviderAuthStateKey::OpenAi => self.openai,
             LoginProviderAuthStateKey::Azure => self.azure,
@@ -506,7 +506,7 @@ impl AuthStatus {
                     AuthState::NotConfigured
                 }
             }
-            crate::provider_catalog::LoginProviderTarget::Alphacode => {
+            crate::provider_catalog::LoginProviderTarget::R3v-code => {
                 if crate::subscription_catalog::has_credentials() {
                     AuthState::Available
                 } else {
@@ -606,7 +606,7 @@ impl AuthStatus {
                     "No importable external logins found".to_string()
                 }
             }
-            crate::provider_catalog::LoginProviderTarget::Alphacode => {
+            crate::provider_catalog::LoginProviderTarget::R3v-code => {
                 if self.state_for_provider(provider) == AuthState::Available {
                     if crate::subscription_catalog::has_router_base() {
                         format!(
@@ -786,7 +786,7 @@ impl AuthStatus {
                 AuthRefreshSupport::ExternalManaged,
                 AuthValidationMethod::TrustedImportScan,
             ),
-            crate::provider_catalog::LoginProviderTarget::Alphacode => {
+            crate::provider_catalog::LoginProviderTarget::R3v-code => {
                 let (source, detail) = summarize_sources(vec![
                     env_source(crate::subscription_catalog::R3V_CODE_API_KEY_ENV),
                     config_source(
@@ -1401,7 +1401,7 @@ fn assessment_for_key(
                 AuthValidationMethod::TimestampCheck,
             )
         }
-        LoginProviderAuthStateKey::Alphacode
+        LoginProviderAuthStateKey::R3v-code
         | LoginProviderAuthStateKey::Azure
         | LoginProviderAuthStateKey::Bedrock
         | LoginProviderAuthStateKey::OpenRouterLike
@@ -1413,7 +1413,7 @@ fn assessment_for_key(
             AuthValidationMethod::Unknown,
         ),
         LoginProviderAuthStateKey::Muse => (
-            AuthCredentialSource::AlphacodeManagedFile,
+            AuthCredentialSource::R3v-codeManagedFile,
             "imported Muse account session".to_string(),
             AuthExpiryConfidence::PresenceOnly,
             AuthRefreshSupport::Unknown,
@@ -1501,7 +1501,7 @@ fn anthropic_oauth_source(status: &AuthStatus) -> Option<(AuthCredentialSource, 
         .is_empty()
     {
         return Some((
-            AuthCredentialSource::AlphacodeManagedFile,
+            AuthCredentialSource::R3v-codeManagedFile,
             "~/.r3v_code/auth.json".to_string(),
         ));
     }
@@ -1532,7 +1532,7 @@ fn openai_oauth_source(status: &AuthStatus) -> Option<(AuthCredentialSource, Str
         .is_empty()
     {
         return Some((
-            AuthCredentialSource::AlphacodeManagedFile,
+            AuthCredentialSource::R3v-codeManagedFile,
             "~/.r3v_code/openai-auth.json".to_string(),
         ));
     }
@@ -1558,7 +1558,7 @@ fn gemini_source() -> Option<(AuthCredentialSource, String)> {
         && path.exists()
     {
         return Some((
-            AuthCredentialSource::AlphacodeManagedFile,
+            AuthCredentialSource::R3v-codeManagedFile,
             format!("{}", path.display()),
         ));
     }
@@ -1587,7 +1587,7 @@ fn antigravity_source() -> Option<(AuthCredentialSource, String)> {
         && path.exists()
     {
         return Some((
-            AuthCredentialSource::AlphacodeManagedFile,
+            AuthCredentialSource::R3v-codeManagedFile,
             format!("{}", path.display()),
         ));
     }
@@ -1607,7 +1607,7 @@ fn google_source() -> Option<(AuthCredentialSource, String)> {
         && credentials_path.exists()
     {
         return Some((
-            AuthCredentialSource::AlphacodeManagedFile,
+            AuthCredentialSource::R3v-codeManagedFile,
             format!("{} + {}", credentials_path.display(), tokens_path.display()),
         ));
     }
@@ -1988,7 +1988,7 @@ pub fn logout_login_provider(
         .map(str::trim)
         .filter(|value| !value.is_empty());
     let message = match provider.target {
-        LoginProviderTarget::Alphacode => {
+        LoginProviderTarget::R3v-code => {
             crate::subscription_catalog::clear_account_credentials()?;
             for env_key in [
                 crate::subscription_catalog::R3V_CODE_API_BASE_ENV,

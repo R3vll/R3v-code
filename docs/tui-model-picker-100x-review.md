@@ -1,4 +1,4 @@
-# Alphacode Model Picker & TUI UX/UI 100× Improvement Plan
+# R3v-code Model Picker & TUI UX/UI 100× Improvement Plan
 
 **Scope:** full audit of the `/model` selection flow, catalog loading, terminal theming, and brand identity. Recommendations are ordered by impact × effort. Every change preserves existing public config (`/theme`, `/colors`, `[display]`, `[provider]`) and the 2500+ unit tests under `src/r3v_code_tui/tui/app/tests/`.
 
