@@ -1,4 +1,4 @@
-//! AlphaCode Native Desktop Window Host using `tao` + `wry`
+//! R3v-code Native Desktop Window Host using `tao` + `wry`
 //!
 //! Provides a dedicated native desktop window embedding Microsoft Edge WebView2
 //! on Windows and WKWebView on macOS.
@@ -6,7 +6,7 @@
 //! Characteristics:
 //! - Native window with dedicated title, icon, and sizing (1320x840)
 //! - Zero browser chrome (no tabs, no URL bar, no browser menus)
-//! - Isolated WebView2 profile in `%LOCALAPPDATA%\AlphaCode\webview_data`
+//! - Isolated WebView2 profile in `%LOCALAPPDATA%\R3v-code\webview_data`
 
 #[cfg(any(windows, target_os = "macos"))]
 use anyhow::Context;
@@ -55,12 +55,12 @@ pub fn hide_console_if_standalone() {}
 fn get_webview_data_dir() -> PathBuf {
     if let Ok(local_app) = std::env::var("LOCALAPPDATA") {
         PathBuf::from(local_app)
-            .join("AlphaCode")
+            .join("R3v-code")
             .join("webview_data")
     } else if let Ok(home) = std::env::var("USERPROFILE") {
-        PathBuf::from(home).join(".alphacode").join("webview_data")
+        PathBuf::from(home).join(".r3v_code").join("webview_data")
     } else {
-        std::env::temp_dir().join("alphacode-webview-data")
+        std::env::temp_dir().join("r3v_code-webview-data")
     }
 }
 
@@ -75,7 +75,7 @@ pub enum UserEvent {
 
 #[cfg(any(windows, target_os = "macos"))]
 fn load_desktop_icon() -> Option<tao::window::Icon> {
-    const ICON_PNG: &[u8] = include_bytes!("../../../assets/app-icons/alphacode.png");
+    const ICON_PNG: &[u8] = include_bytes!("../../../assets/app-icons/r3v_code.png");
     let decoded = image::load_from_memory(ICON_PNG).ok()?.into_rgba8();
     let (width, height) = decoded.dimensions();
     tao::window::Icon::from_rgba(decoded.into_raw(), width, height).ok()
@@ -130,7 +130,7 @@ pub fn run_desktop_window(url: &str) -> Result<()> {
 
     let app_icon = load_desktop_icon();
     let mut window_builder = WindowBuilder::new()
-        .with_title("AlphaCode")
+        .with_title("R3v-code")
         .with_inner_size(LogicalSize::new(initial_width, initial_height))
         .with_min_inner_size(LogicalSize::new(980.0, 600.0))
         .with_resizable(true)

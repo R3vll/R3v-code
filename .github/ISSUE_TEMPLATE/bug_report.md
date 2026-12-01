@@ -14,7 +14,7 @@ assignees: []
 
 ```sh
 # Exact command(s) you ran
-alphacode ...
+r3v_code ...
 ```
 
 ## Expected behavior
@@ -27,7 +27,7 @@ alphacode ...
 
 ## Environment
 
-- `alphacode --version`:
+- `r3v_code --version`:
 - OS: <!-- Windows 11 / macOS 14 / Ubuntu 24.04 / ... -->
 - Terminal: <!-- iTerm2, WezTerm, Windows Terminal, gnome-terminal, ... -->
   - `echo $TERM`:

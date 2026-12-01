@@ -1,4 +1,4 @@
-//! AlphaCode Desktop & Web GUI host — `alphacode --gui` / `alphacode gui [--web]`
+//! R3v-code Desktop & Web GUI host — `r3v_code --gui` / `r3v_code gui [--web]`
 //!
 //! Serves the React `ui/dist` assets (embedded at build time when present, with
 //! fallback to `ui/dist` on disk) on a random localhost port and launches the
@@ -9,7 +9,7 @@
 //! Architecture (zero new heavy deps — reuses tokio + tokio-tungstenite):
 //!
 //!   client   ←HTTP GET /→   static asset handler (embedded ui/dist or disk fallback)
-//!   client   ←WS /ws→       bridge relay ↔ `alphacode gui --bridge` JSON-line protocol
+//!   client   ←WS /ws→       bridge relay ↔ `r3v_code gui --bridge` JSON-line protocol
 
 use anyhow::{Context, Result, bail};
 use std::borrow::Cow;
@@ -141,7 +141,7 @@ fn http_response(
     let marker_header = if marker.is_empty() {
         String::new()
     } else {
-        format!("X-AlphaCode-UI: {marker}\r\n")
+        format!("X-R3v-code-UI: {marker}\r\n")
     };
     let header = format!(
         "HTTP/1.1 {status} {reason}\r\n\
@@ -322,7 +322,7 @@ fn is_trusted_ws_origin(origin: &str, bound_port: u16) -> bool {
 
 // ── WebSocket bridge relay ────────────────────────────────────────────────────
 //
-// Each WS connection spawns a fresh `alphacode gui --bridge` child and
+// Each WS connection spawns a fresh `r3v_code gui --bridge` child and
 // relays its stdin/stdout through the socket.
 
 // `tokio_tungstenite::accept_hdr_async` fixes the `Result<Response, ErrorResponse>`
@@ -407,9 +407,9 @@ async fn ws_bridge(
     let mut bridge_exe = exe.as_ref().clone();
     if let Some(parent) = exe.parent() {
         let candidates = [
-            parent.join("alphacode.exe"),
-            parent.join("AlphaCode.exe"),
-            parent.join("alphacode"),
+            parent.join("r3v_code.exe"),
+            parent.join("R3v-code.exe"),
+            parent.join("r3v_code"),
         ];
         for candidate in candidates {
             if candidate.exists() {
@@ -609,7 +609,7 @@ pub async fn run(no_update: bool, open_browser: bool) -> Result<()> {
     let bound_port = addr.port();
     let url = format!("http://127.0.0.1:{bound_port}");
 
-    println!("AlphaCode Desktop GUI → {url}");
+    println!("R3v-code Desktop GUI → {url}");
     if !EMBEDDED_UI_ASSETS_GZIP.is_empty() {
         println!(
             "Serving UI: embedded gzip ({} asset(s), {})",
@@ -647,7 +647,7 @@ pub async fn run(no_update: bool, open_browser: bool) -> Result<()> {
             tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
         }
     } else {
-        println!("Launching AlphaCode Native Desktop Window...");
+        println!("Launching R3v-code Native Desktop Window...");
         tokio::task::block_in_place(|| crate::cli::gui::desktop::run_desktop_window(&url))
     }
 }
@@ -711,7 +711,7 @@ mod tests {
 
     #[test]
     fn configure_bridge_command_wires_args_and_runs_cleanly() {
-        let exe = Path::new("alphacode.exe");
+        let exe = Path::new("r3v_code.exe");
         let cmd_web = configure_bridge_command(exe, true, true);
         let args_web: Vec<_> = cmd_web
             .as_std()
@@ -746,14 +746,14 @@ mod tests {
     #[test]
     fn decode_gzip_asset_round_trips_and_embedded_bundle_decodes() {
         use std::io::Write;
-        let sample = b"<!doctype html><html><body>AlphaCode</body></html>";
+        let sample = b"<!doctype html><html><body>R3v-code</body></html>";
         let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
         encoder.write_all(sample).unwrap();
         let gz = encoder.finish().unwrap();
         assert_eq!(decode_gzip_asset(&gz).as_deref(), Some(sample.as_slice()));
 
         if !EMBEDDED_UI_ASSETS_GZIP.is_empty() {
-            assert_eq!(embedded_ui_bundle_marker(), "ALPHACODE_EMBEDDED_GUI_UI_V1");
+            assert_eq!(embedded_ui_bundle_marker(), "R3V_CODE_EMBEDDED_GUI_UI_V1");
             let index_gz = lookup_embedded_asset_gz("index.html").expect("embedded index.html");
             let index_raw = decode_gzip_asset(index_gz).expect("valid gzip index.html");
             let html = String::from_utf8(index_raw).expect("UTF-8 index.html");

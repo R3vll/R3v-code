@@ -54,7 +54,7 @@ Rules propose experiments; they cannot create proof, confidence, severity or sco
 They supplement first-principles analysis rather than limit coverage to known rules.
 
 External reviewed lessons can be loaded from
-`ALPHACODE_HOME/research/reasoning_lessons.json` (default `~/.alphacode/research/`).
+`R3V_CODE_HOME/research/reasoning_lessons.json` (default `~/.r3v_code/research/`).
 Malformed imports and duplicate rule IDs fail visibly. External lesson text stays
 tool-result data; it is never injected into the system prompt as instructions.
 
@@ -110,8 +110,8 @@ python scripts/report_study.py collect --limit 25 --interval 1
 python scripts/report_study.py status
 ```
 
-The default root is `ALPHACODE_HOME/research/report-study`, otherwise
-`~/.alphacode/research/report-study`. `--root PATH` before the action selects an
+The default root is `R3V_CODE_HOME/research/report-study`, otherwise
+`~/.r3v_code/research/report-study`. `--root PATH` before the action selects an
 isolated study. `prepare --catalog PATH` accepts a previously downloaded exact
 snapshot and validates its hash. The complete 10,000-ID inventory retains every
 pending and unavailable record. Null titles do not discard reports.
@@ -138,7 +138,7 @@ python scripts/report_study.py draft --teacher-command-json $teacher --limit 10 
 
 The chosen teacher can incur its own model costs; the runner records outcomes,
 not API billing. Review and combine candidates into a complete curriculum using
-`src/alphacode_security_core/reasoning_lessons.json` as the schema example. Review
+`src/r3v_code_security_core/reasoning_lessons.json` as the schema example. Review
 whether the observation, mechanism, prerequisites and proposed controls are
 actually justified; matching quotations are necessary but not semantic review.
 

@@ -1,4 +1,4 @@
-"""Measure a small coding task through AlphaCode's public CLI."""
+"""Measure a small coding task through R3v-code's public CLI."""
 
 import argparse
 import json
@@ -68,7 +68,7 @@ def validate(source):
 
 
 def run_trial(binary, args):
-    with tempfile.TemporaryDirectory(prefix="alphacode-coding-benchmark-") as directory:
+    with tempfile.TemporaryDirectory(prefix="r3v_code-coding-benchmark-") as directory:
         source = Path(directory) / "batches.py"
         source.write_text(BUGGY_SOURCE, encoding="utf-8")
         command = [
@@ -83,7 +83,7 @@ def run_trial(binary, args):
             result = subprocess.run(
                 command, cwd=directory, capture_output=True, text=True,
                 encoding="utf-8", errors="replace", timeout=args.timeout,
-                env=dict(os.environ, ALPHACODE_RUN_AUTO_POKE="0"),
+                env=dict(os.environ, R3V_CODE_RUN_AUTO_POKE="0"),
             )
         except subprocess.TimeoutExpired:
             return {"status": "agent_timeout", "seconds": time.monotonic() - started}
@@ -120,7 +120,7 @@ def parse_events(output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--binary", default="alphacode")
+    parser.add_argument("--binary", default="r3v_code")
     parser.add_argument("--provider", required=True)
     parser.add_argument("--model", help="pin a model or use the provider default when omitted")
     parser.add_argument("--trials", type=int, default=3)

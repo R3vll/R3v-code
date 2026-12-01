@@ -1,4 +1,4 @@
-//! `alphacode bugbounty {doctor,install,list}`
+//! `r3v_code bugbounty {doctor,install,list}`
 //!
 //! The recon tools are external binaries, so a bug-bounty run can fail purely
 //! because `subfinder` is not on `PATH`. These commands make that a first-class,
@@ -7,9 +7,9 @@
 
 use serde_json::json;
 
-use crate::alphacode_app_core::bugbounty_doctor::{self, ToolStatus};
-use crate::alphacode_app_core::bugbounty_error::BountyError;
-use crate::alphacode_app_core::bugbounty_install::{self, InstallOutcome};
+use crate::r3v_code_app_core::bugbounty_doctor::{self, ToolStatus};
+use crate::r3v_code_app_core::bugbounty_error::BountyError;
+use crate::r3v_code_app_core::bugbounty_install::{self, InstallOutcome};
 
 /// The pipeline most bug-bounty engagements need, used when `install` is
 /// called with no arguments. Deliberately excludes the heavyweight scanners
@@ -97,7 +97,7 @@ fn list(as_json: bool) -> anyhow::Result<()> {
             spec.purpose
         );
     }
-    println!("\n`auto` = `alphacode bugbounty install <name>` works without further setup.");
+    println!("\n`auto` = `r3v_code bugbounty install <name>` works without further setup.");
     Ok(())
 }
 
@@ -154,7 +154,7 @@ fn doctor(tools: &[String], as_json: bool) {
             .collect();
         if !installable.is_empty() {
             md.push_str(&format!(
-                "\nInstall the missing pipeline in one step:\n\n    alphacode bugbounty install {}\n",
+                "\nInstall the missing pipeline in one step:\n\n    r3v_code bugbounty install {}\n",
                 installable.join(" ")
             ));
         }
@@ -173,8 +173,8 @@ async fn orchestrate(
     dry_run: bool,
     resume: bool,
 ) -> anyhow::Result<()> {
-    use crate::alphacode_app_core::bugbounty_executor;
-    use crate::alphacode_app_core::bugbounty_orchestrator::BugBountyOrchestrator;
+    use crate::r3v_code_app_core::bugbounty_executor;
+    use crate::r3v_code_app_core::bugbounty_orchestrator::BugBountyOrchestrator;
 
     let output_dir = std::path::PathBuf::from(output);
     let orchestrator = BugBountyOrchestrator::new(target);
@@ -317,7 +317,7 @@ async fn install(tools: &[String], dry_run: bool, as_json: bool) -> anyhow::Resu
                 None => json!({
                     "binary": b,
                     "would_run": Value::Null,
-                    "reason": "no automated installer; see `alphacode bugbounty list`",
+                    "reason": "no automated installer; see `r3v_code bugbounty list`",
                 }),
             })
             .collect();

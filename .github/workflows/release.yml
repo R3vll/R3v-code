@@ -50,7 +50,7 @@ jobs:
           lock_version="$(awk -F '"' '
             /^\[\[package\]\]$/ { package_name = "" }
             /^name = / { package_name = $2 }
-            /^version = / && package_name == "alphacode" { print $2; exit }
+            /^version = / && package_name == "r3v_code" { print $2; exit }
           ' Cargo.lock)"
           if [[ "$version" != "$manifest_version" || "$version" != "$lock_version" ]]; then
             echo "::error::Release tag $RELEASE_TAG must match Cargo.toml ($manifest_version) and Cargo.lock ($lock_version)."
@@ -63,7 +63,7 @@ jobs:
           RELEASE_REF: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          notes="$RUNNER_TEMP/alphacode-release-notes.md"
+          notes="$RUNNER_TEMP/r3v_code-release-notes.md"
           awk -v heading="## [${RELEASE_REF#v}]" '
             index($0, heading) == 1 { found = 1; next }
             found && /^## \[/ { exit }
@@ -88,7 +88,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # install.sh expects: alphacode-{linux,macos}-{x86_64,arm64}.tar.gz
+          # install.sh expects: r3v_code-{linux,macos}-{x86_64,arm64}.tar.gz
           # Linux artifacts are built on 22.04 (glibc 2.35), not 24.04 (glibc
           # 2.39). The runner's glibc is a *floor* for everyone who runs the
           # binary: a 24.04 build refuses to start on Ubuntu 22.04 LTS / Debian
@@ -97,7 +97,7 @@ jobs:
           # needs a newer glibc.
           - target: x86_64-unknown-linux-gnu
             os: ubuntu-22.04
-            archive: alphacode-linux-x86_64
+            archive: r3v_code-linux-x86_64
           # Build arm64 natively on GitHub's arm64 runner. It used to run on
           # ubuntu-24.04, where `upload-rust-binary-action` silently switched
           # to `cross` for this target — i.e. the build happened inside
@@ -109,23 +109,23 @@ jobs:
           # x64 host could never run.
           - target: aarch64-unknown-linux-gnu
             os: ubuntu-22.04-arm
-            archive: alphacode-linux-arm64
+            archive: r3v_code-linux-arm64
           - target: x86_64-apple-darwin
             os: macos-15-intel
-            archive: alphacode-macos-x86_64
+            archive: r3v_code-macos-x86_64
           # ARM hosted runners can exhaust their queue-acquisition window.
           # Apple's Intel SDK can cross-compile ARM64 with ordinary Cargo;
           # verify the Mach-O architecture and embedded build identity below.
           - target: aarch64-apple-darwin
             os: macos-15-intel
-            archive: alphacode-macos-arm64
-          # install.ps1 expects: alphacode-windows-{x86_64,arm64}.zip
+            archive: r3v_code-macos-arm64
+          # install.ps1 expects: r3v_code-windows-{x86_64,arm64}.zip
           - target: x86_64-pc-windows-msvc
             os: windows-latest
-            archive: alphacode-windows-x86_64
+            archive: r3v_code-windows-x86_64
           - target: aarch64-pc-windows-msvc
             os: windows-latest
-            archive: alphacode-windows-arm64
+            archive: r3v_code-windows-arm64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -184,7 +184,7 @@ jobs:
         run: npm run build
 
       # Extract the release version from the git tag and expose it as
-      # ALPHACODE_BUILD_SEMVER so the build script embeds the *exact* tag
+      # R3V_CODE_BUILD_SEMVER so the build script embeds the *exact* tag
       # version (e.g. 1.0.28) into the binary instead of computing a
       # phantom patch number from commit count (the old behavior produced
       # v1.0.34 when the release tag was v1.0.27).
@@ -192,7 +192,7 @@ jobs:
         shell: bash
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          echo "ALPHACODE_BUILD_SEMVER=$VERSION" >> "$GITHUB_ENV"
+          echo "R3V_CODE_BUILD_SEMVER=$VERSION" >> "$GITHUB_ENV"
           echo "Release version: $VERSION"
 
       # Every target here now builds natively (the matrix pairs each triple
@@ -210,22 +210,22 @@ jobs:
       # Cargo.lock in CI: doing so makes source archives non-reproducible and
       # can publish dependencies that were never reviewed in CI.
       #
-      # `env: ALPHACODE_RELEASE_BUILD=1` makes the embedded version string
+      # `env: R3V_CODE_RELEASE_BUILD=1` makes the embedded version string
       # the clean `v{version} ({git_hash})` form (see build.rs::emit_build_environment)
       # instead of the dev-tagged `v{version}-dev ({git_hash}, dirty)` form.
       # Without this, a tagged release still embedded `-dev` and `(dirty)` into
-      # the binary, so `alphacode --version` reported e.g.
+      # the binary, so `r3v_code --version` reported e.g.
       #   `v1.0.2-dev (579910d, dirty)` on a real release.
-      # `ALPHACODE_BUILD_GIT_DIRTY=0` is belt-and-suspenders: the build script
+      # `R3V_CODE_BUILD_GIT_DIRTY=0` is belt-and-suspenders: the build script
       # also auto-detects dirtiness via `git status --porcelain`, and we don't
       # want a stray untracked file in the build checkout to leak into the
       # version string even after the release flag is set.
       # Windows: build a two-file archive instead of letting the generic action
-      # zip only `alphacode.exe`.
+      # zip only `r3v_code.exe`.
       #
       # Why this matters. The 1.0.92 Windows release shipped as a single
       # unsigned 94 MB PE, and two things made generic engines score it:
-      #   * `alphacode.exe` carried the former Windows GUI host as a *nested* PE
+      #   * `r3v_code.exe` carried the former Windows GUI host as a *nested* PE
       #     (`include_bytes!`) and unpacked + executed it on first run - the
       #     packer/dropper shape BitDefender reports as `Gen:Variant.Barys`
       #     (resold as ALYac/Arcibit/eScan/Emsisoft/GData/VIPRE). The host is
@@ -239,8 +239,8 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         env:
-          ALPHACODE_RELEASE_BUILD: "1"
-          ALPHACODE_BUILD_GIT_DIRTY: "0"
+          R3V_CODE_RELEASE_BUILD: "1"
+          R3V_CODE_BUILD_GIT_DIRTY: "0"
           TARGET: ${{ matrix.target }}
         # Plain cargo rather than the release action: that action exists to
         # archive and upload one binary, whereas Windows needs a two-file
@@ -261,7 +261,7 @@ jobs:
           # false-positive trigger.
           #
           # Remapping to a stable virtual prefix keeps panic messages useful
-          # (`src/alphacode_tui/ui.rs:1234`) while removing the host layout.
+          # (`src/r3v_code_tui/ui.rs:1234`) while removing the host layout.
           # `--remap-path-prefix` is applied to the local registry and the
           # workspace separately: the registry path is what most of the leaked
           # strings came from (`...\.cargo\registry\src\index.crates.io-...`).
@@ -280,8 +280,8 @@ jobs:
           # scripts/release-build.sh already used cygpath for both paths.
           workspace="$(cygpath -m "$PWD")"
           registry="$(cygpath -m "$HOME/.cargo/registry")"
-          export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${workspace}=/alphacode --remap-path-prefix=${registry}=/cargo/registry"
-          cargo build --release --locked --target "$TARGET" --bin alphacode
+          export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${workspace}=/r3v_code --remap-path-prefix=${registry}=/cargo/registry"
+          cargo build --release --locked --target "$TARGET" --bin r3v_code
 
       - name: Package Windows archive (binary + GUI host)
         if: runner.os == 'Windows'
@@ -291,8 +291,8 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
-          BIN="target/$TARGET/release/alphacode.exe"
-          HOST="target/$TARGET/release/AlphaCode.Desktop.exe"
+          BIN="target/$TARGET/release/r3v_code.exe"
+          HOST="target/$TARGET/release/R3v-code.Desktop.exe"
           test -f "$BIN"  || { echo "::error::$BIN was not produced"; exit 1; }
           test -f "$HOST" || { echo "::error::$HOST was not produced - the GUI host must ship beside the binary"; exit 1; }
           # Do not shell out to `zip`/`sha256sum` here. This step runs under the
@@ -304,7 +304,7 @@ jobs:
           # packages the Windows archive in Python for exactly these reasons;
           # keep the two paths identical. Writing with arcname=basename keeps
           # `zip -j` semantics, so both files land at the archive root and
-          # The desktop shortcut launcher starts its sibling alphacode.exe.
+          # The desktop shortcut launcher starts its sibling r3v_code.exe.
           python - "$BIN" "$HOST" "${ARCHIVE_BASE}.zip" <<'PY'
           import os, sys, zipfile
 
@@ -324,7 +324,7 @@ jobs:
           PY
           cat "${ARCHIVE_BASE}.sha256"
 
-      # Structural AV guard. `alphacode.exe` must not carry a second executable
+      # Structural AV guard. `r3v_code.exe` must not carry a second executable
       # in its data section; that shape (embed, drop, execute) is what generic
       # engines grade as a dropper and what produced the 1.0.92
       # `Gen:Variant.Barys` verdict. The GUI host must ship as a sibling file,
@@ -337,14 +337,14 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
-          python scripts/verify-pe-single-image.py "target/$TARGET/release/alphacode.exe"
+          python scripts/verify-pe-single-image.py "target/$TARGET/release/r3v_code.exe"
           # The 1.1.20 release was flagged by 4 engines and matched 13
           # crowdsourced YARA rules purely because it embedded ~4 MiB of
           # security-methodology documentation as plaintext. The corpus is now
           # deflated (build.rs::configure_bundled_skills); this fails the
           # release if any of those literals come back.
-          python scripts/verify-no-av-triggers.py "target/$TARGET/release/alphacode.exe"
-          python scripts/verify-pe-single-image.py "target/$TARGET/release/AlphaCode.Desktop.exe"
+          python scripts/verify-no-av-triggers.py "target/$TARGET/release/r3v_code.exe"
+          python scripts/verify-pe-single-image.py "target/$TARGET/release/R3v-code.Desktop.exe"
           # The GUI host is its own PE and gets its own structural checks. The
           # 1.1.21 host (sha256 f61b747a...) was flagged by VirusTotal as
           # `overlay` + dropper: build.rs appended a VERSIONINFO .res past the
@@ -352,18 +352,18 @@ jobs:
           # report ProductName/CompanyName/LegalCopyright as empty. Both defects
           # are gone now, and these checks keep them gone. The host must also be
           # scanned for AV trigger strings alongside the CLI.
-          python scripts/verify-pe-metadata.py "target/$TARGET/release/AlphaCode.Desktop.exe"
-          python scripts/verify-pe-metadata.py "target/$TARGET/release/alphacode.exe"
-          python scripts/verify-no-av-triggers.py "target/$TARGET/release/AlphaCode.Desktop.exe"
+          python scripts/verify-pe-metadata.py "target/$TARGET/release/R3v-code.Desktop.exe"
+          python scripts/verify-pe-metadata.py "target/$TARGET/release/r3v_code.exe"
+          python scripts/verify-no-av-triggers.py "target/$TARGET/release/R3v-code.Desktop.exe"
           # The archive must carry both files at its root as siblings.
           listing="$(unzip -Z1 "${ARCHIVE_BASE}.zip")"
-          for required in alphacode.exe AlphaCode.Desktop.exe; do
+          for required in r3v_code.exe R3v-code.Desktop.exe; do
             if ! grep -qx "$required" <<<"$listing"; then
               echo "::error::${ARCHIVE_BASE}.zip is missing $required at the archive root"
               exit 1
             fi
           done
-          echo "OK: single-PE alphacode.exe with the GUI host shipped separately"
+          echo "OK: single-PE r3v_code.exe with the GUI host shipped separately"
 
 
       # --- Code signing (opt-in) ------------------------------------------------
@@ -467,7 +467,7 @@ jobs:
           # The same structural guards the unsigned archive passed, now applied
           # to the signed bytes. verify-pe-metadata.py tolerates the Authenticode
           # certificate table while still failing a genuine packer overlay.
-          for binary in alphacode.exe AlphaCode.Desktop.exe; do
+          for binary in r3v_code.exe R3v-code.Desktop.exe; do
             path="signed-check/$binary"
             [ -f "$path" ] || { echo "::error::$signed is missing $binary after signing"; exit 1; }
             python scripts/verify-pe-metadata.py "$path"
@@ -480,7 +480,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          foreach ($name in @('alphacode.exe', 'AlphaCode.Desktop.exe')) {
+          foreach ($name in @('r3v_code.exe', 'R3v-code.Desktop.exe')) {
             $sig = Get-AuthenticodeSignature -LiteralPath "signed-check/$name"
             Write-Host ("{0}: {1} signer={2}" -f $name, $sig.Status, $sig.SignerCertificate.Subject)
             if ($sig.Status -ne 'Valid') {
@@ -509,10 +509,10 @@ jobs:
         if: runner.os != 'Windows'
         uses: taiki-e/upload-rust-binary-action@v1
         env:
-          ALPHACODE_RELEASE_BUILD: "1"
-          ALPHACODE_BUILD_GIT_DIRTY: "0"
+          R3V_CODE_RELEASE_BUILD: "1"
+          R3V_CODE_BUILD_GIT_DIRTY: "0"
         with:
-          bin: alphacode
+          bin: r3v_code
           target: ${{ matrix.target }}
           archive: ${{ matrix.archive }}
           checksum: sha256
@@ -531,7 +531,7 @@ jobs:
             ${{ matrix.archive }}.sha256
           if-no-files-found: ignore
 
-      # Regression guard: every published alphacode binary must contain the
+      # Regression guard: every published r3v_code binary must contain the
       # bundled `/bugbounty` skill (and its key subskills) embedded at
       # compile time so users on any machine/working directory can invoke it.
       # If this fails the release artifact is broken even if cargo build
@@ -555,16 +555,16 @@ jobs:
             exit 1
           fi
           # The action unpacks binaries straight into the archive root or one
-          # level deep; find whatever alphacode-named executable landed.
-          BIN="$(find "$TMP_DIR" -maxdepth 3 -type f \( -name alphacode -o -name alphacode.exe \) -print -quit)"
+          # level deep; find whatever r3v_code-named executable landed.
+          BIN="$(find "$TMP_DIR" -maxdepth 3 -type f \( -name r3v_code -o -name r3v_code.exe \) -print -quit)"
           if [ -z "$BIN" ]; then
-            echo "::error::could not locate alphacode binary inside ${ARCHIVE_BASE} archive"
+            echo "::error::could not locate r3v_code binary inside ${ARCHIVE_BASE} archive"
             exit 1
           fi
           echo "Checking $BIN for bundled /bugbounty skill content ..."
           for needle in bugbounty pentest-ops knowledge-broker findings-lifecycle evidence-locker tool-doctor runbook network-cloud-triage redteam-ops advanced-techniques hunt-sqli hunt-xss hunt-ssrf hunt-idor hunt-api hunt-graphql hunt-oauth hunt-memory credential-attack client-reverse recon llm-redteam web3-audit security-arsenal report; do
             if ! grep -aq -- "$needle" "$BIN"; then
-              echo "::error file=src/alphacode_base/bundled_skills/bugbounty/SKILL.md::bundled subskill '$needle' missing from $BIN — the /bugbounty skill is incomplete in this release"
+              echo "::error file=src/r3v_code_base/bundled_skills/bugbounty/SKILL.md::bundled subskill '$needle' missing from $BIN — the /bugbounty skill is incomplete in this release"
               exit 1
             fi
           done
@@ -572,7 +572,7 @@ jobs:
           # Positive guard: verify the compiled React GUI frontend was actually
           # embedded (not the empty dev fallback) so released binaries never
           # open a blank desktop window.
-          for ui_needle in ALPHACODE_EMBEDDED_GUI_UI_V1 index.html; do
+          for ui_needle in R3V_CODE_EMBEDDED_GUI_UI_V1 index.html; do
             if ! grep -aq -- "$ui_needle" "$BIN"; then
               echo "::error file=build.rs::embedded GUI marker '$ui_needle' missing from $BIN — GUI frontend assets were not built before cargo build"
               exit 1
@@ -591,7 +591,7 @@ jobs:
           TMP_DIR="$(mktemp -d)"
           trap 'rm -rf "$TMP_DIR"' EXIT
           tar -xzf "${ARCHIVE_BASE}.tar.gz" -C "$TMP_DIR"
-          BIN="$(find "$TMP_DIR" -maxdepth 3 -type f -name alphacode -print -quit)"
+          BIN="$(find "$TMP_DIR" -maxdepth 3 -type f -name r3v_code -print -quit)"
           test -n "$BIN"
           lipo "$BIN" -verify_arch arm64
           file "$BIN"
@@ -602,7 +602,7 @@ jobs:
           grep -F -- "${GITHUB_SHA:0:7}" "$TMP_DIR/binary-strings.txt" > /dev/null
 
       # Verify the binary version matches the release tag. The build script
-      # derives the version from the git tag (via ALPHACODE_BUILD_SEMVER or
+      # derives the version from the git tag (via R3V_CODE_BUILD_SEMVER or
       # `git tag --points-at HEAD`), but this guard catches mismatches early.
       #
       # Cross-compiled Windows and macOS ARM64 cannot run on an Intel host.
@@ -625,7 +625,7 @@ jobs:
             echo "::error::no archive found for ${ARCHIVE_BASE}"
             exit 1
           fi
-          BIN="$(find "$TMP_DIR" -maxdepth 3 -type f \( -name alphacode -o -name alphacode.exe \) -print -quit)"
+          BIN="$(find "$TMP_DIR" -maxdepth 3 -type f \( -name r3v_code -o -name r3v_code.exe \) -print -quit)"
           if [ -z "$BIN" ]; then
             echo "::error::no binary found for version check"
             exit 1
@@ -641,7 +641,7 @@ jobs:
           set -e
           echo "Binary version output: $VERSION_OUTPUT"
           if [ "$VERSION_STATUS" -ne 0 ]; then
-            echo "::error::${ARCHIVE_BASE}: 'alphacode --version' exited ${VERSION_STATUS} on the build runner — the packaged binary does not run"
+            echo "::error::${ARCHIVE_BASE}: 'r3v_code --version' exited ${VERSION_STATUS} on the build runner — the packaged binary does not run"
             exit 1
           fi
           # Extract version: expect v{semver} ... — strip the 'v' prefix
@@ -707,10 +707,10 @@ jobs:
             exit 1
           fi
           expected="$(printf '%s\n' \
-            alphacode-linux-{arm64,x86_64}.tar.gz \
-            alphacode-linux-musl-{aarch64,x86_64}.tar.gz \
-            alphacode-macos-{arm64,x86_64}.tar.gz \
-            alphacode-windows-{arm64,x86_64}.zip | sort)"
+            r3v_code-linux-{arm64,x86_64}.tar.gz \
+            r3v_code-linux-musl-{aarch64,x86_64}.tar.gz \
+            r3v_code-macos-{arm64,x86_64}.tar.gz \
+            r3v_code-windows-{arm64,x86_64}.zip | sort)"
           actual="$(awk '{ sub(/^\*/, "", $2); print $2 }' SHA256SUMS | sort)"
           if [[ "$actual" != "$expected" ]]; then
             echo "::error::Expected exactly one checksum for each of the eight release archives."

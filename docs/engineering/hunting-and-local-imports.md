@@ -17,7 +17,7 @@ eligibility uncertainty.
 `/add` browses the client session's current directory. `/add <directory>` browses
 another directory, while a selected file of any name is parsed as a skill. Quoted
 paths, relative/absolute paths and home expansion are supported. Validated skills
-are installed globally under `~/.alphacode/skills/` in the standard layout, with
+are installed globally under `~/.r3v_code/skills/` in the standard layout, with
 standard resource directories. Existing directories are preserved. Loose-file
 imports do not copy unrelated adjacent files. Resources are copied without
 execution; linked and overly nested resources are rejected.

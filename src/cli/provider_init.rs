@@ -2,8 +2,8 @@ use anyhow::Result;
 use std::io::{self, Write};
 use std::sync::Arc;
 
-use crate::alphacode_base::auth;
-use crate::alphacode_base::provider_catalog::{
+use crate::r3v_code_base::auth;
+use crate::r3v_code_base::provider_catalog::{
     LoginProviderDescriptor, LoginProviderTarget, OpenAiCompatibleProfile,
     apply_openai_compatible_profile_env, force_apply_openai_compatible_profile_env,
     is_safe_env_file_name, is_safe_env_key_name, resolve_login_selection,
@@ -16,8 +16,8 @@ use crate::tool;
 use super::login::run_login_provider;
 use super::output;
 
-pub(crate) use crate::alphacode_app_core::external_auth::maybe_run_external_auth_auto_import_flow;
-use crate::alphacode_app_core::external_auth::{
+pub(crate) use crate::r3v_code_app_core::external_auth::maybe_run_external_auth_auto_import_flow;
+use crate::r3v_code_app_core::external_auth::{
     can_prompt_for_external_auth, external_auth_blocked_message, prompt_to_trust_external_auth,
 };
 
@@ -165,7 +165,7 @@ impl ProviderChoice {
     #[allow(deprecated)]
     pub fn as_arg_value(&self) -> &'static str {
         match self {
-            Self::Alphacode => "alphacode",
+            Self::Alphacode => "r3v_code",
             Self::Claude => "claude",
             Self::AnthropicApi => "anthropic-api",
             Self::ClaudeSubprocess => "claude-subprocess",
@@ -233,7 +233,7 @@ impl ProviderChoice {
 const PROVIDER_CHOICE_LOGIN_PROVIDERS: &[(ProviderChoice, LoginProviderDescriptor)] = &[
     (
         ProviderChoice::Alphacode,
-        crate::provider_catalog::ALPHACODE_LOGIN_PROVIDER,
+        crate::provider_catalog::R3V_CODE_LOGIN_PROVIDER,
     ),
     (
         ProviderChoice::Claude,
@@ -506,7 +506,7 @@ pub fn prompt_login_provider_selection(
     heading: &str,
 ) -> Result<LoginProviderDescriptor> {
     prompt_login_provider_selection_optional(providers, heading)?.ok_or_else(|| {
-        anyhow::anyhow!("Login skipped. Run `alphacode login` when you're ready to authenticate.")
+        anyhow::anyhow!("Login skipped. Run `r3v_code login` when you're ready to authenticate.")
     })
 }
 
@@ -756,7 +756,7 @@ fn provider_label_for_api_key_env(env_key: &str) -> String {
 
 fn provider_login_hint_for_api_key_env(env_key: &str) -> String {
     if env_key == "OPENROUTER_API_KEY" {
-        return "alphacode login --provider openrouter".to_string();
+        return "r3v_code login --provider openrouter".to_string();
     }
 
     crate::provider_catalog::openai_compatible_profiles()
@@ -764,9 +764,9 @@ fn provider_login_hint_for_api_key_env(env_key: &str) -> String {
         .find_map(|profile| {
             let resolved = resolve_openai_compatible_profile(*profile);
             (resolved.api_key_env == env_key)
-                .then(|| format!("alphacode login --provider {}", resolved.id))
+                .then(|| format!("r3v_code login --provider {}", resolved.id))
         })
-        .unwrap_or_else(|| "alphacode login".to_string())
+        .unwrap_or_else(|| "r3v_code login".to_string())
 }
 
 fn ensure_external_api_key_auth_allowed_for_explicit_choice(env_key: &str) -> Result<()> {
@@ -801,7 +801,7 @@ fn ensure_external_api_key_auth_allowed_for_explicit_choice(env_key: &str) -> Re
         return Ok(());
     }
     anyhow::bail!(
-        "Skipped trusting external {} credentials. Run `{}` to authenticate alphacode directly.",
+        "Skipped trusting external {} credentials. Run `{}` to authenticate r3v_code directly.",
         provider_name,
         login_hint
     )
@@ -926,7 +926,7 @@ fn ensure_openai_auth_allowed_for_explicit_choice() -> Result<()> {
     if maybe_prompt_for_generic_oauth_source(
         "OpenAI/Codex",
         auth::external::preferred_unconsented_openai_oauth_source(),
-        "alphacode login --provider openai",
+        "r3v_code login --provider openai",
         false,
         || auth::codex::load_credentials().is_ok(),
     )? {
@@ -944,7 +944,7 @@ fn ensure_openai_auth_allowed_for_explicit_choice() -> Result<()> {
             "OpenAI/Codex",
             "Codex",
             &path,
-            "alphacode login --provider openai"
+            "r3v_code login --provider openai"
         ));
     }
 
@@ -954,7 +954,7 @@ fn ensure_openai_auth_allowed_for_explicit_choice() -> Result<()> {
     }
 
     anyhow::bail!(
-        "Skipped trusting existing ~/.codex/auth.json credentials. Run `alphacode login --provider openai` to authenticate alphacode directly."
+        "Skipped trusting existing ~/.codex/auth.json credentials. Run `r3v_code login --provider openai` to authenticate r3v_code directly."
     )
 }
 
@@ -970,7 +970,7 @@ fn maybe_enable_legacy_codex_auth_for_auto(has_other_provider: bool) -> Result<b
         return maybe_prompt_for_generic_oauth_source(
             "OpenAI/Codex",
             Some(source),
-            "alphacode login --provider openai",
+            "r3v_code login --provider openai",
             true,
             || auth::codex::load_credentials().is_ok(),
         );
@@ -991,7 +991,7 @@ fn maybe_enable_legacy_codex_auth_for_auto(has_other_provider: bool) -> Result<b
             "OpenAI/Codex",
             "Codex",
             &path,
-            "alphacode login --provider openai",
+            "r3v_code login --provider openai",
         ));
         return Ok(false);
     }
@@ -1012,7 +1012,7 @@ fn ensure_claude_auth_allowed_for_explicit_choice() -> Result<()> {
     if maybe_prompt_for_generic_oauth_source(
         "Claude",
         auth::external::preferred_unconsented_anthropic_oauth_source(),
-        "alphacode login --provider claude",
+        "r3v_code login --provider claude",
         false,
         || auth::claude::load_credentials().is_ok(),
     )? {
@@ -1028,7 +1028,7 @@ fn ensure_claude_auth_allowed_for_explicit_choice() -> Result<()> {
             "Claude",
             source.display_name(),
             &path,
-            "alphacode login --provider claude"
+            "r3v_code login --provider claude"
         ));
     }
     if prompt_to_trust_external_auth("Claude", source.display_name(), &path)? {
@@ -1036,7 +1036,7 @@ fn ensure_claude_auth_allowed_for_explicit_choice() -> Result<()> {
         return Ok(());
     }
     anyhow::bail!(
-        "Skipped trusting external Claude credentials. Run `alphacode login --provider claude` to authenticate alphacode directly."
+        "Skipped trusting external Claude credentials. Run `r3v_code login --provider claude` to authenticate r3v_code directly."
     )
 }
 
@@ -1052,7 +1052,7 @@ fn maybe_enable_claude_auth_for_auto(has_other_provider: bool) -> Result<bool> {
         return maybe_prompt_for_generic_oauth_source(
             "Claude",
             Some(source),
-            "alphacode login --provider claude",
+            "r3v_code login --provider claude",
             true,
             || auth::claude::load_credentials().is_ok(),
         );
@@ -1070,7 +1070,7 @@ fn maybe_enable_claude_auth_for_auto(has_other_provider: bool) -> Result<bool> {
             "Claude",
             source.display_name(),
             &path,
-            "alphacode login --provider claude",
+            "r3v_code login --provider claude",
         ));
         return Ok(false);
     }
@@ -1095,7 +1095,7 @@ fn ensure_gemini_auth_allowed_for_explicit_choice() -> Result<()> {
     if maybe_prompt_for_generic_oauth_source(
         "Gemini",
         auth::external::preferred_unconsented_gemini_oauth_source(),
-        "alphacode login --provider gemini",
+        "r3v_code login --provider gemini",
         false,
         || auth::gemini::load_tokens().is_ok(),
     )? {
@@ -1111,7 +1111,7 @@ fn ensure_gemini_auth_allowed_for_explicit_choice() -> Result<()> {
             "Gemini",
             "Gemini CLI",
             &path,
-            "alphacode login --provider gemini"
+            "r3v_code login --provider gemini"
         ));
     }
     if prompt_to_trust_external_auth("Gemini", "Gemini CLI", &path)? {
@@ -1119,7 +1119,7 @@ fn ensure_gemini_auth_allowed_for_explicit_choice() -> Result<()> {
         return Ok(());
     }
     anyhow::bail!(
-        "Skipped trusting Gemini CLI credentials. Run `alphacode login --provider gemini` to authenticate alphacode directly."
+        "Skipped trusting Gemini CLI credentials. Run `r3v_code login --provider gemini` to authenticate r3v_code directly."
     )
 }
 
@@ -1139,7 +1139,7 @@ fn maybe_enable_gemini_auth_for_auto(has_other_provider: bool) -> Result<bool> {
         return maybe_prompt_for_generic_oauth_source(
             "Gemini",
             Some(source),
-            "alphacode login --provider gemini",
+            "r3v_code login --provider gemini",
             true,
             || auth::gemini::load_tokens().is_ok(),
         );
@@ -1157,7 +1157,7 @@ fn maybe_enable_gemini_auth_for_auto(has_other_provider: bool) -> Result<bool> {
             "Gemini",
             "Gemini CLI",
             &path,
-            "alphacode login --provider gemini",
+            "r3v_code login --provider gemini",
         ));
         return Ok(false);
     }
@@ -1176,7 +1176,7 @@ fn ensure_antigravity_auth_allowed_for_explicit_choice() -> Result<()> {
     if maybe_prompt_for_generic_oauth_source(
         "Antigravity",
         auth::external::preferred_unconsented_antigravity_oauth_source(),
-        "alphacode login --provider antigravity",
+        "r3v_code login --provider antigravity",
         false,
         || auth::antigravity::load_tokens().is_ok(),
     )? {
@@ -1199,7 +1199,7 @@ fn ensure_copilot_auth_allowed_for_explicit_choice() -> Result<()> {
             "GitHub Copilot",
             source.display_name(),
             &path,
-            "alphacode login --provider copilot"
+            "r3v_code login --provider copilot"
         ));
     }
     if prompt_to_trust_external_auth("GitHub Copilot", source.display_name(), &path)? {
@@ -1207,7 +1207,7 @@ fn ensure_copilot_auth_allowed_for_explicit_choice() -> Result<()> {
         return Ok(());
     }
     anyhow::bail!(
-        "Skipped trusting external Copilot credentials. Run `alphacode login --provider copilot` to authenticate alphacode directly."
+        "Skipped trusting external Copilot credentials. Run `r3v_code login --provider copilot` to authenticate r3v_code directly."
     )
 }
 
@@ -1227,7 +1227,7 @@ fn maybe_enable_copilot_auth_for_auto(has_other_provider: bool) -> Result<bool> 
             "GitHub Copilot",
             source.display_name(),
             &path,
-            "alphacode login --provider copilot",
+            "r3v_code login --provider copilot",
         ));
         return Ok(false);
     }
@@ -1251,7 +1251,7 @@ fn ensure_cursor_auth_allowed_for_explicit_choice() -> Result<()> {
             "Cursor",
             source.display_name(),
             &path,
-            "alphacode login --provider cursor"
+            "r3v_code login --provider cursor"
         ));
     }
     if prompt_to_trust_external_auth("Cursor", source.display_name(), &path)? {
@@ -1259,7 +1259,7 @@ fn ensure_cursor_auth_allowed_for_explicit_choice() -> Result<()> {
         return Ok(());
     }
     anyhow::bail!(
-        "Skipped trusting external Cursor credentials. Run `alphacode login --provider cursor` to authenticate alphacode directly."
+        "Skipped trusting external Cursor credentials. Run `r3v_code login --provider cursor` to authenticate r3v_code directly."
     )
 }
 
@@ -1279,7 +1279,7 @@ fn maybe_enable_cursor_auth_for_auto(has_other_provider: bool) -> Result<bool> {
             "Cursor",
             source.display_name(),
             &path,
-            "alphacode login --provider cursor",
+            "r3v_code login --provider cursor",
         ));
         return Ok(false);
     }
@@ -1307,9 +1307,9 @@ fn normalize_model_for_choice(choice: &ProviderChoice, model: &str) -> String {
     );
     if is_muse
         && (trimmed.eq_ignore_ascii_case("muse")
-            || trimmed.eq_ignore_ascii_case(crate::alphacode_provider_muse::MODEL_ID))
+            || trimmed.eq_ignore_ascii_case(crate::r3v_code_provider_muse::MODEL_ID))
     {
-        return format!("muse:{}", crate::alphacode_provider_muse::MODEL_ID);
+        return format!("muse:{}", crate::r3v_code_provider_muse::MODEL_ID);
     }
     trimmed.to_string()
 }
@@ -1340,11 +1340,11 @@ fn disable_subscription_runtime_mode() {
 }
 
 fn disable_subscription_runtime_mode_preserving_active_provider_profile() {
-    if std::env::var_os("ALPHACODE_PROVIDER_PROFILE_ACTIVE").is_some()
-        || std::env::var_os("ALPHACODE_NAMED_PROVIDER_PROFILE").is_some()
+    if std::env::var_os("R3V_CODE_PROVIDER_PROFILE_ACTIVE").is_some()
+        || std::env::var_os("R3V_CODE_NAMED_PROVIDER_PROFILE").is_some()
     {
-        crate::alphacode_core::env::remove_var(
-            crate::subscription_catalog::ALPHACODE_SUBSCRIPTION_ACTIVE_ENV,
+        crate::r3v_code_core::env::remove_var(
+            crate::subscription_catalog::R3V_CODE_SUBSCRIPTION_ACTIVE_ENV,
         );
     } else {
         disable_subscription_runtime_mode();
@@ -1358,7 +1358,7 @@ pub fn apply_login_provider_profile_env(provider: LoginProviderDescriptor) {
             // Bootstrap login still spawns the daemon with `--provider auto`. Mark the
             // just-selected compatible provider as active so the child process does
             // not clear these inherited runtime vars before credential detection.
-            crate::alphacode_core::env::set_var("ALPHACODE_PROVIDER_PROFILE_ACTIVE", "1");
+            crate::r3v_code_core::env::set_var("R3V_CODE_PROVIDER_PROFILE_ACTIVE", "1");
         }
         LoginProviderTarget::AutoImport | LoginProviderTarget::Google => {}
         _ => {
@@ -1390,7 +1390,7 @@ pub async fn login_and_bootstrap_provider(
             disable_subscription_runtime_mode();
             Arc::new(provider::MultiProvider::new())
         }
-        LoginProviderTarget::Alphacode => Arc::new(provider::alphacode::AlphacodeProvider::new()),
+        LoginProviderTarget::Alphacode => Arc::new(provider::r3v_code::AlphacodeProvider::new()),
         LoginProviderTarget::Claude
         | LoginProviderTarget::ClaudeApiKey
         | LoginProviderTarget::AgentRouterAnthropic => {
@@ -1457,8 +1457,8 @@ pub async fn login_and_bootstrap_provider(
         LoginProviderTarget::Cursor => {
             disable_subscription_runtime_mode();
             clear_initial_model_provider();
-            crate::alphacode_core::env::set_var("ALPHACODE_ACTIVE_PROVIDER", "cursor");
-            Arc::new(crate::alphacode_provider_cursor_runtime::CursorCliProvider::new())
+            crate::r3v_code_core::env::set_var("R3V_CODE_ACTIVE_PROVIDER", "cursor");
+            Arc::new(crate::r3v_code_provider_cursor_runtime::CursorCliProvider::new())
         }
         LoginProviderTarget::Copilot => {
             disable_subscription_runtime_mode();
@@ -1467,14 +1467,14 @@ pub async fn login_and_bootstrap_provider(
         LoginProviderTarget::Gemini => {
             disable_subscription_runtime_mode();
             clear_initial_model_provider();
-            crate::alphacode_core::env::set_var("ALPHACODE_ACTIVE_PROVIDER", "gemini");
-            Arc::new(crate::alphacode_provider_gemini_runtime::GeminiProvider::new())
+            crate::r3v_code_core::env::set_var("R3V_CODE_ACTIVE_PROVIDER", "gemini");
+            Arc::new(crate::r3v_code_provider_gemini_runtime::GeminiProvider::new())
         }
         LoginProviderTarget::Antigravity => {
             disable_subscription_runtime_mode();
             clear_initial_model_provider();
-            crate::alphacode_core::env::set_var("ALPHACODE_ACTIVE_PROVIDER", "antigravity");
-            Arc::new(crate::alphacode_provider_antigravity_runtime::AntigravityProvider::new())
+            crate::r3v_code_core::env::set_var("R3V_CODE_ACTIVE_PROVIDER", "antigravity");
+            Arc::new(crate::r3v_code_provider_antigravity_runtime::AntigravityProvider::new())
         }
         LoginProviderTarget::Muse => {
             disable_subscription_runtime_mode();
@@ -1501,7 +1501,7 @@ pub fn save_named_api_key(env_file: &str, key_name: &str, key: &str) -> Result<(
     let file_path = config_dir.join(env_file);
     crate::storage::upsert_env_file_value(&file_path, key_name, Some(key))?;
 
-    crate::alphacode_core::env::set_var(key_name, key);
+    crate::r3v_code_core::env::set_var(key_name, key);
     Ok(())
 }
 
@@ -1542,15 +1542,15 @@ async fn init_provider_with_options(
     // OpenRouter/OpenAI-compatible factory) and their model-picker routes.
     super::startup::register_external_provider_runtimes();
 
-    if let Ok(profile_name) = std::env::var("ALPHACODE_PROVIDER_PROFILE_NAME")
+    if let Ok(profile_name) = std::env::var("R3V_CODE_PROVIDER_PROFILE_NAME")
         && !profile_name.trim().is_empty()
     {
         crate::provider_catalog::apply_named_provider_profile_env(profile_name.trim())?;
-        crate::alphacode_core::env::set_var("ALPHACODE_PROVIDER_PROFILE_ACTIVE", "1");
+        crate::r3v_code_core::env::set_var("R3V_CODE_PROVIDER_PROFILE_ACTIVE", "1");
     }
 
-    if std::env::var_os("ALPHACODE_PROVIDER_PROFILE_ACTIVE").is_none()
-        && std::env::var_os("ALPHACODE_NAMED_PROVIDER_PROFILE").is_none()
+    if std::env::var_os("R3V_CODE_PROVIDER_PROFILE_ACTIVE").is_none()
+        && std::env::var_os("R3V_CODE_NAMED_PROVIDER_PROFILE").is_none()
     {
         if let Some(profile) = profile_for_choice(choice) {
             apply_openai_compatible_profile_env(Some(profile));
@@ -1567,8 +1567,8 @@ async fn init_provider_with_options(
 
     let provider: Arc<dyn provider::Provider> = match choice {
         ProviderChoice::Alphacode => {
-            init_notice("Using AlphaCode subscription provider");
-            Arc::new(provider::alphacode::AlphacodeProvider::new())
+            init_notice("Using R3v-code subscription provider");
+            Arc::new(provider::r3v_code::AlphacodeProvider::new())
         }
         ProviderChoice::Claude => {
             disable_subscription_runtime_mode();
@@ -1590,7 +1590,7 @@ async fn init_provider_with_options(
             crate::logging::warn(
                 "Using --provider claude-subprocess is deprecated and will be removed. Prefer `--provider claude`.",
             );
-            crate::alphacode_core::env::set_var("ALPHACODE_USE_CLAUDE_CLI", "1");
+            crate::r3v_code_core::env::set_var("R3V_CODE_USE_CLAUDE_CLI", "1");
             init_notice(
                 "Using deprecated Claude subprocess transport as the initial provider (legacy compatibility mode)",
             );
@@ -1616,8 +1616,8 @@ async fn init_provider_with_options(
             ensure_cursor_auth_allowed_for_explicit_choice()?;
             init_notice("Using Cursor native HTTPS provider (experimental)");
             clear_initial_model_provider();
-            crate::alphacode_core::env::set_var("ALPHACODE_ACTIVE_PROVIDER", "cursor");
-            Arc::new(crate::alphacode_provider_cursor_runtime::CursorCliProvider::new())
+            crate::r3v_code_core::env::set_var("R3V_CODE_ACTIVE_PROVIDER", "cursor");
+            Arc::new(crate::r3v_code_provider_cursor_runtime::CursorCliProvider::new())
         }
         ProviderChoice::Copilot => {
             disable_subscription_runtime_mode();
@@ -1637,8 +1637,8 @@ async fn init_provider_with_options(
                 init_notice("Using Gemini provider (native Google Code Assist OAuth)");
             }
             clear_initial_model_provider();
-            crate::alphacode_core::env::set_var("ALPHACODE_ACTIVE_PROVIDER", "gemini");
-            Arc::new(crate::alphacode_provider_gemini_runtime::GeminiProvider::new())
+            crate::r3v_code_core::env::set_var("R3V_CODE_ACTIVE_PROVIDER", "gemini");
+            Arc::new(crate::r3v_code_provider_gemini_runtime::GeminiProvider::new())
         }
         ProviderChoice::Openrouter => {
             disable_subscription_runtime_mode();
@@ -1648,8 +1648,8 @@ async fn init_provider_with_options(
             Arc::new(provider::MultiProvider::new_fast())
         }
         ProviderChoice::Muse => {
-            if !crate::alphacode_muse::login::has_stored_session() {
-                anyhow::bail!("Muse.ai is not connected. Run alphacode login --provider muse.");
+            if !crate::r3v_code_muse::login::has_stored_session() {
+                anyhow::bail!("Muse.ai is not connected. Run r3v_code login --provider muse.");
             }
             disable_subscription_runtime_mode();
             select_initial_model_provider("muse");
@@ -1718,7 +1718,7 @@ async fn init_provider_with_options(
             disable_subscription_runtime_mode();
             let profile = profile_for_choice(choice)
                 .ok_or_else(|| anyhow::anyhow!("missing provider profile for choice"))?;
-            if std::env::var_os("ALPHACODE_NAMED_PROVIDER_PROFILE").is_none() {
+            if std::env::var_os("R3V_CODE_NAMED_PROVIDER_PROFILE").is_none() {
                 // An explicit `--provider <compatible>` selection should win over
                 // any stale active-profile marker inherited from a previous
                 // bootstrap/login flow. Named provider profiles still take
@@ -1726,7 +1726,7 @@ async fn init_provider_with_options(
                 force_apply_openai_compatible_profile_env(Some(profile));
             }
             let mut runtime_model_hint = None;
-            let display_name = if let Ok(named) = std::env::var("ALPHACODE_NAMED_PROVIDER_PROFILE")
+            let display_name = if let Ok(named) = std::env::var("R3V_CODE_NAMED_PROVIDER_PROFILE")
             {
                 if let Some(profile) = crate::config::config().providers.get(&named) {
                     runtime_model_hint = profile.default_model.clone();
@@ -1756,7 +1756,7 @@ async fn init_provider_with_options(
                         &resolved.env_file,
                     );
                     let model =
-                        crate::alphacode_provider_openrouter_runtime::discover_local_initial_model(
+                        crate::r3v_code_provider_openrouter_runtime::discover_local_initial_model(
                             &resolved.api_base,
                             &resolved.id,
                             api_key.as_deref(),
@@ -1771,20 +1771,20 @@ async fn init_provider_with_options(
                 display_name
             ));
             crate::provider::activation::apply_openai_compatible_runtime(runtime_model_hint)?;
-            if std::env::var_os("ALPHACODE_NAMED_PROVIDER_PROFILE").is_some() {
-                let profile_name = std::env::var("ALPHACODE_NAMED_PROVIDER_PROFILE")?;
+            if std::env::var_os("R3V_CODE_NAMED_PROVIDER_PROFILE").is_some() {
+                let profile_name = std::env::var("R3V_CODE_NAMED_PROVIDER_PROFILE")?;
                 let cfg = crate::config::config();
                 let profile = cfg.providers.get(&profile_name).ok_or_else(|| {
                     anyhow::anyhow!("Unknown provider profile '{}'", profile_name)
                 })?;
                 Arc::new(
-                    crate::alphacode_provider_openrouter_runtime::OpenRouterProvider::new_named_openai_compatible(
+                    crate::r3v_code_provider_openrouter_runtime::OpenRouterProvider::new_named_openai_compatible(
                         &profile_name,
                         profile,
                     )?,
                 )
             } else {
-                Arc::new(crate::alphacode_provider_openrouter_runtime::OpenRouterProvider::new()?)
+                Arc::new(crate::r3v_code_provider_openrouter_runtime::OpenRouterProvider::new()?)
             }
         }
         ProviderChoice::Antigravity => {
@@ -1792,8 +1792,8 @@ async fn init_provider_with_options(
             ensure_antigravity_auth_allowed_for_explicit_choice()?;
             init_notice("Using Antigravity provider (experimental)");
             clear_initial_model_provider();
-            crate::alphacode_core::env::set_var("ALPHACODE_ACTIVE_PROVIDER", "antigravity");
-            Arc::new(crate::alphacode_provider_antigravity_runtime::AntigravityProvider::new())
+            crate::r3v_code_core::env::set_var("R3V_CODE_ACTIVE_PROVIDER", "antigravity");
+            Arc::new(crate::r3v_code_provider_antigravity_runtime::AntigravityProvider::new())
         }
         ProviderChoice::Google => {
             disable_subscription_runtime_mode();
@@ -1801,7 +1801,7 @@ async fn init_provider_with_options(
                 "Note: Google/Gmail is not a model provider. Using auto-detect for model provider.",
             );
             init_notice(
-                "Gmail credentials can be configured with `alphacode login google`; the gmail tool is enabled by default in the full tool profile.",
+                "Gmail credentials can be configured with `r3v_code login google`; the gmail tool is enabled by default in the full tool profile.",
             );
             clear_initial_model_provider();
             Arc::new(provider::MultiProvider::new_fast())
@@ -1956,35 +1956,35 @@ async fn init_provider_with_options(
                     "Using {} (use /model to switch models)",
                     multi.name()
                 ));
-                crate::alphacode_core::env::set_var(
-                    "ALPHACODE_ACTIVE_PROVIDER",
+                crate::r3v_code_core::env::set_var(
+                    "R3V_CODE_ACTIVE_PROVIDER",
                     multi.name().to_lowercase(),
                 );
                 Arc::new(multi)
             } else {
-                let non_interactive = std::env::var("ALPHACODE_NON_INTERACTIVE").is_ok();
+                let non_interactive = std::env::var("R3V_CODE_NON_INTERACTIVE").is_ok();
                 // Deferred-auth bootstrap: the interactive TUI server is spawned
-                // headless (ALPHACODE_NON_INTERACTIVE) but the user logs in *inside*
+                // headless (R3V_CODE_NON_INTERACTIVE) but the user logs in *inside*
                 // the TUI on a fresh install. Rather than bail, boot an empty
                 // MultiProvider with no configured credentials yet. The TUI's
                 // `/login` flow then activates a provider via the normal
                 // auth-changed path (MultiProvider::on_auth_changed hot-inits the
                 // newly logged-in provider). Only the actual TUI server opts in
-                // via ALPHACODE_DEFERRED_AUTH_BOOTSTRAP, so `alphacode run` and other
+                // via R3V_CODE_DEFERRED_AUTH_BOOTSTRAP, so `r3v_code run` and other
                 // genuinely headless callers still fail loudly.
-                if std::env::var_os("ALPHACODE_DEFERRED_AUTH_BOOTSTRAP").is_some() {
+                if std::env::var_os("R3V_CODE_DEFERRED_AUTH_BOOTSTRAP").is_some() {
                     crate::logging::info(
                         "No credentials configured; booting deferred-auth MultiProvider for in-TUI onboarding login",
                     );
                     let multi = provider::MultiProvider::from_auth_status(availability.auth_status);
-                    crate::alphacode_core::env::set_var(
-                        "ALPHACODE_ACTIVE_PROVIDER",
+                    crate::r3v_code_core::env::set_var(
+                        "R3V_CODE_ACTIVE_PROVIDER",
                         multi.name().to_lowercase(),
                     );
                     Arc::new(multi)
                 } else if non_interactive {
                     anyhow::bail!(
-                        "No credentials configured. Run 'alphacode login' or set ANTHROPIC_API_KEY to authenticate."
+                        "No credentials configured. Run 'r3v_code login' or set ANTHROPIC_API_KEY to authenticate."
                     );
                 } else if !allow_login_bootstrap {
                     anyhow::bail!(
@@ -2010,8 +2010,8 @@ async fn init_provider_with_options(
         })?;
     }
 
-    if std::env::var_os("ALPHACODE_PROVIDER_PROFILE_ACTIVE").is_none()
-        && std::env::var_os("ALPHACODE_NAMED_PROVIDER_PROFILE").is_none()
+    if std::env::var_os("R3V_CODE_PROVIDER_PROFILE_ACTIVE").is_none()
+        && std::env::var_os("R3V_CODE_NAMED_PROVIDER_PROFILE").is_none()
         && model.is_none()
         && let Some(profile) = profile_for_choice(choice)
         && let Some(default_model) = resolved_profile_default_model(profile)
@@ -2038,8 +2038,8 @@ async fn init_provider_with_options(
             let hint = if model_name.contains('/') {
                 format!(
                     " (Hint: models like '{}' use the 'provider/model' format. \
-                     Try TokenRouter (free tier): `alphacode --provider tokenrouter --model {}` \
-                     or OpenRouter: `alphacode --provider openrouter --model {}`)",
+                     Try TokenRouter (free tier): `r3v_code --provider tokenrouter --model {}` \
+                     or OpenRouter: `r3v_code --provider openrouter --model {}`)",
                     model_name, model_name, model_name
                 )
             } else {

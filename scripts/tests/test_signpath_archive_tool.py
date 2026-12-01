@@ -30,7 +30,7 @@ def _load_tool():
 
 tool = _load_tool()
 
-BINARIES = ("alphacode.exe", "AlphaCode.Desktop.exe")
+BINARIES = ("r3v_code.exe", "R3v-code.Desktop.exe")
 
 
 def _make_zip(path, names):
@@ -42,7 +42,7 @@ def _make_zip(path, names):
 class ArchiveToolTests(unittest.TestCase):
     def test_accepts_the_shipped_two_binary_layout(self):
         with tempfile.TemporaryDirectory() as temporary:
-            archive = Path(temporary) / "alphacode-windows-x86_64.zip"
+            archive = Path(temporary) / "r3v_code-windows-x86_64.zip"
             _make_zip(archive, BINARIES)
             self.assertEqual(tool.main(["archive-tool.py", str(archive)]), 0)
 
@@ -51,7 +51,7 @@ class ArchiveToolTests(unittest.TestCase):
         # signing request is created rather than signing the wrong artifact.
         with tempfile.TemporaryDirectory() as temporary:
             archive = Path(temporary) / "a.zip"
-            _make_zip(archive, ("alphacode.exe",))
+            _make_zip(archive, ("r3v_code.exe",))
             self.assertEqual(tool.main(["archive-tool.py", str(archive)]), 1)
 
     def test_rejects_a_non_zip(self):
@@ -75,7 +75,7 @@ class ArchiveToolTests(unittest.TestCase):
         """Mirror the pipeline: sign (mutate bytes) -> recompute sidecar ->
         merge into SHA256SUMS -> install.ps1 lookup and compare."""
         with tempfile.TemporaryDirectory() as temporary:
-            archive = Path(temporary) / "alphacode-windows-x86_64.zip"
+            archive = Path(temporary) / "r3v_code-windows-x86_64.zip"
             _make_zip(archive, BINARIES)
 
             # Signing appends the certificate table past the last section, so the
@@ -83,7 +83,7 @@ class ArchiveToolTests(unittest.TestCase):
             with open(archive, "ab") as handle:
                 handle.write(b"\x00" * 512)
 
-            sidecar = Path(temporary) / "alphacode-windows-x86_64.sha256"
+            sidecar = Path(temporary) / "r3v_code-windows-x86_64.sha256"
             self.assertEqual(
                 tool.main(["archive-tool.py", str(archive), "--sha256", str(sidecar)]), 0
             )

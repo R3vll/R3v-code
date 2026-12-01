@@ -69,7 +69,7 @@ impl AuthTestTarget {
     fn credential_paths(self) -> Result<Vec<String>> {
         match self {
             Self::Claude => Ok(vec![
-                crate::alphacode_base::auth::claude::alphacode_path()?.display().to_string(),
+                crate::r3v_code_base::auth::claude::r3v_code_path()?.display().to_string(),
                 crate::storage::user_home_path(".claude/.credentials.json")?
                     .display()
                     .to_string(),
@@ -81,7 +81,7 @@ impl AuthTestTarget {
                     .to_string(),
             ]),
             Self::Openai => Ok(vec![
-                crate::storage::alphacode_dir()?
+                crate::storage::r3v_code_dir()?
                     .join("openai-auth.json")
                     .display()
                     .to_string(),
@@ -96,8 +96,8 @@ impl AuthTestTarget {
                     .to_string(),
             ]),
             Self::Gemini => Ok(vec![
-                crate::alphacode_base::auth::gemini::tokens_path()?.display().to_string(),
-                crate::alphacode_base::auth::gemini::gemini_cli_oauth_path()?
+                crate::r3v_code_base::auth::gemini::tokens_path()?.display().to_string(),
+                crate::r3v_code_base::auth::gemini::gemini_cli_oauth_path()?
                     .display()
                     .to_string(),
                 crate::storage::user_home_path(".local/share/opencode/auth.json")?
@@ -108,7 +108,7 @@ impl AuthTestTarget {
                     .to_string(),
             ]),
             Self::Antigravity => Ok(vec![
-                crate::alphacode_base::auth::antigravity::tokens_path()?
+                crate::r3v_code_base::auth::antigravity::tokens_path()?
                     .display()
                     .to_string(),
                 crate::storage::user_home_path(".local/share/opencode/auth.json")?
@@ -119,10 +119,10 @@ impl AuthTestTarget {
                     .to_string(),
             ]),
             Self::Google => Ok(vec![
-                crate::alphacode_base::auth::google::credentials_path()?
+                crate::r3v_code_base::auth::google::credentials_path()?
                     .display()
                     .to_string(),
-                crate::alphacode_base::auth::google::tokens_path()?.display().to_string(),
+                crate::r3v_code_base::auth::google::tokens_path()?.display().to_string(),
             ]),
             Self::Copilot => Ok(vec![
                 crate::storage::user_home_path(".copilot/config.json")?
@@ -144,11 +144,11 @@ impl AuthTestTarget {
             Self::Cursor => Ok(vec![
                 dirs::config_dir()
                     .ok_or_else(|| anyhow::anyhow!("No config directory found"))?
-                    .join("alphacode")
+                    .join("r3v_code")
                     .join("cursor.env")
                     .display()
                     .to_string(),
-                crate::alphacode_base::auth::cursor::cursor_auth_file_path()?
+                crate::r3v_code_base::auth::cursor::cursor_auth_file_path()?
                     .display()
                     .to_string(),
                 crate::storage::user_home_path(".config/Cursor/User/globalStorage/state.vscdb")?

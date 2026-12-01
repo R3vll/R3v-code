@@ -1,8 +1,8 @@
 use anyhow::{Context, Result};
 use std::io::{self, IsTerminal, Write};
 
-use crate::alphacode_base::output_style::error_message;
-use crate::alphacode_core::output_style::{colorized, terminal_text, truecolor};
+use crate::r3v_code_base::output_style::error_message;
+use crate::r3v_code_core::output_style::{colorized, terminal_text, truecolor};
 use crate::protocol::ServerEvent;
 use crate::server::Client;
 
@@ -58,10 +58,10 @@ async fn run_console_chat(
             colorized("Connected to Alphacode", "\u{1b}[38;5;10m")
         )?;
         writeln!(stdout, "Enter sends a message. Type quit to leave.\n")?;
-        let (r, g, b) = crate::alphacode_core::output_enhance::pick_for_terminal_bg(
-            crate::alphacode_core::output_enhance::PaletteToken::Accent,
+        let (r, g, b) = crate::r3v_code_core::output_enhance::pick_for_terminal_bg(
+            crate::r3v_code_core::output_enhance::PaletteToken::Accent,
         );
-        let marker = if crate::alphacode_core::console::unicode_supported() {
+        let marker = if crate::r3v_code_core::console::unicode_supported() {
             "› "
         } else {
             "> "
@@ -143,13 +143,13 @@ fn finish_response_line(stdout: &mut impl Write, line_open: &mut bool) -> io::Re
 }
 
 fn server_reloading() -> anyhow::Error {
-    anyhow::anyhow!("Alphacode is restarting. Run `alphacode connect` when the server is ready.")
+    anyhow::anyhow!("Alphacode is restarting. Run `r3v_code connect` when the server is ready.")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::alphacode_base::transport::Listener;
+    use crate::r3v_code_base::transport::Listener;
     use crate::protocol::Request;
     use std::time::Duration;
     use tokio::io::{AsyncBufReadExt, AsyncWrite, AsyncWriteExt, BufReader};

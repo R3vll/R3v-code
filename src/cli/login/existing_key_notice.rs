@@ -1,14 +1,14 @@
-//! Tell the user when `alphacode login` found a credential they already saved.
+//! Tell the user when `r3v_code login` found a credential they already saved.
 //!
 //! Split out of `login.rs` so the notice can carry its rationale and tests
 //! without growing an already-oversized file.
 
-use crate::alphacode_base::provider_catalog::ResolvedOpenAiCompatibleProfile;
+use crate::r3v_code_base::provider_catalog::ResolvedOpenAiCompatibleProfile;
 
 /// Build the notice shown when a key is already configured, or `None` when
 /// nothing is configured yet.
 ///
-/// Without this the prompt looks identical whether alphacode found an existing
+/// Without this the prompt looks identical whether r3v_code found an existing
 /// credential or not, so someone who wrote their provider env file by hand
 /// cannot tell the key was picked up, and reasonably reads the silent prompt as
 /// a hang (issue #660). Returning the text rather than printing it keeps the

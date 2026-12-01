@@ -5,7 +5,7 @@
 # Run from a green tree on the release branch. The tag push is what triggers
 # .github/workflows/release.yml; nothing is attached to a GitHub release until
 # that run's verification steps pass:
-#   * verify-pe-single-image.py  -- no nested PE in alphacode.exe
+#   * verify-pe-single-image.py  -- no nested PE in r3v_code.exe
 #   * verify-pe-metadata.py      -- zero overlay + complete VERSIONINFO + no
 #                                   leaked build paths, on BOTH binaries
 #   * verify-no-av-triggers.py   -- no AV-trigger strings in EITHER binary
@@ -31,8 +31,8 @@ if [ "${SKIP_PREFLIGHT:-0}" != "1" ]; then
     done
     # A stale dist/ must not be what gets published. When a local build exists,
     # gate on the actual bytes rather than just trusting the scripts are present.
-    if [ -f dist/alphacode-windows-x86_64.zip ] && [ -d target/release ]; then
-        for binary in alphacode.exe AlphaCode.Desktop.exe; do
+    if [ -f dist/r3v_code-windows-x86_64.zip ] && [ -d target/release ]; then
+        for binary in r3v_code.exe R3v-code.Desktop.exe; do
             path="target/release/$binary"
             [ -f "$path" ] || { echo "error: $path is missing" >&2; exit 1; }
             python3 scripts/verify-pe-metadata.py "$path" >/dev/null \
@@ -51,7 +51,7 @@ git add -A
 if ! git diff --cached --quiet; then
     git commit -m "Release 1.1.22: remove PE overlay and restore GUI host metadata
 
-The 1.1.21 AlphaCode.Desktop.exe carried a 684-byte PE overlay: build.rs
+The 1.1.21 R3v-code.Desktop.exe carried a 684-byte PE overlay: build.rs
 appended a compiled VERSIONINFO .res after the last section. The appended
 block was never registered in the resource directory, so Windows read
 ProductName/CompanyName/LegalCopyright as empty while VirusTotal tagged the

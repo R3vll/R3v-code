@@ -36,7 +36,7 @@ for terminal status instead of a 400 ms polling window.
 
 ## Answers to the technical questions
 
-1. **Model capability:** AlphaCode supports multiple providers. No model-independent
+1. **Model capability:** R3v-code supports multiple providers. No model-independent
    guarantee of architectural correctness is justified. A useful evaluation must
    record the exact provider, model, reasoning settings, context limits, tools,
    prompts, and agent revision. The supplied report does not establish which
@@ -106,4 +106,4 @@ protocol on the changed revision; obtain independent review; implement missing
 enforcement where measured failures persist. Tenant isolation, IDOR protection,
 financial rules, integration contracts, and migration rollback in the assessed
 project remain that project's open engineering requirements, not issues this
-AlphaCode checkout can certify as fixed.
+R3v-code checkout can certify as fixed.

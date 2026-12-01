@@ -308,7 +308,7 @@ def draft_lessons(root: Path, command: list[str], limit: int, timeout: int) -> d
     if not 1 <= limit <= 10000 or timeout <= 0:
         raise ValueError("positive bounded limit and timeout required")
     progress = json.loads(read_bounded(root / "progress.json", MAX_CATALOG))
-    example_path = Path(__file__).resolve().parents[1] / "src/alphacode_security_core/reasoning_lessons.json"
+    example_path = Path(__file__).resolve().parents[1] / "src/r3v_code_security_core/reasoning_lessons.json"
     example = json.loads(read_bounded(example_path, MAX_CURRICULUM))["lessons"][0]
     attempted = 0
     for key, item in progress["reports"].items():
@@ -361,7 +361,7 @@ def summary(progress: dict) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=Path(os.environ.get("ALPHACODE_HOME", str(Path.home() / ".alphacode"))) / "research/report-study")
+    parser.add_argument("--root", type=Path, default=Path(os.environ.get("R3V_CODE_HOME", str(Path.home() / ".r3v_code"))) / "research/report-study")
     commands = parser.add_subparsers(dest="action", required=True)
     init = commands.add_parser("prepare")
     init.add_argument("--catalog", type=Path)

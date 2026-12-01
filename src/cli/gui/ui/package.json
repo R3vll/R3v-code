@@ -1,7 +1,7 @@
 {
-  "name": "alphacode-ui",
+  "name": "r3v_code-ui",
   "version": "0.1.0",
-  "description": "AlphaCode – Production-grade AI Chat Frontend",
+  "description": "R3v-code – Production-grade AI Chat Frontend",
   "type": "module",
   "scripts": {
     "dev": "vite",

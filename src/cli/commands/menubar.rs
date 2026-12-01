@@ -1,4 +1,4 @@
-//! `alphacode menubar` - a lightweight live indicator of how many alphacode sessions
+//! `r3v_code menubar` - a lightweight live indicator of how many r3v_code sessions
 //! are running and how many are actively streaming a model response.
 //!
 //! On macOS this renders a native menu bar (`NSStatusItem`) item that updates
@@ -82,7 +82,7 @@ pub(crate) fn format_menubar_summary(counts: SessionCounts) -> String {
 #[cfg(any(test, target_os = "macos"))]
 pub(crate) fn format_session_menu_item_title(session_id: &str, streaming: bool) -> String {
     let display_title =
-        crate::alphacode_base::process_title::terminal_display_title_for_id(session_id);
+        crate::r3v_code_base::process_title::terminal_display_title_for_id(session_id);
     format_session_menu_item_title_with_display(session_id, display_title.as_deref(), streaming)
 }
 
@@ -96,7 +96,7 @@ fn format_session_menu_item_title_with_display(
     let icon = crate::id::session_icon(display);
     // Menu rows sit under the app's own name, so they use the unbranded
     // session title; only the standalone window title carries the brand.
-    let label = crate::alphacode_base::process_title::terminal_session_menu_title(
+    let label = crate::r3v_code_base::process_title::terminal_session_menu_title(
         icon,
         display_title,
         false,
@@ -140,18 +140,18 @@ pub fn run_menubar_command(once: bool, json: bool) -> Result<()> {
     }
 }
 
-/// Ensure a single background `alphacode menubar` helper is running on macOS so the
+/// Ensure a single background `r3v_code menubar` helper is running on macOS so the
 /// session-count indicator shows up automatically for every macOS user without
-/// them needing to run `alphacode menubar` by hand.
+/// them needing to run `r3v_code menubar` by hand.
 ///
 /// This is a best-effort, fire-and-forget singleton: it records the helper's
-/// PID in the *global* `~/.alphacode/menubar.pid` (see [`global_menubar_dir`]) and
+/// PID in the *global* `~/.r3v_code/menubar.pid` (see [`global_menubar_dir`]) and
 /// only spawns a new detached process when no live helper is already running.
 /// Failures are silently ignored so they never disrupt normal session startup.
 ///
 /// The macOS menu bar is a single per-login-session resource, so this guards
-/// hard against sandboxed alphacode processes (tests, self-dev, onboarding) ever
-/// spawning a helper: each such process runs with a throwaway `$ALPHACODE_HOME`,
+/// hard against sandboxed r3v_code processes (tests, self-dev, onboarding) ever
+/// spawning a helper: each such process runs with a throwaway `$R3V_CODE_HOME`,
 /// and without this guard every distinct sandbox home spawned its own helper
 /// and drew its own duplicate status item into the one real menu bar.
 #[cfg(target_os = "macos")]
@@ -160,12 +160,12 @@ pub fn ensure_menubar_helper_running() {
     use std::process::{Command, Stdio};
 
     // Allow users to opt out entirely.
-    if std::env::var_os("ALPHACODE_NO_MENUBAR").is_some() {
+    if std::env::var_os("R3V_CODE_NO_MENUBAR").is_some() {
         return;
     }
 
-    // Sandboxed alphacode (tests / self-dev / onboarding, anything with a throwaway
-    // `$ALPHACODE_HOME`) must never manage the real user's global menu bar.
+    // Sandboxed r3v_code (tests / self-dev / onboarding, anything with a throwaway
+    // `$R3V_CODE_HOME`) must never manage the real user's global menu bar.
     if running_in_menubar_sandbox() {
         return;
     }
@@ -191,7 +191,7 @@ pub fn ensure_menubar_helper_running() {
     let mut command = Command::new(exe);
     command
         .arg("menubar")
-        .env("ALPHACODE_NO_MENUBAR", "1")
+        .env("R3V_CODE_NO_MENUBAR", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -215,32 +215,32 @@ pub fn ensure_menubar_helper_running() {}
 /// state - the "only one helper" lock and the helper pid file.
 ///
 /// The macOS menu bar is a single per-login-session resource shared by every
-/// alphacode process for this user, so this state must live at a fixed location
-/// that does **not** depend on `$ALPHACODE_HOME`. Sandboxes (tests, self-dev,
-/// onboarding) override `$ALPHACODE_HOME` with throwaway temp dirs; anchoring to
-/// the real home (`$HOME/.alphacode`) gives every process the same lock inode so
+/// r3v_code process for this user, so this state must live at a fixed location
+/// that does **not** depend on `$R3V_CODE_HOME`. Sandboxes (tests, self-dev,
+/// onboarding) override `$R3V_CODE_HOME` with throwaway temp dirs; anchoring to
+/// the real home (`$HOME/.r3v_code`) gives every process the same lock inode so
 /// the singleton actually holds across them. For a normal (non-sandboxed)
-/// launch this is exactly `crate::storage::alphacode_dir()`, so behavior for the
+/// launch this is exactly `crate::storage::r3v_code_dir()`, so behavior for the
 /// real user is unchanged.
 #[cfg(target_os = "macos")]
 fn global_menubar_dir() -> Option<std::path::PathBuf> {
     let home = dirs::home_dir()?;
-    let dir = home.join(".alphacode");
+    let dir = home.join(".r3v_code");
     let _ = std::fs::create_dir_all(&dir);
     Some(dir)
 }
 
-/// True when this process is a sandboxed alphacode that must not own the real
-/// user's global menu bar. A throwaway `$ALPHACODE_HOME` (anything other than the
-/// real `~/.alphacode`) or an explicit test/temp marker means "sandbox".
+/// True when this process is a sandboxed r3v_code that must not own the real
+/// user's global menu bar. A throwaway `$R3V_CODE_HOME` (anything other than the
+/// real `~/.r3v_code`) or an explicit test/temp marker means "sandbox".
 #[cfg(target_os = "macos")]
 fn running_in_menubar_sandbox() -> bool {
     is_menubar_sandbox(
-        env_truthy("ALPHACODE_TEST_SESSION"),
-        env_truthy("ALPHACODE_TEMP_SERVER"),
-        std::env::var_os("ALPHACODE_HOME").as_deref(),
+        env_truthy("R3V_CODE_TEST_SESSION"),
+        env_truthy("R3V_CODE_TEMP_SERVER"),
+        std::env::var_os("R3V_CODE_HOME").as_deref(),
         dirs::home_dir()
-            .map(|home| home.join(".alphacode"))
+            .map(|home| home.join(".r3v_code"))
             .as_deref(),
     )
 }
@@ -260,25 +260,25 @@ fn env_truthy(key: &str) -> bool {
 /// unit-tested without mutating process-global environment state.
 ///
 /// - An explicit test/temp marker forces "sandbox".
-/// - A `$ALPHACODE_HOME` that differs from the real `~/.alphacode` is a sandbox home.
+/// - A `$R3V_CODE_HOME` that differs from the real `~/.r3v_code` is a sandbox home.
 /// - No override (or an override equal to the real home) is the real user.
 #[cfg(target_os = "macos")]
 fn is_menubar_sandbox(
     test_session: bool,
     temp_server: bool,
     custom_home: Option<&std::ffi::OsStr>,
-    real_alphacode_home: Option<&std::path::Path>,
+    real_r3v_code_home: Option<&std::path::Path>,
 ) -> bool {
     if test_session || temp_server {
         return true;
     }
 
-    // No explicit override: the real user's default `~/.alphacode`.
+    // No explicit override: the real user's default `~/.r3v_code`.
     let Some(custom_home) = custom_home else {
         return false;
     };
     let custom = std::path::Path::new(custom_home);
-    let Some(real) = real_alphacode_home else {
+    let Some(real) = real_r3v_code_home else {
         // No real home to compare against: treat any explicit override as a sandbox.
         return true;
     };
@@ -326,9 +326,9 @@ mod macos {
     /// Acquire the exclusive, system-wide "only one menu bar helper" lock.
     ///
     /// Uses a non-blocking `flock(LOCK_EX | LOCK_NB)` on the *global*
-    /// `~/.alphacode/menubar.lock` (see [`super::global_menubar_dir`]) so the lock
-    /// is shared across every alphacode process for this OS user, including ones
-    /// running with a sandboxed `$ALPHACODE_HOME`. The menu bar itself is a single
+    /// `~/.r3v_code/menubar.lock` (see [`super::global_menubar_dir`]) so the lock
+    /// is shared across every r3v_code process for this OS user, including ones
+    /// running with a sandboxed `$R3V_CODE_HOME`. The menu bar itself is a single
     /// per-login-session resource, so the guard must be global too.
     ///
     /// Returns `Some(guard)` if we are the sole helper, or `None` if another
@@ -382,7 +382,7 @@ mod macos {
     }
 
     /// Autosave name under which macOS persists the status item's position.
-    const STATUS_ITEM_AUTOSAVE: &str = "alphacode-menubar";
+    const STATUS_ITEM_AUTOSAVE: &str = "r3v_code-menubar";
 
     /// Number of fixed items at the end of the menu (separator, New Window,
     /// separator, Quit). Session rows are inserted between the summary header
@@ -399,7 +399,7 @@ mod macos {
 
            impl MenuHandler {
                /// Open the clicked session (stored in the item's representedObject)
-               /// in a new terminal window via `alphacode --resume <id>`.
+               /// in a new terminal window via `r3v_code --resume <id>`.
                #[unsafe(method(openSession:))]
                fn open_session(&self, sender: &NSMenuItem)
     {
@@ -409,13 +409,13 @@ mod macos {
                    let Ok(session_id) = object.downcast::<NSString>() else {
                        return;
                    };
-                   launch_alphacode_window(vec!["--resume".to_string(), session_id.to_string()]);
+                   launch_r3v_code_window(vec!["--resume".to_string(), session_id.to_string()]);
                }
 
-               /// Launch a brand-new alphacode session in a new terminal window.
+               /// Launch a brand-new r3v_code session in a new terminal window.
                #[unsafe(method(newWindow:))]
                fn new_window(&self, _sender: &NSMenuItem) {
-                   launch_alphacode_window(Vec::new());
+                   launch_r3v_code_window(Vec::new());
                }
            }
        );
@@ -427,13 +427,13 @@ mod macos {
         }
     }
 
-    /// Launch a alphacode window off the main thread so slow terminal startup
+    /// Launch a r3v_code window off the main thread so slow terminal startup
     /// (osascript / `open`) never blocks the menu bar UI.
-    fn launch_alphacode_window(args: Vec<String>) {
+    fn launch_r3v_code_window(args: Vec<String>) {
         std::thread::spawn(move || {
-            if let Err(err) = crate::setup_hints::launch_alphacode_in_macos_terminal(&args) {
+            if let Err(err) = crate::setup_hints::launch_r3v_code_in_macos_terminal(&args) {
                 crate::logging::warn(&format!(
-                    "menubar: failed to launch alphacode window ({args:?}): {err}"
+                    "menubar: failed to launch r3v_code window ({args:?}): {err}"
                 ));
             }
         });
@@ -441,23 +441,23 @@ mod macos {
 
     pub(super) fn run_status_item_app() {
         let mtm = MainThreadMarker::new()
-            .expect("alphacode menubar must run on the main thread (the process entry point)");
+            .expect("r3v_code menubar must run on the main thread (the process entry point)");
 
         // Defense in depth: a process running under an explicit test/temp marker
         // must never paint into the real user's menu bar. The real protection
         // against duplicates is `ensure_menubar_helper_running` (which refuses
         // to spawn from sandboxes) plus the global singleton lock below, but a
-        // stray `alphacode menubar` invoked directly inside a test harness should
+        // stray `r3v_code menubar` invoked directly inside a test harness should
         // still never realize a status item.
-        if super::env_truthy("ALPHACODE_TEST_SESSION") || super::env_truthy("ALPHACODE_TEMP_SERVER")
+        if super::env_truthy("R3V_CODE_TEST_SESSION") || super::env_truthy("R3V_CODE_TEMP_SERVER")
         {
             return;
         }
 
         // Enforce a single live menu bar helper. The pid-file fast path in
         // `ensure_menubar_helper_running` is best-effort and can race or be
-        // bypassed entirely (e.g. a self-dev `target/.../alphacode` and the
-        // installed `~/.local/bin/alphacode` both spawn helpers, or a reload
+        // bypassed entirely (e.g. a self-dev `target/.../r3v_code` and the
+        // installed `~/.local/bin/r3v_code` both spawn helpers, or a reload
         // re-runs startup). Without a hard guard each extra helper creates its
         // own NSStatusItem, so the user ends up with a duplicate menu bar item
         // per spawn. Acquire an exclusive advisory lock here; if another helper
@@ -472,7 +472,7 @@ mod macos {
         // Accessory: no Dock icon, no main menu, just a menu bar item.
         app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
 
-        // Follow the system's Light/Dark setting explicitly. `alphacode` runs as a
+        // Follow the system's Light/Dark setting explicitly. `r3v_code` runs as a
         // bare Mach-O with no Info.plist app bundle, so AppKit defaults the
         // process to the light Aqua appearance and never auto-adopts macOS Dark
         // Mode. That made the status item's template icon and `labelColor` text
@@ -518,7 +518,7 @@ mod macos {
         if let Some(button) = status_item.button(mtm) {
             let icon = NSImage::imageWithSystemSymbolName_accessibilityDescription(
                 ns_string!("terminal.fill"),
-                Some(ns_string!("alphacode sessions")),
+                Some(ns_string!("r3v_code sessions")),
             );
             if let Some(icon) = icon.as_deref() {
                 icon.setTemplate(true);
@@ -544,7 +544,7 @@ mod macos {
         let new_window_item = unsafe {
             NSMenuItem::initWithTitle_action_keyEquivalent(
                 NSMenuItem::alloc(mtm),
-                ns_string!("New alphacode Window"),
+                ns_string!("New r3v_code Window"),
                 Some(sel!(newWindow:)),
                 ns_string!("n"),
             )
@@ -556,7 +556,7 @@ mod macos {
         let quit_item = unsafe {
             NSMenuItem::initWithTitle_action_keyEquivalent(
                 NSMenuItem::alloc(mtm),
-                ns_string!("Quit alphacode menu bar"),
+                ns_string!("Quit r3v_code menu bar"),
                 Some(objc2::sel!(terminate:)),
                 ns_string!("q"),
             )
@@ -635,7 +635,7 @@ mod macos {
 
     /// Pin the application's appearance to the system Light/Dark setting.
     ///
-    /// `alphacode` runs as a bare executable without an `Info.plist` app bundle, so
+    /// `r3v_code` runs as a bare executable without an `Info.plist` app bundle, so
     /// AppKit defaults the process to the light `Aqua` appearance and does not
     /// follow the user's macOS Dark Mode preference. With a light appearance the
     /// status item's template SF Symbol and `labelColor` title both resolve to a
@@ -855,9 +855,9 @@ mod tests {
     #[test]
     fn session_menu_item_title_loads_persisted_todo_title() {
         let _guard = crate::storage::lock_test_env();
-        let previous_home = std::env::var_os("ALPHACODE_HOME");
-        let temp = tempfile::tempdir().expect("create temporary ALPHACODE_HOME");
-        crate::alphacode_core::env::set_var("ALPHACODE_HOME", temp.path());
+        let previous_home = std::env::var_os("R3V_CODE_HOME");
+        let temp = tempfile::tempdir().expect("create temporary R3V_CODE_HOME");
+        crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp.path());
 
         let session_id = "session_buffalo_1781229104969_6d487ff77287de4f";
         let mut session = crate::session::Session::create_with_id(
@@ -889,18 +889,18 @@ mod tests {
         );
 
         if let Some(previous_home) = previous_home {
-            crate::alphacode_core::env::set_var("ALPHACODE_HOME", previous_home);
+            crate::r3v_code_core::env::set_var("R3V_CODE_HOME", previous_home);
         } else {
-            crate::alphacode_core::env::remove_var("ALPHACODE_HOME");
+            crate::r3v_code_core::env::remove_var("R3V_CODE_HOME");
         }
     }
 
     #[test]
     fn menu_presence_includes_only_user_root_sessions() {
         let _guard = crate::storage::lock_test_env();
-        let previous_home = std::env::var_os("ALPHACODE_HOME");
-        let temp = tempfile::tempdir().expect("create temporary ALPHACODE_HOME");
-        crate::alphacode_core::env::set_var("ALPHACODE_HOME", temp.path());
+        let previous_home = std::env::var_os("R3V_CODE_HOME");
+        let temp = tempfile::tempdir().expect("create temporary R3V_CODE_HOME");
+        crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp.path());
 
         let mut root = crate::session::Session::create_with_id(
             "session_fox_root".to_string(),
@@ -931,7 +931,7 @@ mod tests {
         // Scope the assertion to the three sessions this test registered.
         //
         // `user_root_session_presence()` scans the process-global active-pid
-        // registry, and that registry is keyed by `ALPHACODE_HOME`, which is
+        // registry, and that registry is keyed by `R3V_CODE_HOME`, which is
         // process-global too. Any other test that registers a session while
         // this test holds the env lock lands its marker in this test's scoped
         // home, so an exact-match assertion is a race against the rest of the
@@ -959,9 +959,9 @@ mod tests {
         debug.mark_closed();
         child.mark_closed();
         if let Some(previous_home) = previous_home {
-            crate::alphacode_core::env::set_var("ALPHACODE_HOME", previous_home);
+            crate::r3v_code_core::env::set_var("R3V_CODE_HOME", previous_home);
         } else {
-            crate::alphacode_core::env::remove_var("ALPHACODE_HOME");
+            crate::r3v_code_core::env::remove_var("R3V_CODE_HOME");
         }
     }
 
@@ -981,7 +981,7 @@ mod tests {
         use std::ffi::OsStr;
         use std::path::Path;
 
-        let real = Path::new("/Users/me/.alphacode");
+        let real = Path::new("/Users/me/.r3v_code");
 
         // Real user, no override: not a sandbox -> owns the menu bar.
         assert!(!is_menubar_sandbox(false, false, None, Some(real)));
@@ -989,7 +989,7 @@ mod tests {
         assert!(!is_menubar_sandbox(
             false,
             false,
-            Some(OsStr::new("/Users/me/.alphacode")),
+            Some(OsStr::new("/Users/me/.r3v_code")),
             Some(real),
         ));
 
@@ -1001,7 +1001,7 @@ mod tests {
         assert!(is_menubar_sandbox(
             false,
             false,
-            Some(OsStr::new("/private/tmp/alphacode-e2e-home-xyz")),
+            Some(OsStr::new("/private/tmp/r3v_code-e2e-home-xyz")),
             Some(real),
         ));
 
@@ -1009,7 +1009,7 @@ mod tests {
         assert!(is_menubar_sandbox(
             false,
             false,
-            Some(OsStr::new("/private/tmp/alphacode-e2e-home-xyz")),
+            Some(OsStr::new("/private/tmp/r3v_code-e2e-home-xyz")),
             None,
         ));
     }

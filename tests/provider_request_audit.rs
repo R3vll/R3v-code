@@ -7,7 +7,7 @@ fn audit_matches_loopback_requests() {
     let directory = tempfile::tempdir().unwrap();
     let output = Command::new(std::env::current_exe().unwrap())
         .args(["--ignored", "--exact", "audit_child", "--nocapture"])
-        .env("ALPHACODE_PROVIDER_AUDIT_DIR", directory.path())
+        .env("R3V_CODE_PROVIDER_AUDIT_DIR", directory.path())
         .output()
         .unwrap();
     assert!(
@@ -38,7 +38,7 @@ fn audit_matches_loopback_requests() {
 #[test]
 #[ignore = "run by audit_matches_loopback_requests in a child process"]
 fn audit_child() {
-    use alphacode::alphacode_provider_core::{
+    use r3v_code::r3v_code_provider_core::{
         request_audit::{self, AuditedSend},
         transport::send_with_initial_response_timeout,
     };
@@ -83,10 +83,10 @@ fn audit_child() {
         })
         .await;
         // HTTP tools use the same retry transport but are not provider calls.
-        alphacode::alphacode_provider_core::retry::send_with_retry(
+        r3v_code::r3v_code_provider_core::retry::send_with_retry(
             &client,
             client.get(format!("{base}/target-site")).build().unwrap(),
-            &alphacode::alphacode_provider_core::retry::RetryPolicy::for_http_tools(),
+            &r3v_code::r3v_code_provider_core::retry::RetryPolicy::for_http_tools(),
             "webfetch",
         )
         .await

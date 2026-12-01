@@ -11,7 +11,7 @@ Cargo.lock text eol=lf
 # Bundled SKILL.md files are parsed by serde_yaml at compile time via
 # include_str!. CRLF can break YAML frontmatter parsing.
 # Keep all bundled skills on LF across platforms.
-src/alphacode_base/bundled_skills/**/SKILL.md text eol=lf
+src/r3v_code_base/bundled_skills/**/SKILL.md text eol=lf
 
 # Other configuration and structured data files — always LF
 *.toml text eol=lf

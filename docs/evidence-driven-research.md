@@ -1,7 +1,7 @@
 # Evidence-Driven Security Research Workflow
 
 This document describes the research-workflow capabilities in the
-`alphacode_security_core` crate and how to use them together during a
+`r3v_code_security_core` crate and how to use them together during a
 multi-repository security review. It reflects **implemented** behavior; each
 section names the module that provides it.
 
@@ -32,7 +32,7 @@ the path of least resistance.
 Run a candidate reproduction with a hard wall-clock budget:
 
 ```rust
-use alphacode_security_core::{ReproOutcome, ReproWorkspace, run_bounded,
+use r3v_code_security_core::{ReproOutcome, ReproWorkspace, run_bounded,
     go_rwlock_leak_template, go_rwlock_fixed_template, interpret_blocking};
 use std::time::Duration;
 

@@ -153,13 +153,13 @@ pub fn run_cloud_command(cmd: CloudSubcommand) -> Result<()> {
 /// Note this is `async`: `run_main` is itself `async`, so it runs on a tokio
 /// worker with the runtime already entered. A `tokio::runtime::Runtime::new()
 /// .block_on(..)` here would panic with "Cannot start a runtime from within a
-/// runtime" — the nested-runtime panic — the moment `alphacode plugin install
+/// runtime" — the nested-runtime panic — the moment `r3v_code plugin install
 /// --git` was invoked. Awaiting the future directly is the fix.
 pub(crate) async fn run_plugin_command(cmd: super::args::PluginCommand) -> Result<()> {
     use super::args::PluginCommand;
     match cmd {
         PluginCommand::List { json } => {
-            let plugins = crate::alphacode_app_core::plugin::list_plugins()?;
+            let plugins = crate::r3v_code_app_core::plugin::list_plugins()?;
             if json {
                 let data: Vec<_> = plugins
                     .iter()
@@ -177,13 +177,13 @@ pub(crate) async fn run_plugin_command(cmd: super::args::PluginCommand) -> Resul
             } else {
                 print!(
                     "{}",
-                    crate::alphacode_app_core::plugin::format_plugin_list(&plugins)
+                    crate::r3v_code_app_core::plugin::format_plugin_list(&plugins)
                 );
             }
         }
         PluginCommand::Install { path, git, rev } => {
             let result = if git {
-                crate::alphacode_app_core::plugin::install_plugin_from_git_revision(
+                crate::r3v_code_app_core::plugin::install_plugin_from_git_revision(
                     &path,
                     rev.as_deref(),
                 )
@@ -193,7 +193,7 @@ pub(crate) async fn run_plugin_command(cmd: super::args::PluginCommand) -> Resul
                 if !source.exists() {
                     anyhow::bail!("Path does not exist: {}", path);
                 }
-                crate::alphacode_app_core::plugin::install_plugin(source)?
+                crate::r3v_code_app_core::plugin::install_plugin(source)?
             };
             println!(
                 "Installed plugin '{}' v{}",
@@ -208,17 +208,17 @@ pub(crate) async fn run_plugin_command(cmd: super::args::PluginCommand) -> Resul
             }
         }
         PluginCommand::Remove { name } => {
-            let info = crate::alphacode_app_core::plugin::remove_plugin(&name)?;
+            let info = crate::r3v_code_app_core::plugin::remove_plugin(&name)?;
             println!(
                 "Removed plugin '{}' v{}",
                 info.manifest.name, info.manifest.version
             );
         }
         PluginCommand::Info { name } => {
-            let plugin = crate::alphacode_app_core::plugin::get_plugin(&name)?;
+            let plugin = crate::r3v_code_app_core::plugin::get_plugin(&name)?;
             print!(
                 "{}",
-                crate::alphacode_app_core::plugin::format_plugin_info(&plugin)
+                crate::r3v_code_app_core::plugin::format_plugin_info(&plugin)
             );
         }
     }
@@ -321,7 +321,7 @@ fn run_cloud_sessions_helper_command(action: CloudSessionsSubcommand) -> Result<
 }
 
 fn cloud_sessions_config_path() -> Result<PathBuf> {
-    Ok(crate::storage::alphacode_dir()?.join("cloud_sessions.json"))
+    Ok(crate::storage::r3v_code_dir()?.join("cloud_sessions.json"))
 }
 
 fn load_cloud_sessions_config() -> Result<Option<CloudSessionsConfig>> {
@@ -544,7 +544,7 @@ struct SyncCandidate {
 }
 
 fn cloud_sessions_sync_state_path() -> Result<PathBuf> {
-    Ok(crate::storage::alphacode_dir()?.join("cloud_sessions_sync.json"))
+    Ok(crate::storage::r3v_code_dir()?.join("cloud_sessions_sync.json"))
 }
 
 fn load_cloud_sessions_sync_state() -> Result<CloudSessionsSyncState> {
@@ -587,7 +587,7 @@ fn resolve_sync_sessions_dir(override_path: Option<&str>) -> Result<PathBuf> {
     if let Some(path) = override_path.map(str::trim).filter(|path| !path.is_empty()) {
         return Ok(expand_home_path(path));
     }
-    Ok(crate::storage::alphacode_dir()?.join("sessions"))
+    Ok(crate::storage::r3v_code_dir()?.join("sessions"))
 }
 
 fn expand_home_path(path: &str) -> PathBuf {
@@ -1424,7 +1424,7 @@ fn resolve_jade_sessions_helper(override_path: Option<&str>) -> Result<PathBuf> 
         return Ok(PathBuf::from(path));
     }
 
-    if let Some(path) = std::env::var_os("ALPHACODE_JADE_SESSIONS_HELPER")
+    if let Some(path) = std::env::var_os("R3V_CODE_JADE_SESSIONS_HELPER")
         .filter(|path| !path.is_empty())
         .map(PathBuf::from)
     {
@@ -1447,7 +1447,7 @@ fn resolve_jade_sessions_helper(override_path: Option<&str>) -> Result<PathBuf> 
     }
 
     anyhow::bail!(
-        "Could not find Jade session helper. Set --helper PATH or ALPHACODE_JADE_SESSIONS_HELPER. Expected a private helper like ~/jade/scripts/jade_sessions.py"
+        "Could not find Jade session helper. Set --helper PATH or R3V_CODE_JADE_SESSIONS_HELPER. Expected a private helper like ~/jade/scripts/jade_sessions.py"
     );
 }
 
@@ -1609,7 +1609,7 @@ pub async fn run_transcript_command(
         trimmed.to_string()
     };
 
-    let mut client = crate::alphacode_app_core::server::Client::connect_debug().await?;
+    let mut client = crate::r3v_code_app_core::server::Client::connect_debug().await?;
     let request_id = client.send_transcript(&text, mode, session).await?;
 
     loop {
@@ -1661,7 +1661,7 @@ pub fn run_session_rename_command(
     }
 
     session.save()?;
-    crate::alphacode_tui::tui::session_picker::invalidate_session_list_cache();
+    crate::r3v_code_tui::tui::session_picker::invalidate_session_list_cache();
 
     let output = SessionRenameOutput {
         session_id: session.id.clone(),
@@ -1688,7 +1688,7 @@ pub fn run_session_rename_command(
 }
 
 async fn run_ambient_visible() -> Result<()> {
-    use crate::alphacode_app_core::ambient::VisibleCycleContext;
+    use crate::r3v_code_app_core::ambient::VisibleCycleContext;
 
     let context = VisibleCycleContext::load().map_err(|e| {
         anyhow::anyhow!(
@@ -1715,7 +1715,7 @@ async fn run_ambient_visible() -> Result<()> {
 
     let _ = crossterm::execute!(
         std::io::stdout(),
-        crossterm::terminal::SetTitle(terminal_title("🤖 alphacode ambient cycle"))
+        crossterm::terminal::SetTitle(terminal_title("🤖 r3v_code ambient cycle"))
     );
 
     let result = app.run(terminal).await;
@@ -1969,7 +1969,7 @@ pub fn run_memory_command(cmd: MemorySubcommand) -> Result<()> {
         }
 
         MemorySubcommand::ClearTest => {
-            let test_dir = storage::alphacode_dir()?.join("memory").join("test");
+            let test_dir = storage::r3v_code_dir()?.join("memory").join("test");
             if test_dir.exists() {
                 let count = std::fs::read_dir(&test_dir)?.count();
                 std::fs::remove_dir_all(&test_dir)?;
@@ -2035,7 +2035,7 @@ pub fn run_pair_command(list: bool, revoke: Option<String>) -> Result<()> {
 
     if !gw_config.enabled {
         eprintln!(
-            "{}⚠{}  Gateway is disabled. Enable it in ~/.alphacode/config.toml:\n",
+            "{}⚠{}  Gateway is disabled. Enable it in ~/.r3v_code/config.toml:\n",
             super::output::style("\x1b[33m"),
             super::output::style("\x1b[0m"),
         );
@@ -2044,19 +2044,19 @@ pub fn run_pair_command(list: bool, revoke: Option<String>) -> Result<()> {
         eprintln!("    {dim}[gateway]{reset}");
         eprintln!("    {dim}enabled = true{reset}");
         eprintln!("    {dim}port = {}{reset}\n", gw_config.port);
-        eprintln!("  Then restart the alphacode server.\n");
+        eprintln!("  Then restart the r3v_code server.\n");
     }
 
     let code = registry.generate_pairing_code();
     let connect_host = resolve_connect_host(&gw_config.bind_addr);
     let pair_uri = format!(
-        "alphacode://pair?host={}&port={}&code={}",
+        "r3v_code://pair?host={}&port={}&code={}",
         connect_host, gw_config.port, code
     );
 
     eprintln!();
     eprintln!(
-        "  {}Scan with the alphacode iOS app:{}\n",
+        "  {}Scan with the r3v_code iOS app:{}\n",
         super::output::style("\x1b[1m"),
         super::output::style("\x1b[0m")
     );
@@ -2101,7 +2101,7 @@ pub fn run_pair_command(list: bool, revoke: Option<String>) -> Result<()> {
 
     if connect_host == gateway::UNKNOWN_CONNECT_HOST {
         eprintln!(
-            "\n  {}Tip:{} set ALPHACODE_GATEWAY_HOST to your reachable Tailscale hostname.",
+            "\n  {}Tip:{} set R3V_CODE_GATEWAY_HOST to your reachable Tailscale hostname.",
             super::output::style("\x1b[33m"),
             super::output::style("\x1b[0m")
         );
@@ -2175,10 +2175,10 @@ pub async fn run_browser(action: &str) -> Result<()> {
                 println!("\nBuilt-in browser tool is ready.");
             } else if status.responding && !status.compatible {
                 println!(
-                    "\nThe browser bridge is connected, but the installed Firefox extension is out of date for this alphacode build. Run `alphacode browser setup` to repair or update it."
+                    "\nThe browser bridge is connected, but the installed Firefox extension is out of date for this r3v_code build. Run `r3v_code browser setup` to repair or update it."
                 );
             } else {
-                println!("\nRun `alphacode browser setup` to install or repair it.");
+                println!("\nRun `r3v_code browser setup` to install or repair it.");
             }
         }
         other => {
@@ -2277,7 +2277,7 @@ pub async fn run_server_reload_command(force: bool, emit_json: bool) -> Result<(
     use crate::protocol::ServerEvent;
     use std::time::Duration;
 
-    let socket = crate::alphacode_app_core::server::socket_path();
+    let socket = crate::r3v_code_app_core::server::socket_path();
 
     #[derive(Serialize)]
     struct ServerReloadReport {
@@ -2300,15 +2300,15 @@ pub async fn run_server_reload_command(force: bool, emit_json: bool) -> Result<(
     };
 
     // No server? Nothing to reload. This is a success so an installer can call
-    // `alphacode server reload` unconditionally after swapping the binary.
-    if !crate::alphacode_app_core::server::has_live_listener(&socket).await {
+    // `r3v_code server reload` unconditionally after swapping the binary.
+    if !crate::r3v_code_app_core::server::has_live_listener(&socket).await {
         // Reap a stale socket left by a crashed daemon so the next launch binds
         // cleanly instead of wedging in a connect-retry loop.
-        let reaped = crate::alphacode_app_core::server::reap_stale_socket_if_dead(&socket).await;
+        let reaped = crate::r3v_code_app_core::server::reap_stale_socket_if_dead(&socket).await;
         let detail = if reaped {
-            "No running alphacode server found; cleared a stale socket.".to_string()
+            "No running r3v_code server found; cleared a stale socket.".to_string()
         } else {
-            "No running alphacode server found; nothing to reload.".to_string()
+            "No running r3v_code server found; nothing to reload.".to_string()
         };
         return emit(ServerReloadReport {
             socket: socket.display().to_string(),
@@ -2321,7 +2321,7 @@ pub async fn run_server_reload_command(force: bool, emit_json: bool) -> Result<(
         });
     }
 
-    let mut client = crate::alphacode_app_core::server::Client::connect().await?;
+    let mut client = crate::r3v_code_app_core::server::Client::connect().await?;
 
     // The server requires `Subscribe` as the first frame and rejects any other
     // opening request with "Client must Subscribe with a working_dir before
@@ -2398,7 +2398,7 @@ pub async fn run_server_reload_command(force: bool, emit_json: bool) -> Result<(
             reloaded: false,
             already_current: true,
             handoff_ready: true,
-            detail: "alphacode server is already running the newest binary; no reload needed."
+            detail: "r3v_code server is already running the newest binary; no reload needed."
                 .to_string(),
         });
     }
@@ -2406,15 +2406,15 @@ pub async fn run_server_reload_command(force: bool, emit_json: bool) -> Result<(
     // Wait (bounded) for the freshly exec'd server to take over the socket so
     // callers know the upgrade actually landed.
     let handoff_ready = matches!(
-        crate::alphacode_app_core::server::await_reload_handoff(&socket, Duration::from_secs(30))
+        crate::r3v_code_app_core::server::await_reload_handoff(&socket, Duration::from_secs(30))
             .await,
-        crate::alphacode_app_core::server::ReloadWaitStatus::Ready
+        crate::r3v_code_app_core::server::ReloadWaitStatus::Ready
     );
 
     let detail = if handoff_ready {
-        "alphacode server reloaded onto the newest binary.".to_string()
+        "r3v_code server reloaded onto the newest binary.".to_string()
     } else {
-        "alphacode server reload requested; the new server is still coming up.".to_string()
+        "r3v_code server reload requested; the new server is still coming up.".to_string()
     };
 
     emit(ServerReloadReport {
@@ -2443,8 +2443,8 @@ pub async fn run_server_stop_command(force: bool, emit_json: bool) -> Result<()>
     use std::time::{Duration, Instant};
 
     if !force {
-        let msg = "`alphacode server stop` terminates the daemon and drops any live headless/swarm sessions. \
-Prefer `alphacode server reload` to pick up an upgrade gracefully. \
+        let msg = "`r3v_code server stop` terminates the daemon and drops any live headless/swarm sessions. \
+Prefer `r3v_code server reload` to pick up an upgrade gracefully. \
 Re-run with `--force` if you really want to stop the server.";
         if emit_json {
             println!(
@@ -2461,8 +2461,8 @@ Re-run with `--force` if you really want to stop the server.";
         return Ok(());
     }
 
-    let socket = crate::alphacode_app_core::server::socket_path();
-    let had_listener = crate::alphacode_app_core::server::has_live_listener(&socket).await;
+    let socket = crate::r3v_code_app_core::server::socket_path();
+    let had_listener = crate::r3v_code_app_core::server::has_live_listener(&socket).await;
     let server_info = crate::registry::find_server_by_socket_sync(&socket);
 
     #[derive(Serialize)]
@@ -2489,10 +2489,10 @@ Re-run with `--force` if you really want to stop the server.";
                 match crate::platform::signal_detached_process_group(pid, libc::SIGTERM) {
                     Ok(()) => {
                         signaled_pid = Some(pid);
-                        detail = format!("Sent SIGTERM to alphacode server (pid {pid}).");
+                        detail = format!("Sent SIGTERM to r3v_code server (pid {pid}).");
                     }
                     Err(e) => {
-                        detail = format!("Failed to signal alphacode server (pid {pid}): {e}");
+                        detail = format!("Failed to signal r3v_code server (pid {pid}): {e}");
                     }
                 }
             }
@@ -2501,15 +2501,15 @@ Re-run with `--force` if you really want to stop the server.";
                 match crate::platform::signal_detached_process_group(pid, 0) {
                     Ok(()) => {
                         signaled_pid = Some(pid);
-                        detail = format!("Terminated alphacode server (pid {pid}).");
+                        detail = format!("Terminated r3v_code server (pid {pid}).");
                     }
                     Err(e) => {
-                        detail = format!("Failed to terminate alphacode server (pid {pid}): {e}");
+                        detail = format!("Failed to terminate r3v_code server (pid {pid}): {e}");
                     }
                 }
             }
         } else {
-            detail = format!("Registered alphacode server (pid {pid}) is not running.");
+            detail = format!("Registered r3v_code server (pid {pid}) is not running.");
         }
     } else if had_listener {
         // A listener answers but no registry entry maps to it. We deliberately
@@ -2518,7 +2518,7 @@ Re-run with `--force` if you really want to stop the server.";
         // registry entry.)
         detail = "Found a live server socket with no registry entry.".to_string();
     } else {
-        detail = "No running alphacode server found.".to_string();
+        detail = "No running r3v_code server found.".to_string();
     }
 
     // Wait for the listener to disappear after signalling. Escalate to SIGKILL
@@ -2529,7 +2529,7 @@ Re-run with `--force` if you really want to stop the server.";
         let mut escalated = false;
         loop {
             let listener_gone =
-                !crate::alphacode_app_core::server::has_live_listener(&socket).await;
+                !crate::r3v_code_app_core::server::has_live_listener(&socket).await;
             let process_gone = signaled_pid
                 .map(|pid| !crate::platform::is_process_running(pid))
                 .unwrap_or(true);
@@ -2557,7 +2557,7 @@ Re-run with `--force` if you really want to stop the server.";
 
     // Reap any stale socket the (now-dead) daemon left behind so the next launch
     // binds cleanly instead of wedging in a connect-retry loop.
-    let reaped = crate::alphacode_app_core::server::reap_stale_socket_if_dead(&socket).await;
+    let reaped = crate::r3v_code_app_core::server::reap_stale_socket_if_dead(&socket).await;
 
     if emit_json {
         let report = ServerStopReport {
@@ -2574,16 +2574,16 @@ Re-run with `--force` if you really want to stop the server.";
             println!("{detail}");
         }
         if stopped && signaled_pid.is_some() {
-            println!("alphacode server stopped.");
+            println!("r3v_code server stopped.");
         } else if stopped && !had_listener && signaled_pid.is_none() {
             // Nothing was running; this is still a success for an installer.
         } else if !stopped {
             println!(
-                "alphacode server did not exit cleanly; it may still be shutting down. Re-run if needed."
+                "r3v_code server did not exit cleanly; it may still be shutting down. Re-run if needed."
             );
         }
         if reaped {
-            println!("Cleared a stale alphacode socket.");
+            println!("Cleared a stale r3v_code socket.");
         }
     }
 
@@ -2602,7 +2602,7 @@ pub async fn run_single_message_command(
     // setup as plain runs, including when no credentials are available.
     let provider = super::provider_init::init_provider_for_validation(choice, model).await?;
     let registry = crate::tool::Registry::new(provider.clone()).await;
-    // Load MCP servers from ~/.alphacode/mcp.json so headless `alphacode run` has the
+    // Load MCP servers from ~/.r3v_code/mcp.json so headless `r3v_code run` has the
     // same `mcp__*` tools as interactive/server sessions. This is non-blocking:
     // `register_mcp_tools` advertises cached tool schemas synchronously (so the
     // first locked tool snapshot already contains MCP tools, for zero
@@ -2613,9 +2613,9 @@ pub async fn run_single_message_command(
         registry.register_mcp_tools(None, None, None).await;
         // Cold-cache gap: when a configured MCP server has no cached schema yet
         // (first ever use, or reconfigured), advertise-early registers nothing
-        // for it, and a single-turn `alphacode run` locks its tool snapshot before
+        // for it, and a single-turn `r3v_code run` locks its tool snapshot before
         // the background connection finishes, so the model would never see those
-        // tools. Long-lived sessions recover on a later turn, but `alphacode run`
+        // tools. Long-lived sessions recover on a later turn, but `r3v_code run`
         // has no later turn. So, only when the cache is cold for some configured
         // server, briefly wait for the first connection to register tools before
         // the agent runs. Warm runs skip this entirely and stay instant. (#390)
@@ -2644,7 +2644,7 @@ pub async fn run_single_message_command(
 }
 
 fn run_command_auto_poke_enabled() -> bool {
-    std::env::var("ALPHACODE_RUN_AUTO_POKE")
+    std::env::var("R3V_CODE_RUN_AUTO_POKE")
         .ok()
         .map(|value| {
             let value = value.trim().to_ascii_lowercase();
@@ -2653,11 +2653,11 @@ fn run_command_auto_poke_enabled() -> bool {
         .unwrap_or_else(|| crate::config::config().features.auto_poke)
 }
 
-/// Whether headless `alphacode run` should load MCP servers from `~/.alphacode/mcp.json`.
-/// Enabled by default; set `ALPHACODE_RUN_MCP=0` (or `false`/`off`/`no`) to skip MCP
+/// Whether headless `r3v_code run` should load MCP servers from `~/.r3v_code/mcp.json`.
+/// Enabled by default; set `R3V_CODE_RUN_MCP=0` (or `false`/`off`/`no`) to skip MCP
 /// registration for latency-sensitive scripting. (#390)
 fn run_command_mcp_enabled() -> bool {
-    std::env::var("ALPHACODE_RUN_MCP")
+    std::env::var("R3V_CODE_RUN_MCP")
         .ok()
         .map(|value| {
             let value = value.trim().to_ascii_lowercase();
@@ -2666,11 +2666,11 @@ fn run_command_mcp_enabled() -> bool {
         .unwrap_or(true)
 }
 
-/// Max time `alphacode run` waits for cold-cache MCP servers to register their
-/// tools before running the single turn. Override with `ALPHACODE_RUN_MCP_WAIT_MS`
+/// Max time `r3v_code run` waits for cold-cache MCP servers to register their
+/// tools before running the single turn. Override with `R3V_CODE_RUN_MCP_WAIT_MS`
 /// (0 disables the wait).
 fn run_command_mcp_cold_wait() -> std::time::Duration {
-    let ms = std::env::var("ALPHACODE_RUN_MCP_WAIT_MS")
+    let ms = std::env::var("R3V_CODE_RUN_MCP_WAIT_MS")
         .ok()
         .and_then(|value| value.trim().parse::<u64>().ok())
         .unwrap_or(5000);
@@ -2695,7 +2695,7 @@ fn cold_cache_mcp_servers() -> Vec<String> {
         .collect()
 }
 
-/// Bridge the cold-cache gap for `alphacode run`: if any configured MCP server has
+/// Bridge the cold-cache gap for `r3v_code run`: if any configured MCP server has
 /// no cached schema, briefly poll the registry until its `mcp__*` tools appear
 /// (or the budget elapses) so the single turn's locked tool snapshot includes
 /// them. Warm caches return immediately because `cold_cache_mcp_servers` is
@@ -2710,7 +2710,7 @@ async fn wait_for_cold_cache_mcp_tools(registry: &crate::tool::Registry) {
         return;
     }
     crate::logging::info(&format!(
-        "alphacode run: waiting up to {}ms for cold-cache MCP server(s) to register tools: {}",
+        "r3v_code run: waiting up to {}ms for cold-cache MCP server(s) to register tools: {}",
         budget.as_millis(),
         cold_servers.join(", ")
     ));
@@ -2723,13 +2723,13 @@ async fn wait_for_cold_cache_mcp_tools(registry: &crate::tool::Registry) {
         });
         if covered {
             crate::logging::info(
-                "alphacode run: cold-cache MCP server(s) registered tools; proceeding",
+                "r3v_code run: cold-cache MCP server(s) registered tools; proceeding",
             );
             return;
         }
         if std::time::Instant::now() >= deadline {
             crate::logging::warn(
-                "alphacode run: timed out waiting for cold-cache MCP server(s); \
+                "r3v_code run: timed out waiting for cold-cache MCP server(s); \
                  their tools may be missing from this run",
             );
             return;
@@ -2739,7 +2739,7 @@ async fn wait_for_cold_cache_mcp_tools(registry: &crate::tool::Registry) {
 }
 
 /// Default cap on total turns (the initial turn plus auto-poke follow-ups)
-/// for a headless `alphacode run` when `ALPHACODE_RUN_AUTO_POKE_MAX_TURNS`
+/// for a headless `r3v_code run` when `R3V_CODE_RUN_AUTO_POKE_MAX_TURNS`
 /// is unset. Previously the run loops had no default cap at all and poked
 /// indefinitely while any todo stayed incomplete; the TUI bounds
 /// self-continuation with a no-progress budget, and the run loops now carry
@@ -2766,7 +2766,7 @@ fn parse_run_auto_poke_max_turns(value: Option<&str>) -> Option<usize> {
 
 fn run_command_auto_poke_max_turns() -> Option<usize> {
     parse_run_auto_poke_max_turns(
-        std::env::var("ALPHACODE_RUN_AUTO_POKE_MAX_TURNS")
+        std::env::var("R3V_CODE_RUN_AUTO_POKE_MAX_TURNS")
             .ok()
             .as_deref(),
     )
@@ -2998,7 +2998,7 @@ async fn run_single_message_command_plain_with_auto_poke(
                 gate_digest_delivered = true;
                 next_message = message;
                 eprintln!(
-                    "We asked the agent to double-check this turn's weak points. Set ALPHACODE_RUN_AUTO_POKE=0 to disable."
+                    "We asked the agent to double-check this turn's weak points. Set R3V_CODE_RUN_AUTO_POKE=0 to disable."
                 );
                 continue;
             }
@@ -3018,7 +3018,7 @@ async fn run_single_message_command_plain_with_auto_poke(
                 confidence_spike_challenged |= confidence_spike_challenge;
                 next_message = message;
                 eprintln!(
-                    "Todos are done. Asking the agent for a final confidence check. Set ALPHACODE_RUN_AUTO_POKE=0 to disable."
+                    "Todos are done. Asking the agent for a final confidence check. Set R3V_CODE_RUN_AUTO_POKE=0 to disable."
                 );
                 continue;
             }
@@ -3041,7 +3041,7 @@ async fn run_single_message_command_plain_with_auto_poke(
                 }
                 next_message = message;
                 eprintln!(
-                    "{} incomplete todo(s). We poked the agent for you. Set ALPHACODE_RUN_AUTO_POKE=0 to disable.",
+                    "{} incomplete todo(s). We poked the agent for you. Set R3V_CODE_RUN_AUTO_POKE=0 to disable.",
                     count
                 );
             }
@@ -3092,7 +3092,7 @@ async fn run_single_message_command_capture_with_auto_poke(
                 gate_digest_delivered = true;
                 next_message = message;
                 eprintln!(
-                    "We asked the agent to double-check this turn's weak points. Set ALPHACODE_RUN_AUTO_POKE=0 to disable."
+                    "We asked the agent to double-check this turn's weak points. Set R3V_CODE_RUN_AUTO_POKE=0 to disable."
                 );
                 continue;
             }
@@ -3240,7 +3240,7 @@ async fn run_single_message_command_ndjson(
                 gate_digest_delivered = true;
                 next_message = message;
                 eprintln!(
-                    "We asked the agent to double-check this turn's weak points. Set ALPHACODE_RUN_AUTO_POKE=0 to disable."
+                    "We asked the agent to double-check this turn's weak points. Set R3V_CODE_RUN_AUTO_POKE=0 to disable."
                 );
                 continue;
             }

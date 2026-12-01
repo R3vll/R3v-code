@@ -5,7 +5,7 @@ recover from this file when session context is lost.
 
 ## Objectives and non-negotiables
 
-- Audit, improve, and polish the AlphaCode TUI without regressing features.
+- Audit, improve, and polish the R3v-code TUI without regressing features.
 - **AlphaX requirement (mandatory):** under the AlphaX provider
   (`alphax-free`, displayed "Alphax Free"), the user sees exactly one
   model-selection choice: `Automatic`. No individual free models, no model
@@ -16,38 +16,38 @@ recover from this file when session context is lost.
 
 ## Architecture (as inspected)
 
-- Single Cargo package `alphacode` (manifest at repo root). Modules live in
-  `src/alphacode_*` (not separate packages). TUI framework: `ratatui`-style
-  widgets under `src/alphacode_tui/`, `src/alphacode_tui_*`.
+- Single Cargo package `r3v_code` (manifest at repo root). Modules live in
+  `src/r3v_code_*` (not separate packages). TUI framework: `ratatui`-style
+  widgets under `src/r3v_code_tui/`, `src/r3v_code_tui_*`.
 - Model-selection flow:
-  - Provider profiles: `src/alphacode_provider_metadata/catalog.rs`
+  - Provider profiles: `src/r3v_code_provider_metadata/catalog.rs`
     (`ALPHAX_FREE_PROFILE`, display name, default model via `route_cloak`).
-  - Route identifiers are cloaked: `src/alphacode_provider_metadata/route_cloak.rs`
+  - Route identifiers are cloaked: `src/r3v_code_provider_metadata/route_cloak.rs`
     (`free_route_default_model()` = the automatic routing alias).
-  - Static per-profile model lists: `src/alphacode_base/provider_catalog.rs`
+  - Static per-profile model lists: `src/r3v_code_base/provider_catalog.rs`
     → `openai_compatible_profile_static_models` ("alphax-free" pushes only
     the automatic alias); env plumbing in `apply_openai_compatible_profile_env_impl`
     disables the live catalog for alphax-free (`..._MODEL_CATALOG=0`).
-  - Runtime model lists: `src/alphacode_provider_openrouter_runtime/openrouter_provider_impl.rs`
+  - Runtime model lists: `src/r3v_code_provider_openrouter_runtime/openrouter_provider_impl.rs`
     → `available_models_display()`; `augment_free_pool_models()` strips every
     free-pool member and the alternate alias from all display paths
     (static, memory/disk cache, live catalog, current-model insertion).
-  - Rotation: `src/alphacode_app_core/agent/free_pool_rotation.rs` +
-    `src/alphacode_provider_metadata/free_pool.rs` (price-verified free pool;
+  - Rotation: `src/r3v_code_app_core/agent/free_pool_rotation.rs` +
+    `src/r3v_code_provider_metadata/free_pool.rs` (price-verified free pool;
     alias is the floor member).
-  - UI labels: `src/alphacode_tui/tui/app/helpers/model_names.rs`
+  - UI labels: `src/r3v_code_tui/tui/app/helpers/model_names.rs`
     (`pretty_model_display_name` prose, `pretty_known_model_family` picker).
-  - Model cycling: `src/alphacode_tui/tui/app/model_context.rs::cycle_model`
+  - Model cycling: `src/r3v_code_tui/tui/app/model_context.rs::cycle_model`
     uses `available_models_for_switching()` (== display list).
-  - Config: `src/alphacode_base/config/config_file.rs`
+  - Config: `src/r3v_code_base/config/config_file.rs`
     `normalize_legacy_alphax_model_selection()` normalizes stale saved
     selections to the alias on load.
-  - Post-login selection: `src/alphacode_base/auth/lifecycle.rs`
+  - Post-login selection: `src/r3v_code_base/auth/lifecycle.rs`
     (`alphax_free_flagship_order` = alias first).
 - Picker surfaces: legacy inline picker
-  (`src/alphacode_tui/tui/app/inline_interactive.rs`,
+  (`src/r3v_code_tui/tui/app/inline_interactive.rs`,
   `ui_inline_interactive.rs`) plus parallel faceted browser
-  (`src/alphacode_tui/tui/model_browser*.rs`) built from `PickerOption`s
+  (`src/r3v_code_tui/tui/model_browser*.rs`) built from `PickerOption`s
   derived from `model_routes()`.
 
 ## AlphaX automatic-only: implementation state
@@ -111,7 +111,7 @@ Remaining (AlphaX):
 
 - Streaming/redraw reliability: `turn_loops.rs`, `turn_streaming_mpsc.rs`,
   `response_recovery.rs`, `stream_buffer.rs`.
-- Bundled security skills added under `src/alphacode_base/bundled_skills/`.
+- Bundled security skills added under `src/r3v_code_base/bundled_skills/`.
 - System prompt slim-down (`prompt/system_prompt.md`).
 - Legacy docs removed (`docs/*.md` deletions in working tree).
 
@@ -123,7 +123,7 @@ Remaining (AlphaX):
 
 ## Validation commands and results
 
-Environment: VS 2022 MSVC env loaded; `CARGO_TARGET_DIR=C:\Users\or0to\AppData\Local\Temp\alphacode-target`.
+Environment: VS 2022 MSVC env loaded; `CARGO_TARGET_DIR=C:\Users\or0to\AppData\Local\Temp\r3v_code-target`.
 
 | Command | Result |
 | --- | --- |

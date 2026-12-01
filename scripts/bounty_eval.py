@@ -209,7 +209,7 @@ def evaluate(command, output, label, timeout=180, repetitions=1, request_budget=
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--command-json", required=True, help='Argument array, e.g. ["alphacode", "run", "{prompt}"]')
+    parser.add_argument("--command-json", required=True, help='Argument array, e.g. ["r3v_code", "run", "{prompt}"]')
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--label", required=True, help="Agent revision, model and configuration")
     parser.add_argument("--timeout", type=float, default=180)

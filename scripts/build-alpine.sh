@@ -1,7 +1,7 @@
 #!/bin/sh
-# Build alphacode for aarch64-unknown-linux-musl inside an Alpine 3.22 docker
+# Build r3v_code for aarch64-unknown-linux-musl inside an Alpine 3.22 docker
 # container. Run by .github/workflows/build-alpine.yml with the repo mounted
-# at /src; produces target/release/alphacode (musl-linked, NEEDED: libxkbcommon
+# at /src; produces target/release/r3v_code (musl-linked, NEEDED: libxkbcommon
 # + libc.musl-aarch64) that runs on AlpineTerm/Alpine 3.2x aarch64 hosts.
 #
 # Runs inside the container as root:
@@ -13,11 +13,11 @@
 #
 # Expects these to already be in the environment (the caller passes them with
 # `docker run -e`; they do NOT cross the container boundary on their own):
-#   ALPHACODE_BUILD_SEMVER - version to embed (build.rs bakes it in at compile
+#   R3V_CODE_BUILD_SEMVER - version to embed (build.rs bakes it in at compile
 #     time, so it must be set *before* cargo runs, not after).
-#   ALPHACODE_RELEASE_BUILD=1 - emit the clean `v{ver} ({hash})` version string
+#   R3V_CODE_RELEASE_BUILD=1 - emit the clean `v{ver} ({hash})` version string
 #     instead of the `-dev (hash, dirty)` dev form.
-#   ALPHACODE_BUILD_GIT_DIRTY=0 - belt-and-suspenders so a stray untracked file
+#   R3V_CODE_BUILD_GIT_DIRTY=0 - belt-and-suspenders so a stray untracked file
 #     in the mounted checkout cannot leak "dirty" into the version string.
 # Each is optional: with none of them set this is a normal dev build, which is
 # useful when running the script by hand to iterate on the container setup.
@@ -35,14 +35,14 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
   sh -s -- -y --default-toolchain 1.94.1 --profile minimal
 . "${CARGO_HOME:-$HOME/.cargo}/env"
 
-cargo build --release --locked --bin alphacode
+cargo build --release --locked --bin r3v_code
 
 # Hard gate: must actually start inside the container.
-./target/release/alphacode --version
+./target/release/r3v_code --version
 
 # Informational: NEEDED should only be libxkbcommon + libc.musl-aarch64; a
 # glibc library here means the musl build silently broke.
-readelf -d target/release/alphacode | grep NEEDED || true
+readelf -d target/release/r3v_code | grep NEEDED || true
 
 # Give the artifacts back to the runner user before unmounting.
-chown "$(stat -c %u /src):$(stat -c %g /src)" target/release/alphacode
+chown "$(stat -c %u /src):$(stat -c %g /src)" target/release/r3v_code

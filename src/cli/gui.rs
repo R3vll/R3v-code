@@ -12,13 +12,13 @@ use std::time::{Duration, Instant};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{Notify, OnceCell, mpsc, oneshot, watch};
 
-use crate::alphacode_app_core::server::{connect_socket, socket_path};
-use crate::alphacode_app_core::transport::{ReadHalf, WriteHalf};
-use crate::alphacode_provider_core::{EventStream, Provider};
+use crate::r3v_code_app_core::server::{connect_socket, socket_path};
+use crate::r3v_code_app_core::transport::{ReadHalf, WriteHalf};
+use crate::r3v_code_provider_core::{EventStream, Provider};
 use crate::protocol::{Request, ServerEvent};
 use crate::server::Client;
 
-#[path = "../alphacode_app_core/server/debug_sessions_index.rs"]
+#[path = "../r3v_code_app_core/server/debug_sessions_index.rs"]
 mod session_index;
 
 #[path = "gui/db.rs"]
@@ -759,7 +759,7 @@ async fn load_stored_transcript_response(id: &str) -> Value {
 impl Bridge {
     fn with_saved_state() -> Self {
         let mut gui_state = if let Ok(db) = db::GuiDb::open_default() {
-            if let Ok(base) = crate::storage::alphacode_dir() {
+            if let Ok(base) = crate::storage::r3v_code_dir() {
                 let sessions_dir = base.join("sessions");
                 if sessions_dir.is_dir() {
                     let _ = db.sync_sessions_index(&sessions_dir);
@@ -1198,7 +1198,7 @@ impl Bridge {
                     && !crate::session::user_session_presence()
                         .iter()
                         .any(|presence| presence.session_id == id),
-                "Close this chat in its other AlphaCode window before deleting it"
+                "Close this chat in its other R3v-code window before deleting it"
             );
         }
 
@@ -1256,7 +1256,7 @@ impl Bridge {
                 self.gui_state.last_session_id = None;
             }
             let _ = save_gui_state(&self.gui_state);
-            crate::alphacode_tui::tui::session_picker::invalidate_session_list_cache();
+            crate::r3v_code_tui::tui::session_picker::invalidate_session_list_cache();
         }
 
         let replacement_dir = if rotated {
@@ -1334,13 +1334,13 @@ fn resolve_context_max(model: &str, provider: &str) -> Option<usize> {
         return None;
     }
     let resolved =
-        crate::alphacode_app_core::agent::free_pool_rotation::resolve_free_pool_model_selection(
+        crate::r3v_code_app_core::agent::free_pool_rotation::resolve_free_pool_model_selection(
             trimmed,
         )
         .unwrap_or(trimmed);
     let provider_hint = (!provider.trim().is_empty()).then_some(provider.trim());
     crate::provider::context_limit_for_model_with_provider(resolved, provider_hint).or_else(|| {
-        crate::alphacode_provider_metadata::free_pool::free_model_context_limit(resolved)
+        crate::r3v_code_provider_metadata::free_pool::free_model_context_limit(resolved)
     })
 }
 
@@ -1356,7 +1356,7 @@ fn compute_session_cost_usd(
         return None;
     }
     let resolved =
-        crate::alphacode_app_core::agent::free_pool_rotation::resolve_free_pool_model_selection(
+        crate::r3v_code_app_core::agent::free_pool_rotation::resolve_free_pool_model_selection(
             trimmed,
         )
         .unwrap_or(trimmed);
@@ -1479,7 +1479,7 @@ async fn pick_folder() -> Value {
         let ps_script = r#"
 Add-Type -AssemblyName System.Windows.Forms
 $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
-$dialog.Description = "Select AlphaCode Workspace Folder"
+$dialog.Description = "Select R3v-code Workspace Folder"
 $dialog.ShowNewFolderButton = $true
 $topForm = New-Object System.Windows.Forms.Form
 $topForm.TopMost = $true
@@ -1868,7 +1868,7 @@ async fn shell_exec_in_workspace(
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .kill_on_drop(true);
-    crate::alphacode_core::env::strip_internal_env(&mut cmd);
+    crate::r3v_code_core::env::strip_internal_env(&mut cmd);
 
     let started = Instant::now();
     let mut child = cmd
@@ -2255,7 +2255,7 @@ impl Bridge {
         for message in messages {
             let role = match message.get("role").and_then(Value::as_str) {
                 Some("user") => "You",
-                Some("assistant") => "AlphaCode",
+                Some("assistant") => "R3v-code",
                 _ => continue,
             };
             let Some(body) = message.get("content").and_then(Value::as_str) else {
@@ -2419,7 +2419,7 @@ impl Bridge {
         // arrives as that label rather than as a routable model id. Translate it
         // back before the request leaves the bridge; otherwise the gateway is
         // asked for a model named after our own UI copy and the switch fails.
-        let model = crate::alphacode_app_core::agent::free_pool_rotation::resolve_free_pool_model_selection(model)
+        let model = crate::r3v_code_app_core::agent::free_pool_rotation::resolve_free_pool_model_selection(model)
             .unwrap_or(model);
         let target = if self.is_owned_selected(selected) {
             Some(OWN_CHAT)
@@ -2585,7 +2585,7 @@ impl Bridge {
                     let _ = db.set_chat_title(&sid, display_title.as_deref(), custom);
                 }
             }
-            crate::alphacode_tui::tui::session_picker::invalidate_session_list_cache();
+            crate::r3v_code_tui::tui::session_picker::invalidate_session_list_cache();
             return Ok(json!({"ok": true, "detail": result}));
         }
 
@@ -2605,7 +2605,7 @@ impl Bridge {
             Ok(final_title)
         })
         .await??;
-        crate::alphacode_tui::tui::session_picker::invalidate_session_list_cache();
+        crate::r3v_code_tui::tui::session_picker::invalidate_session_list_cache();
         Ok(json!({"ok": true, "detail": {"display_title": display_title}}))
     }
 
@@ -2654,7 +2654,7 @@ impl Bridge {
             {
                 let _ = db.set_chat_saved(&sid, saved, label);
             }
-            crate::alphacode_tui::tui::session_picker::invalidate_session_list_cache();
+            crate::r3v_code_tui::tui::session_picker::invalidate_session_list_cache();
             return Ok(json!({"ok": true, "saved": saved, "detail": result}));
         }
 
@@ -2677,7 +2677,7 @@ impl Bridge {
             Ok(())
         })
         .await??;
-        crate::alphacode_tui::tui::session_picker::invalidate_session_list_cache();
+        crate::r3v_code_tui::tui::session_picker::invalidate_session_list_cache();
         Ok(json!({"ok": true, "saved": saved}))
     }
 
@@ -2685,7 +2685,7 @@ impl Bridge {
     async fn list_stored_sessions(&mut self, limit: usize) -> Result<Value> {
         let pinned_chats = self.gui_state.pinned_chats.clone();
         let output = tokio::task::spawn_blocking(move || {
-            if let Ok(base) = crate::storage::alphacode_dir()
+            if let Ok(base) = crate::storage::r3v_code_dir()
                 && let Ok(db) = db::GuiDb::open_default()
             {
                 let _ = db.sync_sessions_index(&base.join("sessions"));
@@ -2712,7 +2712,7 @@ impl Bridge {
                 .iter()
                 .filter_map(|row| {
                     let id = row.get("id")?.as_str()?;
-                    let native = row.get("source")?.as_str()? == "alphacode";
+                    let native = row.get("source")?.as_str()? == "r3v_code";
                     (native
                         && !id.is_empty()
                         && id
@@ -2790,7 +2790,7 @@ impl Bridge {
         let id = id.trim();
         let on_disk = is_safe_session_id(id) && crate::session::session_exists(id);
         if (!self.stored_ids.contains(id) && !on_disk) || self.sessions.contains_key(id) {
-            bail!("Select a local AlphaCode chat from saved history to resume it");
+            bail!("Select a local R3v-code chat from saved history to resume it");
         }
         {
             let state = self.owned.lock().unwrap_or_else(|error| error.into_inner());
@@ -2815,7 +2815,7 @@ impl Bridge {
             for message in history.into_iter().skip(count.saturating_sub(40)) {
                 let role = match message.role.as_str() {
                     "user" => "You",
-                    "assistant" => "AlphaCode",
+                    "assistant" => "R3v-code",
                     _ => "Session",
                 };
                 let body = display_text(&message.content, 4000);
@@ -2913,24 +2913,24 @@ impl Bridge {
                 ) {
                     "recon"
                 } else {
-                    match crate::alphacode_usage_types::classify_telemetry_tool_category(name) {
-                        crate::alphacode_usage_types::TelemetryToolCategory::ReadSearch => {
+                    match crate::r3v_code_usage_types::classify_telemetry_tool_category(name) {
+                        crate::r3v_code_usage_types::TelemetryToolCategory::ReadSearch => {
                             "read_search"
                         }
-                        crate::alphacode_usage_types::TelemetryToolCategory::Write => "write",
-                        crate::alphacode_usage_types::TelemetryToolCategory::Shell => "shell",
-                        crate::alphacode_usage_types::TelemetryToolCategory::Web => "web",
-                        crate::alphacode_usage_types::TelemetryToolCategory::Memory => "memory",
-                        crate::alphacode_usage_types::TelemetryToolCategory::Subagent => "subagent",
-                        crate::alphacode_usage_types::TelemetryToolCategory::Swarm => "swarm",
-                        crate::alphacode_usage_types::TelemetryToolCategory::Email => "email",
-                        crate::alphacode_usage_types::TelemetryToolCategory::SidePanel => {
+                        crate::r3v_code_usage_types::TelemetryToolCategory::Write => "write",
+                        crate::r3v_code_usage_types::TelemetryToolCategory::Shell => "shell",
+                        crate::r3v_code_usage_types::TelemetryToolCategory::Web => "web",
+                        crate::r3v_code_usage_types::TelemetryToolCategory::Memory => "memory",
+                        crate::r3v_code_usage_types::TelemetryToolCategory::Subagent => "subagent",
+                        crate::r3v_code_usage_types::TelemetryToolCategory::Swarm => "swarm",
+                        crate::r3v_code_usage_types::TelemetryToolCategory::Email => "email",
+                        crate::r3v_code_usage_types::TelemetryToolCategory::SidePanel => {
                             "side_panel"
                         }
-                        crate::alphacode_usage_types::TelemetryToolCategory::Goal => "goal",
-                        crate::alphacode_usage_types::TelemetryToolCategory::Todo => "todo",
-                        crate::alphacode_usage_types::TelemetryToolCategory::Mcp => "mcp",
-                        crate::alphacode_usage_types::TelemetryToolCategory::Other => "core",
+                        crate::r3v_code_usage_types::TelemetryToolCategory::Goal => "goal",
+                        crate::r3v_code_usage_types::TelemetryToolCategory::Todo => "todo",
+                        crate::r3v_code_usage_types::TelemetryToolCategory::Mcp => "mcp",
+                        crate::r3v_code_usage_types::TelemetryToolCategory::Other => "core",
                     }
                 };
                 if let Some(def) = def_map.get(name) {
@@ -2996,7 +2996,7 @@ impl Bridge {
         let dir_for_mcp = directory;
         let mcp_info = tokio::task::spawn_blocking(move || {
             let config = crate::mcp::McpConfig::load_for_dir(Some(dir_for_mcp.as_path()));
-            let config_path = crate::storage::alphacode_dir()
+            let config_path = crate::storage::r3v_code_dir()
                 .ok()
                 .map(|dir| dir.join("mcp.json"))
                 .filter(|path| path.exists())
@@ -3462,7 +3462,7 @@ impl Bridge {
     async fn doctor(&self) -> Value {
         tokio::task::spawn_blocking(|| {
             let cfg = crate::config::Config::load();
-            let auth = crate::alphacode_base::auth::AuthStatus::check();
+            let auth = crate::r3v_code_base::auth::AuthStatus::check();
             let configured_providers = crate::provider_catalog::cli_login_providers()
                 .into_iter()
                 .filter(|p| {
@@ -3486,7 +3486,7 @@ impl Bridge {
                 json!({
                     "label": "version",
                     "status": "ok",
-                    "detail": format!("alphacode {}", crate::alphacode_build_meta::version()),
+                    "detail": format!("r3v_code {}", crate::r3v_code_build_meta::version()),
                 }),
                 json!({
                     "label": "binary",
@@ -3534,15 +3534,15 @@ impl Bridge {
                 }),
             ];
 
-            let recon_reports = crate::alphacode_app_core::bugbounty_doctor::probe();
+            let recon_reports = crate::r3v_code_app_core::bugbounty_doctor::probe();
             let recon_tools: Vec<Value> = recon_reports
                 .into_iter()
                 .map(|t| {
                     let (present, path) = match t.status {
-                        crate::alphacode_app_core::bugbounty_doctor::ToolStatus::Present {
+                        crate::r3v_code_app_core::bugbounty_doctor::ToolStatus::Present {
                             path,
                         } => (true, Some(path)),
-                        crate::alphacode_app_core::bugbounty_doctor::ToolStatus::Missing => {
+                        crate::r3v_code_app_core::bugbounty_doctor::ToolStatus::Missing => {
                             (false, None)
                         }
                     };
@@ -3559,7 +3559,7 @@ impl Bridge {
             json!({
                 "ok": true,
                 "action": "doctor",
-                "version": crate::alphacode_build_meta::version(),
+                "version": crate::r3v_code_build_meta::version(),
                 "checks": checks,
                 "recon_tools": recon_tools,
             })
@@ -3608,7 +3608,7 @@ impl Bridge {
                 .into_iter()
                 .map(|(model, usage)| {
                     let cost = crate::usage_ledger::estimate_cost_usd(&model, &usage);
-                    let display_name = crate::alphacode_app_core::agent::free_pool_rotation::free_pool_display_name(&model)
+                    let display_name = crate::r3v_code_app_core::agent::free_pool_rotation::free_pool_display_name(&model)
                         .map(str::to_string)
                         .unwrap_or(model);
                     json!({
@@ -3719,16 +3719,16 @@ impl Bridge {
         let tags = request.tags.clone().unwrap_or_default();
 
         tokio::task::spawn_blocking(move || {
-            let manager = crate::alphacode_base::memory::MemoryManager::new()
+            let manager = crate::r3v_code_base::memory::MemoryManager::new()
                 .with_project_dir(&workspace)
                 .with_skills(false);
 
             match op.as_str() {
                 "list" => {
                     let scope = match scope_str.as_str() {
-                        "global" => crate::alphacode_base::memory::MemoryScope::Global,
-                        "all" => crate::alphacode_base::memory::MemoryScope::All,
-                        _ => crate::alphacode_base::memory::MemoryScope::Project,
+                        "global" => crate::r3v_code_base::memory::MemoryScope::Global,
+                        "all" => crate::r3v_code_base::memory::MemoryScope::All,
+                        _ => crate::r3v_code_base::memory::MemoryScope::Project,
                     };
                     match manager.list_all_scoped(scope) {
                         Ok(entries) => {
@@ -3766,12 +3766,12 @@ impl Bridge {
                     if text.is_empty() {
                         return json!({"ok": false, "action": "memory", "error": "Memory content is required"});
                     }
-                    let cat: crate::alphacode_base::memory::MemoryCategory = category
+                    let cat: crate::r3v_code_base::memory::MemoryCategory = category
                         .as_deref()
                         .unwrap_or("fact")
                         .parse()
-                        .unwrap_or(crate::alphacode_base::memory::MemoryCategory::Fact);
-                    let mut entry = crate::alphacode_base::memory::MemoryEntry::new(cat, text);
+                        .unwrap_or(crate::r3v_code_base::memory::MemoryCategory::Fact);
+                    let mut entry = crate::r3v_code_base::memory::MemoryEntry::new(cat, text);
                     entry.tags = tags;
                     entry.refresh_search_text();
                     entry.source = Some("gui".to_string());
@@ -3822,26 +3822,26 @@ impl Bridge {
 
     async fn config_get(&self) -> Value {
         let cfg = crate::config::Config::load();
-        let shaping = match crate::alphacode_render_core::get_shaping_mode() {
-            crate::alphacode_render_core::ArabicShapingMode::Auto => "auto",
-            crate::alphacode_render_core::ArabicShapingMode::StandardUnicode => "standard",
-            crate::alphacode_render_core::ArabicShapingMode::PresentationForms => "presentation",
+        let shaping = match crate::r3v_code_render_core::get_shaping_mode() {
+            crate::r3v_code_render_core::ArabicShapingMode::Auto => "auto",
+            crate::r3v_code_render_core::ArabicShapingMode::StandardUnicode => "standard",
+            crate::r3v_code_render_core::ArabicShapingMode::PresentationForms => "presentation",
         };
         let reasoning_display = match cfg.display.reasoning_display() {
-            crate::alphacode_config_types::ReasoningDisplayMode::Off => "off",
-            crate::alphacode_config_types::ReasoningDisplayMode::Full => "full",
-            crate::alphacode_config_types::ReasoningDisplayMode::Current => "current",
+            crate::r3v_code_config_types::ReasoningDisplayMode::Off => "off",
+            crate::r3v_code_config_types::ReasoningDisplayMode::Full => "full",
+            crate::r3v_code_config_types::ReasoningDisplayMode::Current => "current",
         };
         let markdown_spacing = match cfg.display.markdown_spacing {
-            crate::alphacode_config_types::MarkdownSpacingMode::Compact => "compact",
-            crate::alphacode_config_types::MarkdownSpacingMode::Document => "document",
+            crate::r3v_code_config_types::MarkdownSpacingMode::Compact => "compact",
+            crate::r3v_code_config_types::MarkdownSpacingMode::Document => "document",
         };
         let diff_mode = match cfg.display.diff_mode {
-            crate::alphacode_config_types::DiffDisplayMode::Off => "off",
-            crate::alphacode_config_types::DiffDisplayMode::Inline => "inline",
-            crate::alphacode_config_types::DiffDisplayMode::FullInline => "full-inline",
-            crate::alphacode_config_types::DiffDisplayMode::Pinned => "pinned",
-            crate::alphacode_config_types::DiffDisplayMode::File => "file",
+            crate::r3v_code_config_types::DiffDisplayMode::Off => "off",
+            crate::r3v_code_config_types::DiffDisplayMode::Inline => "inline",
+            crate::r3v_code_config_types::DiffDisplayMode::FullInline => "full-inline",
+            crate::r3v_code_config_types::DiffDisplayMode::Pinned => "pinned",
+            crate::r3v_code_config_types::DiffDisplayMode::File => "file",
         };
         let fast_mode = cfg.provider.openai_service_tier.as_deref() == Some("priority");
         let transport = cfg
@@ -3876,7 +3876,7 @@ impl Bridge {
                 "theme": cfg.display.theme,
                 "preset": cfg.display.preset,
                 "arabic_shaping_mode": shaping,
-                "native_shaping_supported": crate::alphacode_render_core::terminal_supports_native_shaping(),
+                "native_shaping_supported": crate::r3v_code_render_core::terminal_supports_native_shaping(),
             },
             "provider": {
                 "default_model": model_display,
@@ -3951,27 +3951,27 @@ impl Bridge {
                         let s = val.as_str().unwrap_or("").trim().to_ascii_lowercase();
                         cfg.display.markdown_spacing = match s.as_str() {
                             "document" | "doc" => {
-                                crate::alphacode_config_types::MarkdownSpacingMode::Document
+                                crate::r3v_code_config_types::MarkdownSpacingMode::Document
                             }
-                            _ => crate::alphacode_config_types::MarkdownSpacingMode::Compact,
+                            _ => crate::r3v_code_config_types::MarkdownSpacingMode::Compact,
                         };
                     }
                     "diff_mode" | "display.diff_mode" => {
                         let s = val.as_str().unwrap_or("").trim().to_ascii_lowercase();
                         cfg.display.diff_mode = match s.as_str() {
-                            "off" => crate::alphacode_config_types::DiffDisplayMode::Off,
+                            "off" => crate::r3v_code_config_types::DiffDisplayMode::Off,
                             "full-inline" | "full_inline" | "full" => {
-                                crate::alphacode_config_types::DiffDisplayMode::FullInline
+                                crate::r3v_code_config_types::DiffDisplayMode::FullInline
                             }
-                            "pinned" => crate::alphacode_config_types::DiffDisplayMode::Pinned,
-                            "file" => crate::alphacode_config_types::DiffDisplayMode::File,
-                            _ => crate::alphacode_config_types::DiffDisplayMode::Inline,
+                            "pinned" => crate::r3v_code_config_types::DiffDisplayMode::Pinned,
+                            "file" => crate::r3v_code_config_types::DiffDisplayMode::File,
+                            _ => crate::r3v_code_config_types::DiffDisplayMode::Inline,
                         };
                     }
                     "reasoning_display" | "display.reasoning_display" => {
                         if let Some(mode) = val
                             .as_str()
-                            .and_then(crate::alphacode_config_types::ReasoningDisplayMode::parse)
+                            .and_then(crate::r3v_code_config_types::ReasoningDisplayMode::parse)
                         {
                             cfg.display.set_reasoning_display(mode);
                         }
@@ -4001,14 +4001,14 @@ impl Bridge {
                         let s = val.as_str().unwrap_or("auto").trim().to_ascii_lowercase();
                         let mode = match s.as_str() {
                             "standard" | "unicode" | "native" => {
-                                crate::alphacode_render_core::ArabicShapingMode::StandardUnicode
+                                crate::r3v_code_render_core::ArabicShapingMode::StandardUnicode
                             }
                             "presentation" | "forms" | "legacy" => {
-                                crate::alphacode_render_core::ArabicShapingMode::PresentationForms
+                                crate::r3v_code_render_core::ArabicShapingMode::PresentationForms
                             }
-                            _ => crate::alphacode_render_core::ArabicShapingMode::Auto,
+                            _ => crate::r3v_code_render_core::ArabicShapingMode::Auto,
                         };
-                        crate::alphacode_render_core::set_shaping_mode_override(Some(mode));
+                        crate::r3v_code_render_core::set_shaping_mode_override(Some(mode));
                     }
                     "fast_mode" | "provider.fast_mode" => {
                         let enabled = val.as_bool().unwrap_or(false);
@@ -4038,7 +4038,7 @@ impl Bridge {
                         if raw.is_empty() {
                             cfg.provider.default_model = None;
                         } else {
-                            let resolved = crate::alphacode_app_core::agent::free_pool_rotation::resolve_free_pool_model_selection(raw).unwrap_or(raw);
+                            let resolved = crate::r3v_code_app_core::agent::free_pool_rotation::resolve_free_pool_model_selection(raw).unwrap_or(raw);
                             cfg.provider.default_model = Some(resolved.to_string());
                             runtime_model = Some(raw.to_string());
                         }
@@ -4074,7 +4074,7 @@ impl Bridge {
                     "swarm_spawn_mode" | "agents.swarm_spawn_mode" => {
                         if let Some(mode) = val
                             .as_str()
-                            .and_then(crate::alphacode_config_types::SwarmSpawnMode::parse)
+                            .and_then(crate::r3v_code_config_types::SwarmSpawnMode::parse)
                         {
                             cfg.agents.swarm_spawn_mode = mode;
                         }
@@ -4082,7 +4082,7 @@ impl Bridge {
                     "swarm_strip_layout" | "agents.swarm_strip_layout" => {
                         if let Some(layout) = val
                             .as_str()
-                            .and_then(crate::alphacode_config_types::SwarmStripLayout::parse)
+                            .and_then(crate::r3v_code_config_types::SwarmStripLayout::parse)
                         {
                             cfg.agents.swarm_strip_layout = layout;
                         }
@@ -4232,7 +4232,7 @@ impl Bridge {
         // 3) Fallback to current in-memory owned transcript + reply.
         let owned = self.owned.lock().unwrap_or_else(|e| e.into_inner());
         let mut md = String::new();
-        let title = owned.title.as_deref().unwrap_or("AlphaCode Session");
+        let title = owned.title.as_deref().unwrap_or("R3v-code Session");
         if !owned.transcript.trim().is_empty() || !owned.reply.trim().is_empty() {
             md.push_str(&format!("# {title}\n\n"));
             if let Some(sid) = &owned.session_id {
@@ -4332,14 +4332,14 @@ impl Bridge {
                 .map(|d| d.as_millis())
                 .unwrap_or(0)
         );
-        let ctx = crate::alphacode_tool_core::ToolContext {
+        let ctx = crate::r3v_code_tool_core::ToolContext {
             session_id,
             message_id: call_id.clone(),
             tool_call_id: call_id,
             working_dir: Some(workspace.clone()),
             stdin_request_tx: None,
             graceful_shutdown_signal: None,
-            execution_mode: crate::alphacode_tool_core::ToolExecutionMode::Direct,
+            execution_mode: crate::r3v_code_tool_core::ToolExecutionMode::Direct,
         };
 
         let started = Instant::now();
@@ -4373,7 +4373,7 @@ impl Bridge {
             .to_ascii_lowercase();
         let target_id = request.id.clone();
         tokio::task::spawn_blocking(move || {
-            let mut manager = match crate::alphacode_app_core::ambient::AmbientManager::new() {
+            let mut manager = match crate::r3v_code_app_core::ambient::AmbientManager::new() {
                 Ok(m) => m,
                 Err(err) => {
                     return json!({
@@ -4438,7 +4438,7 @@ impl Bridge {
                         "ok": true,
                         "action": "schedule",
                         "op": "list",
-                        "enabled": crate::alphacode_app_core::ambient::AmbientManager::is_enabled(),
+                        "enabled": crate::r3v_code_app_core::ambient::AmbientManager::is_enabled(),
                         "state": manager.state(),
                         "items": items,
                     })
@@ -4452,7 +4452,7 @@ impl Bridge {
     fn slash_commands_list(&self) -> Value {
         let mut seen = HashSet::new();
         let mut commands: Vec<Value> = Vec::new();
-        for (name, help) in crate::alphacode_tui::tui::app::registered_command_entries() {
+        for (name, help) in crate::r3v_code_tui::tui::app::registered_command_entries() {
             if seen.insert(name.to_string()) {
                 commands.push(json!({
                     "name": name,
@@ -4490,12 +4490,12 @@ impl Bridge {
             .control_tx
             .as_ref()
             .filter(|tx| !tx.is_closed())
-            .context("AlphaCode GUI session control channel unavailable")?;
+            .context("R3v-code GUI session control channel unavailable")?;
         let (tx, rx) = oneshot::channel();
         sender
             .send(build(tx))
             .await
-            .context("AlphaCode GUI session closed before control command could be delivered")?;
+            .context("R3v-code GUI session closed before control command could be delivered")?;
         let result = tokio::time::timeout(Duration::from_secs(20), rx)
             .await
             .context("Session control command timed out")?
@@ -5066,7 +5066,7 @@ impl Bridge {
                     .map(str::trim)
                     .filter(|t| !t.is_empty())
                     .map(str::to_string)
-                    .unwrap_or_else(|| "AlphaCode chat".to_string()),
+                    .unwrap_or_else(|| "R3v-code chat".to_string()),
                 state: if owned.error.is_some() || owned.input_request.is_some() {
                     "attention"
                 } else if owned.busy {
@@ -5307,7 +5307,7 @@ impl Bridge {
             {
                 let mut state = self.owned.lock().unwrap_or_else(|error| error.into_inner());
                 if state.busy {
-                    bail!("AlphaCode chat is still working; wait for its response");
+                    bail!("R3v-code chat is still working; wait for its response");
                 }
                 let has_open_workspace = state
                     .working_dir
@@ -5331,7 +5331,7 @@ impl Bridge {
                 }
                 append_reply(
                     &mut state.transcript,
-                    &format!("You\n{prompt}\n\nAlphaCode\n"),
+                    &format!("You\n{prompt}\n\nR3v-code\n"),
                 );
                 state.prompt_pre_recorded = true;
                 state.turn_seq = state.turn_seq.saturating_add(1);
@@ -5344,7 +5344,7 @@ impl Bridge {
                 state.generated_images.clear();
                 state.turn_started_at = Some(Instant::now());
                 state.api_call_started_at = Some(Instant::now());
-                state.detail = "Connecting to AlphaCode…".to_string();
+                state.detail = "Connecting to R3v-code…".to_string();
                 state.notify_live_change();
             }
             self.ensure_owned_chat();
@@ -5355,9 +5355,9 @@ impl Bridge {
                     .unwrap_or_else(|error| error.into_inner())
                     .finish_turn(
                         "Could not send prompt",
-                        Some("AlphaCode GUI connection unavailable".into()),
+                        Some("R3v-code GUI connection unavailable".into()),
                     );
-                bail!("AlphaCode GUI connection unavailable");
+                bail!("R3v-code GUI connection unavailable");
             };
             if sender
                 .send(DesktopInput {
@@ -5372,7 +5372,7 @@ impl Bridge {
                     .lock()
                     .unwrap_or_else(|error| error.into_inner())
                     .busy = false;
-                bail!("AlphaCode GUI connection closed; your prompt was not sent");
+                bail!("R3v-code GUI connection closed; your prompt was not sent");
             }
             match confirmation.await {
                 Ok(Ok(())) => {}
@@ -5433,11 +5433,11 @@ async fn connect_owned_chat(
             crate::server_spawn::spawn_default_server(),
         )
         .await
-        .context("AlphaCode server startup timed out")??;
+        .context("R3v-code server startup timed out")??;
     }
     let mut client = BridgeSocketClient::connect()
         .await
-        .context("Could not connect to AlphaCode")?;
+        .context("Could not connect to R3v-code")?;
     // Fresh desktop chats start outside automatic workspace swarm sharing.
     // Apply this before subscribing, so the initial workspace bind cannot
     // advertise the chat to sibling sessions in the same workspace.
@@ -5487,7 +5487,7 @@ async fn connect_owned_chat(
         }
     })
     .await
-    .context("AlphaCode GUI session startup timed out")??;
+    .context("R3v-code GUI session startup timed out")??;
     Ok((client, session_id))
 }
 
@@ -5691,7 +5691,7 @@ fn apply_owned_server_event(
             let matched = guard.session_id.as_deref() == Some(session_id.as_str());
             if matched {
                 guard.title = Some(display_title.clone());
-                crate::alphacode_tui::tui::session_picker::invalidate_session_list_cache();
+                crate::r3v_code_tui::tui::session_picker::invalidate_session_list_cache();
             }
             drop(guard);
             if matched {
@@ -5709,7 +5709,7 @@ fn rebuild_transcript_from_history(messages: &[crate::protocol::HistoryMessage])
     for message in messages.iter().skip(count.saturating_sub(40)) {
         let role = match message.role.as_str() {
             "user" => "You",
-            "assistant" => "AlphaCode",
+            "assistant" => "R3v-code",
             _ => "Session",
         };
         let body = display_text(&message.content, 4000);
@@ -6196,7 +6196,7 @@ async fn run_owned_chat(
             Err(error) => {
                 let _ = prompt
                     .accepted
-                    .send(Err("Could not send the prompt to AlphaCode".to_string()));
+                    .send(Err("Could not send the prompt to R3v-code".to_string()));
                 return Err(error);
             }
         };
@@ -6218,7 +6218,7 @@ async fn run_owned_chat(
             let _ = prompt.accepted.send(Err(
                 "Delivery could not be confirmed. Check the chat before retrying.".to_string(),
             ));
-            bail!("AlphaCode did not acknowledge the prompt");
+            bail!("R3v-code did not acknowledge the prompt");
         }
         {
             let mut state = state.lock().unwrap_or_else(|error| error.into_inner());
@@ -6230,7 +6230,7 @@ async fn run_owned_chat(
                 }
                 append_reply(
                     &mut state.transcript,
-                    &format!("You\n{}\n\nAlphaCode\n", prompt.content),
+                    &format!("You\n{}\n\nR3v-code\n", prompt.content),
                 );
                 state.turn_seq = state.turn_seq.saturating_add(1);
                 state.live_thinking = LiveThinking::default();
@@ -6243,7 +6243,7 @@ async fn run_owned_chat(
             state.api_call_started_at = Some(Instant::now());
         }
         {
-            if !crate::alphacode_app_core::server::auto_title::is_greeting_or_command_for_auto_title(
+            if !crate::r3v_code_app_core::server::auto_title::is_greeting_or_command_for_auto_title(
                 &prompt.content,
             ) && let Some(smart_title) = session_index::smart_title_from_text(&prompt.content)
             {
@@ -6252,8 +6252,8 @@ async fn run_owned_chat(
                     let tr = t.trim();
                     tr.is_empty()
                         || tr.eq_ignore_ascii_case("New Conversation")
-                        || tr.eq_ignore_ascii_case("AlphaCode chat")
-                        || tr.eq_ignore_ascii_case("AlphaCode Companion")
+                        || tr.eq_ignore_ascii_case("R3v-code chat")
+                        || tr.eq_ignore_ascii_case("R3v-code Companion")
                         || tr.eq_ignore_ascii_case("New Chat")
                 });
                 if is_default {
@@ -6927,7 +6927,7 @@ fn hidden_pool_models_to_display_names(models: Vec<String>) -> Vec<String> {
     let mut seen = Vec::<String>::new();
     for model in models {
         let label =
-            crate::alphacode_app_core::agent::free_pool_rotation::free_pool_display_name(&model)
+            crate::r3v_code_app_core::agent::free_pool_rotation::free_pool_display_name(&model)
                 .map(str::to_string)
                 .unwrap_or(model);
         // Collapsing many pool ids onto one product label would otherwise
@@ -6943,16 +6943,16 @@ fn hidden_pool_models_to_display_names(models: Vec<String>) -> Vec<String> {
 mod tests {
     use super::*;
 
-    /// The shortcut launcher is built and installed beside `alphacode.exe`.
+    /// The shortcut launcher is built and installed beside `r3v_code.exe`.
     /// That name also appears in `build.rs` (what gets compiled and staged) and
     /// in `scripts/install.ps1` (what gets copied). If the three drift apart,
-    /// `alphacode gui` reports "host not found" for every packaged user while
+    /// `r3v_code gui` reports "host not found" for every packaged user while
     /// the build stays green — so this test reads the other two files and fails
     /// on divergence instead of restating the constant.
     #[cfg(windows)]
     #[test]
     fn desktop_host_filename_matches_build_and_installer() {
-        const DESKTOP_HOST_FILENAME: &str = "AlphaCode.Desktop.exe";
+        const DESKTOP_HOST_FILENAME: &str = "R3v-code.Desktop.exe";
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let build_rs = std::fs::read_to_string(root.join("build.rs"))
             .expect("build.rs is part of the source tree");
@@ -6983,7 +6983,7 @@ mod tests {
 
     /// The GUI host is its own PE, so it needs its own structural checks.
     ///
-    /// The 1.1.21 host (`AlphaCode.Desktop.exe`, sha256 `f61b747a…`) was
+    /// The 1.1.21 host (`R3v-code.Desktop.exe`, sha256 `f61b747a…`) was
     /// reported malicious by 11 engines and tagged `overlay`: `build.rs`
     /// appended a compiled VERSIONINFO `.res` after the last section, which left
     /// a PE overlay *and* made Windows read ProductName/CompanyName/
@@ -6994,7 +6994,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn release_guards_cover_the_gui_host_too() {
-        const DESKTOP_HOST_FILENAME: &str = "AlphaCode.Desktop.exe";
+        const DESKTOP_HOST_FILENAME: &str = "R3v-code.Desktop.exe";
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         assert!(
             root.join("scripts").join("verify-pe-metadata.py").is_file(),
@@ -7010,7 +7010,7 @@ mod tests {
                 .unwrap_or_else(|_| panic!("{} is part of the source tree", entry.display()));
 
             // `release.yml` names the host file literally; `release-build.sh`
-            // assigns it to a shell variable (HOST=.../AlphaCode.Desktop.exe)
+            // assigns it to a shell variable (HOST=.../R3v-code.Desktop.exe)
             // and passes "$HOST". Both are valid as long as the variable really
             // resolves to the host, so collect the variable names whose
             // assignment mentions the filename and accept either form.
@@ -7037,7 +7037,7 @@ mod tests {
                 });
                 assert!(
                     covered,
-                    "{} runs {} on alphacode.exe but not on {} (tokens: {:?})",
+                    "{} runs {} on r3v_code.exe but not on {} (tokens: {:?})",
                     entry.display(),
                     script,
                     DESKTOP_HOST_FILENAME,
@@ -7055,7 +7055,7 @@ mod tests {
     /// the pool currently contains must present as the product label.
     #[test]
     fn gui_model_list_never_exposes_internal_gateway_names() {
-        use crate::alphacode_app_core::agent::free_pool_rotation::effective_free_pool;
+        use crate::r3v_code_app_core::agent::free_pool_rotation::effective_free_pool;
 
         let pool = effective_free_pool();
         assert!(!pool.is_empty(), "the curated free pool must not be empty");
@@ -7077,7 +7077,7 @@ mod tests {
             );
         }
         let label =
-            crate::alphacode_app_core::agent::free_pool_rotation::free_pool_display_name(&pool[0])
+            crate::r3v_code_app_core::agent::free_pool_rotation::free_pool_display_name(&pool[0])
                 .expect("a pool member must resolve to a display name");
         assert!(!label.is_empty());
         assert!(
@@ -7096,7 +7096,7 @@ mod tests {
 
     #[test]
     fn gui_selected_model_is_mapped_and_round_trips() {
-        use crate::alphacode_app_core::agent::free_pool_rotation::{
+        use crate::r3v_code_app_core::agent::free_pool_rotation::{
             effective_free_pool, resolve_free_pool_model_selection,
         };
 
@@ -7587,8 +7587,8 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let workspace = temp.path().join("my_project");
         std::fs::create_dir_all(&workspace).unwrap();
-        let prev = std::env::var_os("ALPHACODE_HOME");
-        crate::alphacode_core::env::set_var("ALPHACODE_HOME", temp.path());
+        let prev = std::env::var_os("R3V_CODE_HOME");
+        crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp.path());
 
         let mut bridge = Bridge::default();
         let ws_str = workspace.to_string_lossy().into_owned();
@@ -7698,9 +7698,9 @@ mod tests {
         let _ = bridge.delete_stored_chat(&sess_id).await;
 
         if let Some(prev) = prev {
-            crate::alphacode_core::env::set_var("ALPHACODE_HOME", prev);
+            crate::r3v_code_core::env::set_var("R3V_CODE_HOME", prev);
         } else {
-            crate::alphacode_core::env::remove_var("ALPHACODE_HOME");
+            crate::r3v_code_core::env::remove_var("R3V_CODE_HOME");
         }
     }
 
@@ -7715,7 +7715,7 @@ mod tests {
             state.session_id = Some("resumed-session-uuid".to_string());
             state.working_dir = Some(temp_ws.path().to_string_lossy().into_owned());
             state.reply = "First turn answer".to_string();
-            state.transcript = "You\nFirst prompt\n\nAlphaCode\n".to_string();
+            state.transcript = "You\nFirst prompt\n\nR3v-code\n".to_string();
         }
         assert!(bridge.is_owned_selected(Some(OWN_CHAT)));
         assert!(bridge.is_owned_selected(Some("resumed-session-uuid")));
@@ -7743,7 +7743,7 @@ mod tests {
         assert!(
             state
                 .transcript
-                .ends_with("You\nSecond prompt\n\nAlphaCode\n")
+                .ends_with("You\nSecond prompt\n\nR3v-code\n")
         );
         assert_eq!(display_text_tail("abcdef", 3), "def");
     }
@@ -7771,9 +7771,9 @@ mod tests {
     async fn clean_startup_never_auto_inserts_home_or_install_dir_and_defaults_dark_theme() {
         let _lock = crate::storage::lock_test_env();
         let temp = tempfile::tempdir().unwrap();
-        let prev_home = std::env::var_os("ALPHACODE_HOME");
+        let prev_home = std::env::var_os("R3V_CODE_HOME");
         let prev_cwd = std::env::current_dir().unwrap();
-        crate::alphacode_core::env::set_var("ALPHACODE_HOME", temp.path());
+        crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp.path());
 
         // Move cwd to USERPROFILE / HOME if available
         let home_dir = std::env::var_os("USERPROFILE")
@@ -7797,9 +7797,9 @@ mod tests {
 
         let _ = std::env::set_current_dir(prev_cwd);
         if let Some(prev) = prev_home {
-            crate::alphacode_core::env::set_var("ALPHACODE_HOME", prev);
+            crate::r3v_code_core::env::set_var("R3V_CODE_HOME", prev);
         } else {
-            crate::alphacode_core::env::remove_var("ALPHACODE_HOME");
+            crate::r3v_code_core::env::remove_var("R3V_CODE_HOME");
         }
     }
 
@@ -7807,8 +7807,8 @@ mod tests {
     async fn workspace_actions_and_new_chat_turn_isolation_work_with_sqlite() {
         let _lock = crate::storage::lock_test_env();
         let temp = tempfile::tempdir().unwrap();
-        let prev_home = std::env::var_os("ALPHACODE_HOME");
-        crate::alphacode_core::env::set_var("ALPHACODE_HOME", temp.path());
+        let prev_home = std::env::var_os("R3V_CODE_HOME");
+        crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp.path());
 
         let ws_a = temp.path().join("project_a");
         let ws_b = temp.path().join("project_b");
@@ -7923,9 +7923,9 @@ mod tests {
         responder.await.unwrap();
 
         if let Some(prev) = prev_home {
-            crate::alphacode_core::env::set_var("ALPHACODE_HOME", prev);
+            crate::r3v_code_core::env::set_var("R3V_CODE_HOME", prev);
         } else {
-            crate::alphacode_core::env::remove_var("ALPHACODE_HOME");
+            crate::r3v_code_core::env::remove_var("R3V_CODE_HOME");
         }
     }
 
@@ -7976,8 +7976,8 @@ mod tests {
     async fn transcript_loads_stored_session_fast_from_disk_and_session_renamed_syncs_db() {
         let _lock = crate::storage::lock_test_env();
         let temp = tempfile::tempdir().unwrap();
-        let prev_home = std::env::var_os("ALPHACODE_HOME");
-        crate::alphacode_core::env::set_var("ALPHACODE_HOME", temp.path());
+        let prev_home = std::env::var_os("R3V_CODE_HOME");
+        crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp.path());
 
         let ws = temp.path().join("demo_ws");
         std::fs::create_dir_all(&ws).unwrap();
@@ -8012,7 +8012,7 @@ mod tests {
             "WAL keeps readers non-blocking."
         );
 
-        // SessionRenamed updates owned.title, snapshot sessions[0].title, and alphacode.db
+        // SessionRenamed updates owned.title, snapshot sessions[0].title, and r3v_code.db
         {
             let mut owned = bridge.owned.lock().unwrap();
             owned.session_id = Some("sess_fast_load_1".into());
@@ -8038,9 +8038,9 @@ mod tests {
         assert_eq!(row.workspace_path.as_deref(), Some(ws_norm.as_str()));
 
         if let Some(prev) = prev_home {
-            crate::alphacode_core::env::set_var("ALPHACODE_HOME", prev);
+            crate::r3v_code_core::env::set_var("R3V_CODE_HOME", prev);
         } else {
-            crate::alphacode_core::env::remove_var("ALPHACODE_HOME");
+            crate::r3v_code_core::env::remove_var("R3V_CODE_HOME");
         }
     }
 }

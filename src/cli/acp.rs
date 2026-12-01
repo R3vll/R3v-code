@@ -122,11 +122,11 @@ impl DaemonSession {
         let mut reader = self.reader.lock().await;
         let n = reader.read_line(&mut line).await?;
         if n == 0 {
-            anyhow::bail!("AlphaCode daemon disconnected");
+            anyhow::bail!("R3v-code daemon disconnected");
         }
         let event = serde_json::from_str(&line).with_context(|| {
             format!(
-                "failed to decode AlphaCode daemon event: {}",
+                "failed to decode R3v-code daemon event: {}",
                 line.trim_end()
             )
         })?;
@@ -224,7 +224,7 @@ impl AcpRuntime {
                     self.write_error_value(
                         id,
                         JSONRPC_METHOD_NOT_FOUND,
-                        format!("Unsupported AlphaCode ACP extension method: {method}"),
+                        format!("Unsupported R3v-code ACP extension method: {method}"),
                     )
                     .await?;
                 }
@@ -276,7 +276,7 @@ impl AcpRuntime {
                 self.write_error_value(
                     id,
                     JSONRPC_INTERNAL_ERROR,
-                    format!("Failed to create AlphaCode session: {err:#}"),
+                    format!("Failed to create R3v-code session: {err:#}"),
                 )
                 .await?;
             }
@@ -329,7 +329,7 @@ impl AcpRuntime {
                 self.write_error_value(
                     id,
                     JSONRPC_INTERNAL_ERROR,
-                    format!("Failed to attach AlphaCode session '{session_id}': {err:#}"),
+                    format!("Failed to attach R3v-code session '{session_id}': {err:#}"),
                 )
                 .await?;
             }
@@ -460,8 +460,8 @@ impl AcpRuntime {
 
     async fn connect_daemon(&self) -> Result<(ReadHalf, WriteHalf)> {
         self.ensure_daemon().await?;
-        let stream = crate::alphacode_app_core::server::connect_socket(
-            &crate::alphacode_app_core::server::socket_path(),
+        let stream = crate::r3v_code_app_core::server::connect_socket(
+            &crate::r3v_code_app_core::server::socket_path(),
         )
         .await?;
         Ok(stream.into_split())
@@ -537,7 +537,7 @@ impl AcpRuntime {
                 }
                 other => {
                     if self.profile.is_extended() {
-                        self.write_alphacode_extension_event(&attached_id, &other)
+                        self.write_r3v_code_extension_event(&attached_id, &other)
                             .await?;
                     }
                 }
@@ -618,7 +618,7 @@ impl AcpRuntime {
                 }
             };
             if self.profile.is_extended() {
-                self.write_alphacode_extension_event(&session.session_id, &event)
+                self.write_r3v_code_extension_event(&session.session_id, &event)
                     .await?;
             }
             match event {
@@ -684,13 +684,13 @@ impl AcpRuntime {
         .await
     }
 
-    async fn write_alphacode_extension_event(
+    async fn write_r3v_code_extension_event(
         &self,
         session_id: &str,
         event: &ServerEvent,
     ) -> Result<()> {
         self.write_notification(
-            "_alphacode/server_event",
+            "_r3v_code/server_event",
             json!({
                 "sessionId": session_id,
                 "event": serde_json::to_value(event).unwrap_or(Value::Null),
@@ -860,7 +860,7 @@ impl EventMapper {
                 "sessionUpdate": "agent_message_chunk",
                 "content": {
                     "type": "text",
-                    "text": format!("\n[AlphaCode compacted context: {trigger}]\n"),
+                    "text": format!("\n[R3v-code compacted context: {trigger}]\n"),
                 }
             })],
             ServerEvent::SessionRenamed { display_title, .. } => vec![json!({
@@ -871,7 +871,7 @@ impl EventMapper {
                 "sessionUpdate": "agent_message_chunk",
                 "content": {
                     "type": "text",
-                    "text": format!("\n[AlphaCode MCP status: {}]\n", servers.join(", ")),
+                    "text": format!("\n[R3v-code MCP status: {}]\n", servers.join(", ")),
                 }
             })],
             _ => {
@@ -916,7 +916,7 @@ fn initialize_result(params: &Value, profile: AcpProfile) -> Value {
         object.insert(
             "_meta".to_string(),
             json!({
-                "alphacode": {
+                "r3v_code": {
                     "profile": profile.as_str(),
                     "extensions": ["raw_server_event"]
                 }
@@ -928,9 +928,9 @@ fn initialize_result(params: &Value, profile: AcpProfile) -> Value {
         "protocolVersion": protocol_version,
         "agentCapabilities": agent_capabilities,
         "agentInfo": {
-            "name": "alphacode",
-            "title": "AlphaCode",
-            "version": crate::alphacode_build_meta::pkg_version(),
+            "name": "r3v_code",
+            "title": "R3v-code",
+            "version": crate::r3v_code_build_meta::pkg_version(),
         },
         "authMethods": [],
     })
@@ -962,7 +962,7 @@ fn ensure_no_acp_mcp_servers(params: &Value) -> std::result::Result<(), String> 
         None | Some(Value::Null) => Ok(()),
         Some(Value::Array(items)) if items.is_empty() => Ok(()),
         Some(_) => Err(
-            "ACP mcpServers are not supported yet; configure MCP servers in AlphaCode config.toml"
+            "ACP mcpServers are not supported yet; configure MCP servers in R3v-code config.toml"
                 .to_string(),
         ),
     }
@@ -1080,11 +1080,11 @@ pub(crate) async fn run_acp_command(
     provider_profile: Option<String>,
     explicit_tool_profile: bool,
 ) -> Result<()> {
-    crate::alphacode_core::env::set_var("ALPHACODE_NON_INTERACTIVE", "1");
+    crate::r3v_code_core::env::set_var("R3V_CODE_NON_INTERACTIVE", "1");
     let acp_config = crate::config::config().acp.clone();
     if !explicit_tool_profile {
-        crate::alphacode_core::env::set_var(
-            "ALPHACODE_TOOL_PROFILE",
+        crate::r3v_code_core::env::set_var(
+            "R3V_CODE_TOOL_PROFILE",
             acp_config.tool_profile.trim(),
         );
         crate::config::invalidate_config_cache();
@@ -1138,7 +1138,7 @@ mod tests {
     }
 
     #[test]
-    fn initialize_standard_omits_alphacode_meta() {
+    fn initialize_standard_omits_r3v_code_meta() {
         let result = initialize_result(&json!({"protocolVersion": 1}), AcpProfile::Standard);
         assert_eq!(result["protocolVersion"], 1);
         assert!(result["agentCapabilities"].get("_meta").is_none());
@@ -1146,10 +1146,10 @@ mod tests {
     }
 
     #[test]
-    fn initialize_full_advertises_alphacode_extension_meta() {
+    fn initialize_full_advertises_r3v_code_extension_meta() {
         let result = initialize_result(&json!({"protocolVersion": 1}), AcpProfile::Full);
         assert_eq!(
-            result["agentCapabilities"]["_meta"]["alphacode"]["profile"],
+            result["agentCapabilities"]["_meta"]["r3v_code"]["profile"],
             "full"
         );
     }

@@ -3,7 +3,7 @@
 CLI-first code search and retrieval for coding agents.
 
 `alphagrep` is the search engine behind the `alphagrep` tool in
-[alphacode](https://github.com/dragonked2/alphacode). It answers the four
+[r3v_code](https://github.com/dragonked2/r3v_code). It answers the four
 questions an agent actually asks when it lands in an unfamiliar code base:
 
 | Mode | Question | Command |

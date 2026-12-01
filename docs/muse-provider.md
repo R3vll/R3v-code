@@ -14,7 +14,7 @@ the API mints short-lived tokens from it. Alphacode therefore imports the
 *account session* the user already has:
 
 1. Sign in once at <https://muse.ai/> in Firefox.
-2. `alphacode login --provider muse`
+2. `r3v_code login --provider muse`
 3. Alphacode reads the `muse.ai` cookies through its browser bridge (HttpOnly
    cookies included — `hatch_sess` is invisible to `document.cookie`), then
    validates them against the live API before storing anything:
@@ -25,7 +25,7 @@ the API mints short-lived tokens from it. Alphacode therefore imports the
 
 If no signed-in session is visible, the command says so and offers a session
 export import instead. Accepted export forms, all parsed by
-`alphacode_muse::auth::normalize_cookie_header`:
+`r3v_code_muse::auth::normalize_cookie_header`:
 
 - a raw cookie header line (`hatch_sess=...; other=...`),
 - a JSON object (`{"hatch_sess": "..."}` or `{"cookies": {...}}`),
@@ -51,7 +51,7 @@ WSS    wss://hatch.metaaivm.com/v1/noise?vm_id=..&auth_token=..
        protobuf NoiseTransportFrame -> Noise transport -> ServiceRequest
 ```
 
-Implementation: `src/alphacode_muse/`
+Implementation: `src/r3v_code_muse/`
 - `auth.rs` — cookie parsing, validation, protected storage
 - `gateway.rs` — Noise-XX WebSocket client, protobuf framing, outbound chunking
   and chunk reassembly. One Noise message carries at most 65519 plaintext bytes,
@@ -64,7 +64,7 @@ Implementation: `src/alphacode_muse/`
   is required to build Alphacode
 - `login.rs` — browser session capture, export import, validation
 
-The provider adapter is `src/alphacode_provider_muse/mod.rs`.
+The provider adapter is `src/r3v_code_provider_muse/mod.rs`.
 
 ## Supported capabilities
 
@@ -94,9 +94,9 @@ Muse cannot emit native tool calls, so Alphacode asks for one explicitly marked
 block:
 
 ```text
-ALPHACODE_TOOL
+R3V_CODE_TOOL
 {"name": "bash", "input": {"command": "ls"}}
-END_ALPHACODE_TOOL
+END_R3V_CODE_TOOL
 ```
 
 Alphacode then:
@@ -112,7 +112,7 @@ Muse never executes anything on the local machine itself.
 ## Selection
 
 ```text
-alphacode login --provider muse     # capture the signed-in browser session
+r3v_code login --provider muse     # capture the signed-in browser session
 /provider muse                      # or: --provider muse
 ```
 

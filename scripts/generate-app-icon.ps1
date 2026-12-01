@@ -19,9 +19,9 @@ foreach ($size in @(16,24,32,48,64,128,256,512)) {
  $encoder = [Windows.Media.Imaging.PngBitmapEncoder]::new(); $encoder.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bitmap))
  $memory = [IO.MemoryStream]::new(); $encoder.Save($memory); $bytes = $memory.ToArray(); $memory.Dispose()
  if ($size -le 256) { $frames += [pscustomobject]@{size=$size;data=$bytes} }
- if ($size -eq 512) { [IO.File]::WriteAllBytes((Join-Path $OutputDirectory 'alphacode.png'),$bytes) }
+ if ($size -eq 512) { [IO.File]::WriteAllBytes((Join-Path $OutputDirectory 'r3v_code.png'),$bytes) }
 }
-$file = [IO.File]::Create((Join-Path $OutputDirectory 'alphacode.ico')); $writer = [IO.BinaryWriter]::new($file)
+$file = [IO.File]::Create((Join-Path $OutputDirectory 'r3v_code.ico')); $writer = [IO.BinaryWriter]::new($file)
 try {
  $writer.Write([uint16]0); $writer.Write([uint16]1); $writer.Write([uint16]$frames.Count)
  $offset = 6 + 16 * $frames.Count

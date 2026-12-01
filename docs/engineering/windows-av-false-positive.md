@@ -2,7 +2,7 @@
 
 ## The report
 
-VirusTotal, `alphacode-windows-x86_64(2).zip`, sha256
+VirusTotal, `r3v_code-windows-x86_64(2).zip`, sha256
 `aa30c118d118aaae18d8cf885d534a77daf626aec007aa79024aefe6f279c1ca`:
 
 - `malicious 8`, `undetected 57`, `type-unsupported 8`, `timeout 1`, `failure 1`.
@@ -34,15 +34,15 @@ underlying signal was a single behavioural heuristic.
 
 ## Root cause
 
-`alphacode.exe` contained a **second complete PE**:
+`r3v_code.exe` contained a **second complete PE**:
 
 1. `build.rs::configure_windows_desktop` compiled a .NET/WPF host
    (`src/cli/gui/GuiHost.cs` with `gui.ps1` embedded as a managed resource) to
-   `OUT_DIR/AlphaCode.Desktop.exe`.
+   `OUT_DIR/R3v-code.Desktop.exe`.
 2. `src/cli/gui.rs` pulled those bytes in with
-   `include_bytes!(env!("ALPHACODE_DESKTOP_HOST_BYTES"))`.
-3. On the first `alphacode gui`, it **wrote** that embedded executable to
-   `%USERPROFILE%\.alphacode\gui\AlphaCode.Desktop.exe` and **launched** it.
+   `include_bytes!(env!("R3V_CODE_DESKTOP_HOST_BYTES"))`.
+3. On the first `r3v_code gui`, it **wrote** that embedded executable to
+   `%USERPROFILE%\.r3v_code\gui\R3v-code.Desktop.exe` and **launched** it.
 
 Embed → drop → execute, in one unsigned 94 MB file, is the canonical
 packer/dropper shape. Nothing about the program's actual behaviour was
@@ -65,7 +65,7 @@ host.
   and shipped as a sibling in the release archive. It starts that adjacent
   executable with `--gui`.
 - The release workflow assembles the Windows archive explicitly
-  (`zip -j alphacode.exe AlphaCode.Desktop.exe`) instead of letting the generic
+  (`zip -j r3v_code.exe R3v-code.Desktop.exe`) instead of letting the generic
   action zip one binary, and fails if either input is missing.
 - `scripts/verify-pe-single-image.py` counts PE images and fails above one. It is
   wired into the release job, so this cannot regress silently.
@@ -77,7 +77,7 @@ host.
 1. **Code signing.** The binaries are unsigned (`Get-AuthenticodeSignature`
    reports `NotSigned`). This is the single strongest remaining input to
    reputation-based detection and to SmartScreen. No amount of source change
-   substitutes for this. **Update:** AlphaCode was accepted into the SignPath
+   substitutes for this. **Update:** R3v-code was accepted into the SignPath
    Foundation OSS program (organization `f351ad44-52ab-4630-9179-ad04db6dd730`);
    the repo ships the artifact configuration, a signing workflow and a local
    helper. The remaining manual work is the portal setup and the API token, then
@@ -103,7 +103,7 @@ host.
   versioned release asset, and is not part of the scanned archive. It stays, but
   it is the next thing to harden if AV noise persists: pin a checksum for the
   asset and verify it before execution.
-- **Server-lifetime commands** (`alphacode auto-poke`, `cargo watch`, `tail -f`)
+- **Server-lifetime commands** (`r3v_code auto-poke`, `cargo watch`, `tail -f`)
   are exempt from the new auto-backgrounding so their behaviour does not change.
 
 ## Verification performed
@@ -120,7 +120,7 @@ a product bug:
   below the retain floor (no reallocation per line) and never regrown past the
   original.
 - `brand_line_shows_wordmark_only_when_banner_is_absent` expected the literal
-  string `alphacode` at width 5. The brand line only has a 4-cell budget there,
+  string `r3v_code` at width 5. The brand line only has a 4-cell budget there,
   so `truncate_header_text` correctly emits `Alp...`; the assertion was
   unsatisfiable. It now checks that the line is non-blank and that its leading
   alphanumeric run is a genuine prefix of the brand.
@@ -132,7 +132,7 @@ a product bug:
 | Targeted `cargo test --lib` (auto-background, compaction) | 5 passed |
 | `scripts/tests/install-path.tests.ps1` | 46 passed |
 | `install.ps1` / `uninstall.ps1` PowerShell parse | OK |
-| PE images in `alphacode.exe` | 1 (was 2) |
+| PE images in `r3v_code.exe` | 1 (was 2) |
 | `verify-pe-single-image.py` negative control | rejects a synthetic nested binary |
 | GUI host contains AppUserModelID | yes |
 
@@ -143,7 +143,7 @@ a product bug:
 Running the freshly built release binary reported:
 
 ```
-alphacode v1.0.91 (b7f3ac1)      <- --version
+r3v_code v1.0.91 (b7f3ac1)      <- --version
 FileVersion 1.0.93               <- Windows VERSIONINFO resource
 ```
 
@@ -158,16 +158,16 @@ after the fix: the same release binary reports `v1.0.93`.
 
 ### Concurrent modification during this work
 
-Three `alphacode` processes were live for this repository during the session
+Three `r3v_code` processes were live for this repository during the session
 (one `serve`, one `--no-update`, one TUI) and a second agent was actively
 editing the same working tree. Consequences to be aware of when reading the
 numbers below:
 
 - One intermediate build failed on a transient syntax error in
-  `src/alphacode_security_core/chain.rs`, a file this work never touched; it was
+  `src/r3v_code_security_core/chain.rs`, a file this work never touched; it was
   repaired by the other session seconds later and the tree compiled again.
 - A full-suite run on the shared tree reported **9 failures**, all in
-  `alphacode_tui_style::{palette,harmony}`, `alphacode_tui::ui_help` and
+  `r3v_code_tui_style::{palette,harmony}`, `r3v_code_tui::ui_help` and
   `tui::ui::tests::onboarding` — files owned by the concurrent session, mid-edit
   (e.g. the onboarding copy now reads "Privacy controls - /telemetry" while its
   test still expects the old footer). The total test count moved from 6456 to
@@ -194,11 +194,11 @@ The nested-PE fix above removed the *dropper* shape. It did not remove the
 
 ### The report
 
-Two files were submitted. `alphacode.exe` (sha256
+Two files were submitted. `r3v_code.exe` (sha256
 `13be563d...`) was reported by 4 engines — `UDS:Trojan-Spy.Win32.Stealer.fxdp`
 (Kaspersky), `Stealer.Agent!8.C2` (Rising), `W64/ABRisk.OUTT-5081` (Varist),
 `Detected` (Google) — with the popular label `trojan.stealer/abrisk`. Zenbox
-sandbox graded it 64% malicious. `AlphaCode.Desktop.exe` (sha256
+sandbox graded it 64% malicious. `R3v-code.Desktop.exe` (sha256
 `26d070ce...`) was reported by 5 more (APEX, Bkav, Cylance, Kingsoft,
 Trapmine).
 
@@ -234,7 +234,7 @@ Two further contributors:
 
 - The corpus is packed by `scripts/bundled_skills_manifest.py` and deflated by
   `build.rs::configure_bundled_skills`. The manifest moved to
-  `src/alphacode_base/bundled_skills.json`; `bundled_skills.rs` decodes the blob
+  `src/r3v_code_base/bundled_skills.json`; `bundled_skills.rs` decodes the blob
   on first use and keeps serving identical `&'static str` bodies.
   **Measured:** 4.38 MB plaintext -> 1.50 MB deflate (66% smaller), and the
   trigger literals vanish (`from logins` x2 -> 0, `webhook.site/` x10 -> 0,
@@ -263,13 +263,13 @@ The repo is now wired for it via SignPath Foundation; see
 
 ## 1.1.22: the GUI host was its own root cause (third)
 
-The 1.1.21 fixes above targeted `alphacode.exe`. The file the user actually
-submitted to VirusTotal was the **other** binary — `AlphaCode.Desktop.exe`, the
+The 1.1.21 fixes above targeted `r3v_code.exe`. The file the user actually
+submitted to VirusTotal was the **other** binary — `R3v-code.Desktop.exe`, the
 313 KB GUI host — and it carried a defect the previous work introduced.
 
 ### The report
 
-`AlphaCode.Desktop.exe`, sha256
+`R3v-code.Desktop.exe`, sha256
 `f61b747a1961fc96159a02607b7b851c8c025eaaad8e28bcf4e4eaffe272a054`, 313,004
 bytes. VirusTotal, 11 malicious / 74 engines:
 
@@ -308,10 +308,10 @@ Two consequences, both measured rather than assumed:
   one of the VirusTotal tags on the file.
 - **The resource was never registered.** Appending bytes does not add a
   resource-directory entry, so Windows ignored them. `Get-Item
-  AlphaCode.Desktop.exe` on 1.1.21 reported:
+  R3v-code.Desktop.exe` on 1.1.21 reported:
 
   ```
-  FileDescription: AlphaCode Desktop
+  FileDescription: R3v-code Desktop
   ProductName:                     <- empty
   CompanyName:                     <- empty
   LegalCopyright:                  <- empty
@@ -328,13 +328,13 @@ Two consequences, both measured rather than assumed:
   `AssemblyCopyright` and `AssemblyVersion` in `GuiBuildInfo.cs`, so `csc.exe`
   synthesises VERSIONINFO and links it into `.rsrc`. `append_version_resource`
   and its call site were deleted.
-- `alphacode.exe` gained the one VERSIONINFO field it never set,
+- `r3v_code.exe` gained the one VERSIONINFO field it never set,
   `LegalCopyright`.
 - `scripts/verify-pe-metadata.py` fails the release if either shipped PE has a
   non-zero overlay, or if VERSIONINFO is not readable from the *mapped image*
   (only bytes up to the end of the last section are mapped, which is why the
   appended block was invisible).
-- The AV-trigger guard now also runs against `AlphaCode.Desktop.exe` in both
+- The AV-trigger guard now also runs against `R3v-code.Desktop.exe` in both
   `release.yml` and `scripts/release-build.sh`; previously only the CLI was
   scanned alongside the CLI.
 
@@ -343,8 +343,8 @@ Two consequences, both measured rather than assumed:
 | Check | 1.1.21 host | 1.1.22 host |
 |---|---|---|
 | PE overlay | 684 bytes | **0 bytes** |
-| `ProductName` (Windows) | *(empty)* | `AlphaCode` |
-| `CompanyName` (Windows) | *(empty)* | `AlphaCode` |
+| `ProductName` (Windows) | *(empty)* | `R3v-code` |
+| `CompanyName` (Windows) | *(empty)* | `R3v-code` |
 | `LegalCopyright` (Windows) | *(empty)* | `Copyright (c) Ali Essam` |
 | Embedded script identity | `934702dd…` | `934702dd…` (unchanged) |
 | `verify-pe-metadata.py` | FAIL | OK |
@@ -353,7 +353,7 @@ Two consequences, both measured rather than assumed:
 | Functional launch | window, responding | window, responding |
 
 The GUI was re-launched after the change: `MainWindowHandle != 0`,
-`MainWindowTitle = AlphaCode`, `Responding = True`, and the embedded script's
+`MainWindowTitle = R3v-code`, `Responding = True`, and the embedded script's
 `gui_sha256` matched the source byte-for-byte, so the metadata change did not
 alter behaviour.
 
@@ -361,7 +361,7 @@ alter behaviour.
 
 `scripts/release-build.sh` is the documented way to build a release locally, but it
 did not pass `--remap-path-prefix`, while `.github/workflows/release.yml` did. Building
-the 1.1.22 release with the script therefore produced an `alphacode.exe` carrying
+the 1.1.22 release with the script therefore produced an `r3v_code.exe` carrying
 `C:\Users\<account>\` **2,099 times** — the same defect the 1.1.21 notes
 above describe for CI builds, just on a different path.
 
@@ -369,7 +369,7 @@ That matters beyond privacy: an unsigned PE whose string table is full of a
 single home directory is a recognised reputation signal, and it is one of the
 inputs that keeps the *family* association alive in vendor databases even
 after the specific verdict is fixed. The script now applies the same two remaps
-as CI (`workspace -> /alphacode`, `registry -> /cargo/registry`), and
+as CI (`workspace -> /r3v_code`, `registry -> /cargo/registry`), and
 `verify-pe-metadata.py` fails the release if any `C:\Users\` occurrence
 survives.
 
@@ -379,22 +379,22 @@ survives.
 After wiring the remap flags into `scripts/release-build.sh`, the local release binary
 still carried the builder's path twice. Those two occurrences were not `file!()`
 literals: they came from `env!("CARGO_MANIFEST_DIR")` in
-`alphacode_build_support::paths::get_repo_dir` and
-`alphacode_telemetry_core::state_support::telemetry_alphacode_repo_dir`, which use the
+`r3v_code_build_support::paths::get_repo_dir` and
+`r3v_code_telemetry_core::state_support::telemetry_r3v_code_repo_dir`, which use the
 compile-time checkout path to locate the repo for self-dev mode. `--remap-path-prefix`
 rewrites `file!()` and `#[track_caller]` locations; it does not rewrite an
 `env!()` string the crate chooses to embed.
 
-Both sites now consult `alphacode_build_meta::is_release_build()` and skip the
+Both sites now consult `r3v_code_build_meta::is_release_build()` and skip the
 compile-time directory in a release build, where the executable-relative and
 working-directory fallbacks already cover the same lookup. Measured on the
 rebuilt 1.1.22 binary: `or0to` 2,097 -> **0**, `OneDrive` -> **0**, while
-`/alphacode` and `/cargo/registry` remain present, so panic messages still point
+`/r3v_code` and `/cargo/registry` remain present, so panic messages still point
 at the repository layout.
 ### What is still true and not fixed by source
 
 - **Unsigned binaries.** Still the strongest single input to reputation and
-  SmartScreen. This is the remaining human step: AlphaCode has since been
+  SmartScreen. This is the remaining human step: R3v-code has since been
   accepted into the SignPath Foundation OSS program and the repository is wired
   for Authenticode signing -- see `docs/engineering/code-signing.md`.
 - **`detect-debug-environment`.** The .NET/WPF runtime reaches

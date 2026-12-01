@@ -1,0 +1,551 @@
+use std::collections::{HashMap, VecDeque};
+use std::hash::{Hash, Hasher};
+use std::time::Instant;
+
+use crate::r3v_code_task_types::goal_contract::{ContractPhase, GoalContract};
+
+/// Tracks per-phase call counts and wall-clock time for checkpoint reminders.
+/// Also tracks consecutive failures per tool for the auxiliary-tool stop-loss.
+pub struct BudgetEnforcer {
+    /// Start time of the current phase.
+    phase_start: Instant,
+    /// Call count in the current phase.
+    phase_calls: u32,
+    checkpoint_reported: bool,
+    /// Current phase being tracked.
+    current_phase: ContractPhase,
+    /// Per-tool consecutive failure counts.
+    consecutive_failures: HashMap<String, u32>,
+    /// Tools flagged as degraded (consecutive failures >= threshold).
+    degraded_tools: HashMap<String, DegradedInfo>,
+    /// Total calls across all phases.
+    total_calls: u32,
+    /// Call count when the highest-tier evidence arrived (if any).
+    goal_achieved_at_call: Option<u32>,
+    /// Bounded fingerprints only: never retain tool inputs or error payloads.
+    recent_failures: VecDeque<(u64, u64, u32)>,
+}
+
+#[derive(Debug, Clone)]
+#[allow(dead_code)]
+pub(crate) struct DegradedInfo {
+    failures: u32,
+    flagged_at: u32,
+}
+
+impl BudgetEnforcer {
+    pub fn new() -> Self {
+        Self {
+            phase_start: Instant::now(),
+            phase_calls: 0,
+            checkpoint_reported: false,
+            current_phase: ContractPhase::Recon,
+            consecutive_failures: HashMap::new(),
+            degraded_tools: HashMap::new(),
+            total_calls: 0,
+            goal_achieved_at_call: None,
+            recent_failures: VecDeque::new(),
+        }
+    }
+
+    /// Record a tool call and flag checkpoints or degraded report-phase tools.
+    pub fn record_call(&mut self, tool_name: &str, contract: &GoalContract) -> BudgetVerdict {
+        let tool_name = crate::r3v_code_tool_types::resolve_tool_name(tool_name);
+        self.transition_phase(contract.phase);
+        self.total_calls = self.total_calls.saturating_add(1);
+        self.phase_calls = self.phase_calls.saturating_add(1);
+
+        // Check if the tool is degraded.
+        //
+        // Use `contract.phase` as the source of truth, not `self.current_phase`:
+        // `current_phase` was pinned at `Recon` forever (nothing advanced it on
+        // normal progress), so this `Report` arm was unreachable and the
+        // stop-loss only ever fired via `is_terminal()`.
+        if let Some(info) = self.degraded_tools.get(tool_name) {
+            // Only reject if the contract is satisfiable without this tool
+            if contract.is_terminal() || contract.phase == ContractPhase::Report {
+                return BudgetVerdict::Rejected(format!(
+                    "Tool '{}' is degraded ({} consecutive failures). Goal is already satisfiable without it.",
+                    tool_name, info.failures
+                ));
+            }
+        }
+
+        if self.checkpoint_reported {
+            return BudgetVerdict::Allowed;
+        }
+        let budget = self.budget_for_phase(contract);
+        let elapsed = self.phase_start.elapsed();
+
+        if self.phase_calls > budget.max_calls {
+            self.checkpoint_reported = true;
+            return BudgetVerdict::OverBudget(format!(
+                "Phase '{}' exceeded budget: {} calls (max {})",
+                contract.phase.as_str(),
+                self.phase_calls,
+                budget.max_calls
+            ));
+        }
+
+        if elapsed.as_secs() > budget.max_seconds {
+            self.checkpoint_reported = true;
+            return BudgetVerdict::OverBudget(format!(
+                "Phase '{}' exceeded time budget: {}s (max {}s)",
+                contract.phase.as_str(),
+                elapsed.as_secs(),
+                budget.max_seconds
+            ));
+        }
+
+        BudgetVerdict::Allowed
+    }
+
+    /// Record a tool call result (success or failure).
+    pub fn record_result(&mut self, tool_name: &str, success: bool) {
+        let tool_name = crate::r3v_code_tool_types::resolve_tool_name(tool_name);
+        if success {
+            self.consecutive_failures.insert(tool_name.to_string(), 0);
+            // A tool that has recovered is not degraded. Without this removal a
+            // tool that failed twice (transient DNS, a flaky endpoint) stayed in
+            // `degraded_tools` with a stale failure count for the rest of the
+            // session, and every later call was rejected with a message that was
+            // no longer true.
+            self.degraded_tools.remove(tool_name);
+        } else {
+            let failures = self
+                .consecutive_failures
+                .entry(tool_name.to_string())
+                .or_insert(0);
+            *failures = failures.saturating_add(1);
+
+            // Flag as degraded after 2 consecutive failures
+            if *failures >= 2 {
+                self.degraded_tools.insert(
+                    tool_name.to_string(),
+                    DegradedInfo {
+                        failures: *failures,
+                        flagged_at: self.total_calls,
+                    },
+                );
+            }
+        }
+    }
+
+    fn call_fingerprint(tool_name: &str, input: &serde_json::Value) -> u64 {
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        crate::r3v_code_tool_types::resolve_tool_name(tool_name).hash(&mut hasher);
+        input.hash(&mut hasher);
+        hasher.finish()
+    }
+
+    /// Add actionable feedback when the same call fails the same way again.
+    /// This is advisory: transient retries and alternative inputs remain allowed.
+    pub fn recovery_error(
+        &mut self,
+        tool_name: &str,
+        input: &serde_json::Value,
+        error: &anyhow::Error,
+    ) -> String {
+        let call = Self::call_fingerprint(tool_name, input);
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        error.to_string().hash(&mut hasher);
+        let failure = hasher.finish();
+        let prior = self
+            .recent_failures
+            .iter()
+            .position(|(key, message, _)| *key == call && *message == failure)
+            .and_then(|index| self.recent_failures.remove(index));
+        let count = prior.map_or(1, |(_, _, count)| count.saturating_add(1));
+        self.recent_failures.push_back((call, failure, count));
+        if self.recent_failures.len() > 16 {
+            self.recent_failures.pop_front();
+        }
+        let mut message = crate::tool::agent_facing_error(
+            crate::r3v_code_tool_types::resolve_tool_name(tool_name),
+            error,
+        );
+        if count >= 2 {
+            message.push_str(&format!(
+                "\nRecovery checkpoint: this call has failed with the same inputs and error {count} times. Inspect the cause and change the inputs, repair the prerequisite, or use another approach before retrying. If the failure is transient, verify recovery before repeating a state-changing action. Report any remaining blocker accurately."
+            ));
+        }
+        message
+    }
+
+    /// A successful retry invalidates old failure evidence for this call only.
+    pub fn record_recovery_success(&mut self, tool_name: &str, input: &serde_json::Value) {
+        let call = Self::call_fingerprint(tool_name, input);
+        self.recent_failures.retain(|(key, _, _)| *key != call);
+    }
+
+    /// Mark the goal as achieved (called when terminal evidence arrives).
+    pub fn mark_goal_achieved(&mut self) {
+        if self.goal_achieved_at_call.is_none() {
+            self.goal_achieved_at_call = Some(self.total_calls);
+        }
+    }
+
+    /// Transition to a new phase. Resets phase-local counters.
+    pub fn transition_phase(&mut self, new_phase: ContractPhase) {
+        if new_phase != self.current_phase {
+            self.current_phase = new_phase;
+            self.phase_calls = 0;
+            self.checkpoint_reported = false;
+            self.phase_start = Instant::now();
+        }
+    }
+
+    /// Start a new turn: reset the per-phase counters and adopt the contract's
+    /// current phase.
+    ///
+    /// `BudgetEnforcer` is a per-`Agent` field that lives across turns, so
+    /// without this reset `phase_calls` accumulated over an entire session.
+    /// A session doing 5 recon calls per turn tripped the 20-call `Execute`
+    /// budget after ~4 turns and was then permanently forced into `Report`.
+    pub fn begin_turn(&mut self, phase: Option<ContractPhase>) {
+        let phase = phase.unwrap_or(ContractPhase::Recon);
+        if phase != self.current_phase {
+            self.current_phase = phase;
+        }
+        self.phase_calls = 0;
+        self.checkpoint_reported = false;
+        self.phase_start = Instant::now();
+        self.recent_failures.clear();
+    }
+
+    /// Get the budget for a phase.
+    ///
+    /// Reads the contract's own `budgets` rather than `PhaseBudgets::default()`.
+    /// `GoalContract.budgets` is a real, serialized, per-mission field, but it
+    /// was never read here, so any budget a mission actually configured was
+    /// silently ignored and the hardcoded default was always enforced.
+    fn budget_for_phase(
+        &self,
+        contract: &GoalContract,
+    ) -> crate::r3v_code_task_types::goal_contract::Budget {
+        let budgets = &contract.budgets;
+        match contract.phase {
+            ContractPhase::Recon => budgets.recon.clone(),
+            ContractPhase::Execute => budgets.execute.clone(),
+            ContractPhase::Verify => budgets.verify.clone(),
+            ContractPhase::Report => crate::r3v_code_task_types::goal_contract::Budget {
+                max_calls: 3,
+                max_seconds: 60,
+            },
+        }
+    }
+
+    /// Check if the verify phase has outlived the execute phase (wall-clock
+    /// awareness). Returns `true` if verification is taking too long.
+    #[allow(dead_code)]
+    pub fn verify_phase_overrun(&self, contract: &GoalContract) -> bool {
+        if contract.phase != ContractPhase::Verify {
+            return false;
+        }
+        let verify_budget = contract.budgets.verify.clone();
+        self.phase_start.elapsed().as_secs() > verify_budget.max_seconds
+    }
+
+    /// Get the number of calls after the goal was achieved.
+    pub fn post_goal_calls(&self) -> u32 {
+        match self.goal_achieved_at_call {
+            Some(achieved_at) => self.total_calls.saturating_sub(achieved_at),
+            None => 0,
+        }
+    }
+
+    /// Get total calls.
+    pub fn total_calls(&self) -> u32 {
+        self.total_calls
+    }
+
+    /// Get the call count when the goal was achieved.
+    #[allow(dead_code)]
+    pub fn goal_achieved_at_call(&self) -> Option<u32> {
+        self.goal_achieved_at_call
+    }
+
+    /// Get consecutive failures for a tool.
+    #[allow(dead_code)]
+    pub fn consecutive_failures(&self, tool_name: &str) -> u32 {
+        let tool_name = crate::r3v_code_tool_types::resolve_tool_name(tool_name);
+        self.consecutive_failures
+            .get(tool_name)
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// Check if a tool is degraded.
+    #[allow(dead_code)]
+    pub fn is_degraded(&self, tool_name: &str) -> bool {
+        self.degraded_tools
+            .contains_key(crate::r3v_code_tool_types::resolve_tool_name(tool_name))
+    }
+
+    /// Get all degraded tools.
+    #[allow(dead_code)]
+    pub fn degraded_tools(&self) -> &HashMap<String, DegradedInfo> {
+        &self.degraded_tools
+    }
+}
+
+/// Result of a budget check.
+#[derive(Debug, Clone)]
+pub enum BudgetVerdict {
+    /// Call is allowed.
+    Allowed,
+    /// Call is allowed and a phase checkpoint is due.
+    OverBudget(String),
+    /// Call is rejected due to degraded tool.
+    Rejected(String),
+}
+
+impl BudgetVerdict {
+    #[allow(dead_code)]
+    pub fn is_allowed(&self) -> bool {
+        !matches!(self, Self::Rejected(_))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::r3v_code_task_types::goal_contract::*;
+
+    fn make_contract(phase: ContractPhase) -> GoalContract {
+        GoalContract {
+            objective: "test".into(),
+            success_criteria: vec![],
+            evidence_tiers: vec![],
+            budgets: PhaseBudgets::default(),
+            stop_policy: StopPolicy::FirstAuthoritativeEvidence,
+            phase,
+            created_at: chrono::Utc::now(),
+            terminal_evidence: None,
+            criterion_evidence: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn record_call_within_budget() {
+        let mut enforcer = BudgetEnforcer::new();
+        let contract = make_contract(ContractPhase::Recon);
+        let verdict = enforcer.record_call("read", &contract);
+        assert!(verdict.is_allowed());
+    }
+
+    #[test]
+    fn identical_failures_get_recovery_feedback_across_aliases() {
+        let mut enforcer = BudgetEnforcer::new();
+        let input = serde_json::json!({"command": "build"});
+        let error = anyhow::anyhow!("missing compiler");
+        let first = enforcer.recovery_error("Bash", &input, &error);
+        assert!(first.contains("missing compiler"));
+        assert!(!first.contains("Recovery checkpoint"));
+        // An unrelated failure must not hide the repeated attempt.
+        enforcer.recovery_error("read", &serde_json::json!({"path": "a"}), &error);
+        let repeated = enforcer.recovery_error("functions.shell_exec", &input, &error);
+        assert!(repeated.contains("same inputs and error 2 times"));
+        assert!(repeated.contains("change the inputs"));
+    }
+
+    #[test]
+    fn different_inputs_and_errors_are_distinct_attempts() {
+        let mut enforcer = BudgetEnforcer::new();
+        let input = serde_json::json!({"command": "build"});
+        enforcer.recovery_error("bash", &input, &anyhow::anyhow!("missing compiler"));
+        let changed_error =
+            enforcer.recovery_error("bash", &input, &anyhow::anyhow!("syntax error"));
+        let changed_input = enforcer.recovery_error(
+            "bash",
+            &serde_json::json!({"command": "test"}),
+            &anyhow::anyhow!("missing compiler"),
+        );
+        assert!(!changed_error.contains("Recovery checkpoint"));
+        assert!(!changed_input.contains("Recovery checkpoint"));
+    }
+
+    #[test]
+    fn recovery_success_clears_only_the_successful_call() {
+        let mut enforcer = BudgetEnforcer::new();
+        let first = serde_json::json!({"command": "build"});
+        let second = serde_json::json!({"command": "test"});
+        let error = anyhow::anyhow!("failure");
+        enforcer.recovery_error("bash", &first, &error);
+        enforcer.recovery_error("bash", &second, &error);
+        enforcer.record_recovery_success("Bash", &first);
+        assert!(
+            !enforcer
+                .recovery_error("bash", &first, &error)
+                .contains("Recovery checkpoint")
+        );
+        assert!(
+            enforcer
+                .recovery_error("bash", &second, &error)
+                .contains("Recovery checkpoint")
+        );
+        enforcer.begin_turn(None);
+        assert!(
+            !enforcer
+                .recovery_error("bash", &second, &error)
+                .contains("Recovery checkpoint")
+        );
+    }
+
+    #[test]
+    fn recovery_history_is_bounded_and_evicts_old_failures() {
+        let mut enforcer = BudgetEnforcer::new();
+        let error = anyhow::anyhow!("failure");
+        for index in 0..100 {
+            enforcer.recovery_error("read", &serde_json::json!({"path": index}), &error);
+        }
+        assert_eq!(enforcer.recent_failures.len(), 16);
+        assert!(
+            !enforcer
+                .recovery_error("read", &serde_json::json!({"path": 0}), &error)
+                .contains("Recovery checkpoint")
+        );
+    }
+
+    #[test]
+    fn aliases_share_degradation_and_recovery_state() {
+        let mut enforcer = BudgetEnforcer::new();
+        enforcer.record_result("functions.shell_exec", false);
+        enforcer.record_result("Bash", false);
+        assert_eq!(enforcer.consecutive_failures("shell"), 2);
+        assert!(enforcer.is_degraded("bash"));
+        let contract = make_contract(ContractPhase::Report);
+        assert!(matches!(
+            enforcer.record_call("functions.Bash", &contract),
+            BudgetVerdict::Rejected(_)
+        ));
+        enforcer.record_result("bash", true);
+        assert!(!enforcer.is_degraded("Bash"));
+        assert!(enforcer.record_call("shell_exec", &contract).is_allowed());
+    }
+
+    #[test]
+    fn record_result_tracks_failures() {
+        let mut enforcer = BudgetEnforcer::new();
+        enforcer.record_result("browser", false);
+        enforcer.record_result("browser", false);
+        assert!(enforcer.is_degraded("browser"));
+        assert_eq!(enforcer.consecutive_failures("browser"), 2);
+    }
+
+    #[test]
+    fn record_result_success_resets_failures() {
+        let mut enforcer = BudgetEnforcer::new();
+        enforcer.record_result("browser", false);
+        enforcer.record_result("browser", true);
+        assert!(!enforcer.is_degraded("browser"));
+        assert_eq!(enforcer.consecutive_failures("browser"), 0);
+    }
+
+    /// A tool that reached the degraded threshold and then succeeded must be
+    /// cleared, not left degraded forever.
+    ///
+    /// `record_result_success_resets_failures` above cannot catch a missing
+    /// `degraded_tools.remove`: it only accumulates one failure before the
+    /// success, so the tool was never inserted in the first place. This one
+    /// crosses the threshold (2 failures), confirms it is degraded, then
+    /// succeeds — which is the sequence a transient failure produces.
+    #[test]
+    fn success_clears_a_tool_that_was_already_degraded() {
+        let mut enforcer = BudgetEnforcer::new();
+        enforcer.record_result("webfetch", false);
+        enforcer.record_result("webfetch", false);
+        assert!(enforcer.is_degraded("webfetch"), "2 failures must degrade");
+
+        enforcer.record_result("webfetch", true);
+        assert!(
+            !enforcer.is_degraded("webfetch"),
+            "a recovered tool must not stay degraded"
+        );
+        assert_eq!(enforcer.consecutive_failures("webfetch"), 0);
+    }
+
+    /// A degraded tool is still rejected once the goal is satisfiable without
+    /// it — and that must key off `contract.phase`, which is the only phase
+    /// source that actually advances. `current_phase` was pinned at `Recon`
+    /// forever, so this branch was previously unreachable.
+    #[test]
+    fn degraded_tool_is_rejected_in_the_report_phase() {
+        let mut enforcer = BudgetEnforcer::new();
+        enforcer.record_result("webfetch", false);
+        enforcer.record_result("webfetch", false);
+
+        let contract = make_contract(ContractPhase::Report);
+        match enforcer.record_call("webfetch", &contract) {
+            BudgetVerdict::Rejected(_) => {}
+            other => panic!("expected Rejected in the Report phase, got {other:?}"),
+        }
+    }
+
+    /// The contract's own budgets must be enforced, not the hardcoded defaults.
+    #[test]
+    fn configured_budget_is_an_advisory_checkpoint() {
+        let mut enforcer = BudgetEnforcer::new();
+        let mut contract = make_contract(ContractPhase::Execute);
+        // Default `execute` budget is 20 calls; make this contract much tighter.
+        contract.budgets.execute.max_calls = 2;
+
+        assert!(enforcer.record_call("read", &contract).is_allowed());
+        assert!(enforcer.record_call("read", &contract).is_allowed());
+        let checkpoint = enforcer.record_call("read", &contract);
+        assert!(matches!(checkpoint, BudgetVerdict::OverBudget(_)));
+        assert!(checkpoint.is_allowed());
+        assert!(matches!(
+            enforcer.record_call("read", &contract),
+            BudgetVerdict::Allowed
+        ));
+    }
+
+    /// `begin_turn` must reset the per-phase counters, otherwise a long session
+    /// carries one turn's progress counters into the next.
+    #[test]
+    fn begin_turn_resets_phase_counters() {
+        let mut enforcer = BudgetEnforcer::new();
+        let contract = make_contract(ContractPhase::Execute);
+        for _ in 0..19 {
+            enforcer.record_call("read", &contract);
+        }
+        enforcer.begin_turn(Some(ContractPhase::Execute));
+        assert!(enforcer.record_call("read", &contract).is_allowed());
+    }
+
+    #[test]
+    fn post_goal_calls_tracking() {
+        let mut enforcer = BudgetEnforcer::new();
+        let contract = make_contract(ContractPhase::Execute);
+
+        // Simulate 5 calls
+        for _ in 0..5 {
+            enforcer.record_call("read", &contract);
+        }
+
+        // Goal achieved at call 3
+        enforcer.mark_goal_achieved();
+
+        // 2 more calls
+        for _ in 0..2 {
+            enforcer.record_call("read", &contract);
+        }
+
+        assert_eq!(enforcer.post_goal_calls(), 2);
+        assert_eq!(enforcer.total_calls(), 7);
+    }
+
+    #[test]
+    fn phase_transition_resets_counters() {
+        let mut enforcer = BudgetEnforcer::new();
+        let contract = make_contract(ContractPhase::Recon);
+
+        for _ in 0..3 {
+            enforcer.record_call("read", &contract);
+        }
+
+        enforcer.transition_phase(ContractPhase::Execute);
+        assert_eq!(enforcer.phase_calls, 0);
+    }
+}

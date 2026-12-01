@@ -9,24 +9,24 @@
 //!
 //! Run with: `cargo test --test phase2_proof`
 
-use alphacode::alphacode_base::browser::{
+use r3v_code::r3v_code_base::browser::{
     PINNED_BRIDGE_ASSET_SHA256, pinned_bridge_asset_sha256, verify_bridge_asset,
     verify_bridge_asset_with_pin,
 };
-use alphacode::alphacode_base::gateway::validate_gateway_bind;
-use alphacode::alphacode_base::skill::dynamic_context_permitted;
-use alphacode::alphacode_base::todo::{
+use r3v_code::r3v_code_base::gateway::validate_gateway_bind;
+use r3v_code::r3v_code_base::skill::dynamic_context_permitted;
+use r3v_code::r3v_code_base::todo::{
     GateObservation, GateObservationKind, clear_session_state, copy_session_state,
     load_gate_observations, load_goals, load_plan, load_session_state, load_todos,
     restore_session_state, save_gate_observations, save_goals, save_plan, save_todos, todos_exist,
 };
-use alphacode::alphacode_command_risk::{
+use r3v_code::r3v_code_command_risk::{
     GateOutcome, Justification, RiskAssessment, RiskFinding, RiskLevel, gate,
 };
-use alphacode::alphacode_notify_email::{
+use r3v_code::r3v_code_notify_email::{
     extract_permission_id, parse_permission_reply, sender_matches_configured,
 };
-use alphacode::alphacode_task_types::{TodoGoal, TodoItem, TodoPlan};
+use r3v_code::r3v_code_task_types::{TodoGoal, TodoItem, TodoPlan};
 
 // ---------------------------------------------------------------------------
 // Browser bridge download SHA-256 (review-28 #5): fail closed with no pin.
@@ -125,7 +125,7 @@ fn destructive_gate_tiers_match_security_md() {
     // happens to run in.
     // SAFETY: this test binary does not read the variable anywhere else, and
     // removing it only ever makes the gate stricter for this process.
-    unsafe { std::env::remove_var("ALPHACODE_ALLOW_DESTRUCTIVE_CONFIRM") };
+    unsafe { std::env::remove_var("R3V_CODE_ALLOW_DESTRUCTIVE_CONFIRM") };
 
     for level in [RiskLevel::Safe, RiskLevel::Low] {
         assert_eq!(
@@ -194,7 +194,7 @@ fn proof_home() -> &'static std::path::Path {
         // SAFETY: set once for this test binary, before any todo storage is
         // touched; every test in this file that uses todo storage shares
         // this home and isolates itself with unique session ids.
-        unsafe { std::env::set_var("ALPHACODE_HOME", dir.path()) };
+        unsafe { std::env::set_var("R3V_CODE_HOME", dir.path()) };
         dir
     });
     dir.path()
@@ -369,8 +369,8 @@ fn permission_reply_sender_must_be_the_configured_address() {
 #[cfg(unix)]
 #[tokio::test]
 async fn background_task_files_are_owner_only() {
-    use alphacode::alphacode_base::background::BackgroundTaskManager;
-    use alphacode::alphacode_tool_types::ToolOutput;
+    use r3v_code::r3v_code_base::background::BackgroundTaskManager;
+    use r3v_code::r3v_code_tool_types::ToolOutput;
     use std::os::unix::fs::PermissionsExt;
 
     fn mode(path: &std::path::Path) -> u32 {

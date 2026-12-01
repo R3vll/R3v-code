@@ -19,7 +19,7 @@ name: signpath rehearsal
 # So `release-signing` stays INVALID until we demonstrate a working setup. Every
 # signing request this organization has ever made is `Failed` -- the three on
 # record are a 250-byte probe and two upload probes, none of which contained the
-# `alphacode.exe` + `AlphaCode.Desktop.exe` pair the artifact configuration
+# `r3v_code.exe` + `R3v-code.Desktop.exe` pair the artifact configuration
 # names. Waiting for the certificate therefore accomplishes nothing.
 #
 # The real archive cannot be submitted from the maintainer's machine: measured
@@ -157,24 +157,24 @@ jobs:
           # already used cygpath for both; this now matches it.
           workspace="$(cygpath -m "$PWD")"
           registry="$(cygpath -m "$HOME/.cargo/registry")"
-          echo "remap: ${workspace}=>/alphacode  ${registry}=>/cargo/registry"
-          export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${workspace}=/alphacode --remap-path-prefix=${registry}=/cargo/registry"
-          export ALPHACODE_RELEASE_BUILD=1
-          export ALPHACODE_BUILD_GIT_DIRTY=0
+          echo "remap: ${workspace}=>/r3v_code  ${registry}=>/cargo/registry"
+          export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${workspace}=/r3v_code --remap-path-prefix=${registry}=/cargo/registry"
+          export R3V_CODE_RELEASE_BUILD=1
+          export R3V_CODE_BUILD_GIT_DIRTY=0
           # No tag on a dispatch; derive the identity from the manifest so
           # `--version` reports the version this source actually declares.
           version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
-          export ALPHACODE_BUILD_SEMVER="$version"
+          export R3V_CODE_BUILD_SEMVER="$version"
           echo "Rehearsal version: $version"
-          cargo build --release --locked --target "$TARGET" --bin alphacode
+          cargo build --release --locked --target "$TARGET" --bin r3v_code
 
       - name: Package archive (same layout as the release)
         shell: bash
         env:
           TARGET: x86_64-pc-windows-msvc
-          ARCHIVE_BASE: alphacode-windows-x86_64
-          BIN: target/x86_64-pc-windows-msvc/release/alphacode.exe
-          HOST: target/x86_64-pc-windows-msvc/release/AlphaCode.Desktop.exe
+          ARCHIVE_BASE: r3v_code-windows-x86_64
+          BIN: target/x86_64-pc-windows-msvc/release/r3v_code.exe
+          HOST: target/x86_64-pc-windows-msvc/release/R3v-code.Desktop.exe
         run: |
           set -euo pipefail
           test -f "$BIN"  || { echo "::error::$BIN was not produced"; exit 1; }
@@ -198,15 +198,15 @@ jobs:
         shell: bash
         env:
           TARGET: x86_64-pc-windows-msvc
-          ARCHIVE_BASE: alphacode-windows-x86_64
+          ARCHIVE_BASE: r3v_code-windows-x86_64
         run: |
           set -euo pipefail
-          python scripts/verify-pe-single-image.py "target/$TARGET/release/alphacode.exe"
-          python scripts/verify-no-av-triggers.py  "target/$TARGET/release/alphacode.exe"
-          python scripts/verify-pe-metadata.py     "target/$TARGET/release/AlphaCode.Desktop.exe"
-          python scripts/verify-no-av-triggers.py  "target/$TARGET/release/AlphaCode.Desktop.exe"
+          python scripts/verify-pe-single-image.py "target/$TARGET/release/r3v_code.exe"
+          python scripts/verify-no-av-triggers.py  "target/$TARGET/release/r3v_code.exe"
+          python scripts/verify-pe-metadata.py     "target/$TARGET/release/R3v-code.Desktop.exe"
+          python scripts/verify-no-av-triggers.py  "target/$TARGET/release/R3v-code.Desktop.exe"
           listing="$(unzip -Z1 "${ARCHIVE_BASE}.zip")"
-          for required in alphacode.exe AlphaCode.Desktop.exe; do
+          for required in r3v_code.exe R3v-code.Desktop.exe; do
             grep -qx "$required" <<<"$listing" || {
               echo "::error::${ARCHIVE_BASE}.zip is missing $required at the archive root"; exit 1; }
           done
@@ -217,11 +217,11 @@ jobs:
       # a zip we built ourselves therefore produces a zip-in-a-zip:
       #
       #   rehearsal-unsigned-....zip        <- GitHub's container (the <zip-file> root)
-      #     alphacode-windows-x86_64.zip    <- ours
-      #       alphacode.exe
-      #       AlphaCode.Desktop.exe
+      #     r3v_code-windows-x86_64.zip    <- ours
+      #       r3v_code.exe
+      #       R3v-code.Desktop.exe
       #
-      # `<pe-file path="alphacode.exe">` then matches 0 items. Verified against a
+      # `<pe-file path="r3v_code.exe">` then matches 0 items. Verified against a
       # real request (ee6df7d7): SignPath reported "Expected path to match
       # exactly 1 item, but found 0", and the SHA-256 it recorded for the
       # received artifact was byte-identical to the double-wrapped download.
@@ -233,10 +233,10 @@ jobs:
         id: rehearsal-upload
         uses: actions/upload-artifact@v7
         with:
-          name: rehearsal-unsigned-alphacode-windows-x86_64
+          name: rehearsal-unsigned-r3v_code-windows-x86_64
           path: |
-            target/x86_64-pc-windows-msvc/release/alphacode.exe
-            target/x86_64-pc-windows-msvc/release/AlphaCode.Desktop.exe
+            target/x86_64-pc-windows-msvc/release/r3v_code.exe
+            target/x86_64-pc-windows-msvc/release/R3v-code.Desktop.exe
           if-no-files-found: error
 
       - name: Submit signing request
@@ -282,7 +282,7 @@ jobs:
         run: |
           set -euo pipefail
           # The connector names the downloaded zip after the *artifact name*
-          # (rehearsal-unsigned-alphacode-windows-x86_64.zip), not after the
+          # (rehearsal-unsigned-r3v_code-windows-x86_64.zip), not after the
           # release archive, because the artifact we hand SignPath is now the
           # loose binaries. So locate it rather than assuming a filename --
           # the previous version hardcoded the release name and reported
@@ -296,7 +296,7 @@ jobs:
           # The order is the point: SignPath must not add a PE overlay (the
           # certificate table is excluded from that check by design) and must
           # not disturb the two structural fixes that produced this release.
-          for binary in alphacode.exe AlphaCode.Desktop.exe; do
+          for binary in r3v_code.exe R3v-code.Desktop.exe; do
             path="signed-check/$binary"
             [ -f "$path" ] || { echo "::error::$signed is missing $binary after signing"; exit 1; }
             python scripts/verify-pe-metadata.py "$path"
@@ -308,7 +308,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          foreach ($name in @('alphacode.exe', 'AlphaCode.Desktop.exe')) {
+          foreach ($name in @('r3v_code.exe', 'R3v-code.Desktop.exe')) {
             $sig = Get-AuthenticodeSignature -LiteralPath "signed-check/$name"
             Write-Host ("{0}: {1} signer={2}" -f $name, $sig.Status, $sig.SignerCertificate.Subject)
             if (-not $sig.SignerCertificate) {
@@ -328,7 +328,7 @@ jobs:
       - name: Upload the signed rehearsal archive
         uses: actions/upload-artifact@v7
         with:
-          name: rehearsal-signed-alphacode-windows-x86_64
+          name: rehearsal-signed-r3v_code-windows-x86_64
           # Wildcard: the connector names the zip after the artifact name, not
           # after the release archive. A hardcoded path silently matched
           # nothing here.
@@ -339,7 +339,7 @@ jobs:
       - name: Report the signed binaries
         shell: pwsh
         run: |
-          foreach ($name in @('alphacode.exe', 'AlphaCode.Desktop.exe')) {
+          foreach ($name in @('r3v_code.exe', 'R3v-code.Desktop.exe')) {
             $sig = Get-AuthenticodeSignature -LiteralPath "signed-check/$name"
             $fileVersion = (Get-Item "signed-check/$name").VersionInfo.FileVersion
             Add-Content $env:GITHUB_STEP_SUMMARY ""

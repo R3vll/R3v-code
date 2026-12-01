@@ -7,7 +7,7 @@ export type Lang = 'en' | 'ar';
 type Translations = typeof en;
 
 const bundles: Record<Lang, Translations> = { en, ar };
-const LANG_STORAGE_KEY = 'alphacode.gui.lang';
+const LANG_STORAGE_KEY = 'r3v_code.gui.lang';
 
 interface I18nCtx {
   lang: Lang;

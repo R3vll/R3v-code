@@ -119,7 +119,7 @@ jobs:
         shell: bash
         env:
           REMAP_MARKER: ${{ steps.remap.outputs.marker }}
-          ALPHACODE_REQUIRE_GUI_ASSETS: "1"
+          R3V_CODE_REQUIRE_GUI_ASSETS: "1"
         run: |
           set -euo pipefail
           # `${REMAP_MARKER:-}` is empty on non-Windows runners, so the branch is
@@ -127,21 +127,21 @@ jobs:
           if [ -n "${REMAP_MARKER:-}" ]; then
             workspace="$(cygpath -m "$PWD")"
             registry="$(cygpath -m "$HOME/.cargo/registry")"
-            export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${workspace}=/alphacode --remap-path-prefix=${registry}=/cargo/registry"
+            export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${workspace}=/r3v_code --remap-path-prefix=${registry}=/cargo/registry"
             # Tell the guard which profile path to search for; it cannot infer
             # the CI account name otherwise and would silently skip the check.
-            export ALPHACODE_BUILD_PATH_MARKER="$REMAP_MARKER"
+            export R3V_CODE_BUILD_PATH_MARKER="$REMAP_MARKER"
           fi
-          cargo build --release --locked --target ${{ matrix.target }} --bin alphacode
+          cargo build --release --locked --target ${{ matrix.target }} --bin r3v_code
 
       - name: Verify embedded GUI assets are present in release binary
         shell: bash
         run: |
           set -euo pipefail
-          BIN="target/${{ matrix.target }}/release/alphacode"
+          BIN="target/${{ matrix.target }}/release/r3v_code"
           [ -f "${BIN}.exe" ] && BIN="${BIN}.exe"
           test -f "$BIN" || { echo "::error::$BIN was not produced"; exit 1; }
-          for needle in ALPHACODE_EMBEDDED_GUI_UI_V1 index.html; do
+          for needle in R3V_CODE_EMBEDDED_GUI_UI_V1 index.html; do
             if ! grep -aq -- "$needle" "$BIN"; then
               echo "::error file=build.rs::embedded GUI marker '$needle' missing from $BIN"
               exit 1
@@ -159,10 +159,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          BIN="target/${{ matrix.target }}/release/alphacode.exe"
-          HOST="target/${{ matrix.target }}/release/AlphaCode.Desktop.exe"
+          BIN="target/${{ matrix.target }}/release/r3v_code.exe"
+          HOST="target/${{ matrix.target }}/release/R3v-code.Desktop.exe"
           test -f "$HOST" || { echo "::error::$HOST was not produced"; exit 1; }
-          # `alphacode.exe` must not embed a second PE (1.0.92 `Gen:Variant.Barys`).
+          # `r3v_code.exe` must not embed a second PE (1.0.92 `Gen:Variant.Barys`).
           python scripts/verify-pe-single-image.py "$BIN"
           python scripts/verify-pe-single-image.py "$HOST"
           # Neither binary may carry a PE overlay, lack VERSIONINFO in the mapped
@@ -176,7 +176,7 @@ jobs:
       - name: Verify Windows desktop shortcut launcher
         if: runner.os == 'Windows'
         shell: powershell
-        run: ./scripts/tests/gui-launcher.tests.ps1 -Launcher "target/${{ matrix.target }}/release/AlphaCode.Desktop.exe"
+        run: ./scripts/tests/gui-launcher.tests.ps1 -Launcher "target/${{ matrix.target }}/release/R3v-code.Desktop.exe"
 
   test:
     name: test (${{ matrix.os }})

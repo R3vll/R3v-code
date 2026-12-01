@@ -2,7 +2,7 @@
 //!
 //! 1. GUI screenshot: now a real headless-Chrome test in this file
 //!    (`gui_screenshot_with_headless_chrome`). It starts the actual
-//!    `alphacode gui` server, drives the page over the DevTools protocol,
+//!    `r3v_code gui` server, drives the page over the DevTools protocol,
 //!    sends a message, screenshots it, and asserts on the DOM, the
 //!    console, and the favicon. It self-skips with a printed reason when
 //!    the environment cannot run it (no Chrome/Chromium on PATH, or the
@@ -11,7 +11,7 @@
 //!
 //! 2. TUI input-border overwrite: resolved as a render-buffer test —
 //!    see `composer_border_survives_streamed_reply_transitions` in
-//!    `src/alphacode_tui/tui/ui_tests/basic/border_integrity.rs`, which
+//!    `src/r3v_code_tui/tui/ui_tests/basic/border_integrity.rs`, which
 //!    draws the real page (streaming, just-finished, and
 //!    pending-feedback states) into a ratatui `TestBackend` buffer and
 //!    asserts the composer border glyphs survive in every state. The
@@ -46,7 +46,7 @@ fn find_headless_chrome() -> Option<PathBuf> {
     None
 }
 
-/// GUI screenshot test: the desktop GUI served by `alphacode gui`,
+/// GUI screenshot test: the desktop GUI served by `r3v_code gui`,
 /// driven in headless Chrome over the DevTools protocol.
 ///
 /// Asserts the page loads, the composer is present and fully inside the
@@ -79,13 +79,13 @@ async fn gui_screenshot_with_headless_chrome() {
     }
 
     // -- start the real GUI server --------------------------------------
-    let mut server = tokio::process::Command::new(env!("CARGO_BIN_EXE_alphacode"))
+    let mut server = tokio::process::Command::new(env!("CARGO_BIN_EXE_r3v_code"))
         .args(["--no-update", "gui"])
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
         .kill_on_drop(true)
         .spawn()
-        .expect("spawn alphacode gui");
+        .expect("spawn r3v_code gui");
     let stdout = server.stdout.take().expect("server stdout piped");
     let mut lines = tokio::io::BufReader::new(stdout).lines();
     let base_url = tokio::time::timeout(Duration::from_secs(60), async {
@@ -98,14 +98,14 @@ async fn gui_screenshot_with_headless_chrome() {
                     .to_string();
             }
         }
-        panic!("alphacode gui exited before announcing its URL");
+        panic!("r3v_code gui exited before announcing its URL");
     })
     .await
-    .expect("alphacode gui starts within 60s");
+    .expect("r3v_code gui starts within 60s");
 
     // -- start headless Chrome -------------------------------------------
     let profile_dir =
-        std::env::temp_dir().join(format!("alphacode-gui-test-profile-{}", std::process::id()));
+        std::env::temp_dir().join(format!("r3v_code-gui-test-profile-{}", std::process::id()));
     let mut browser = tokio::process::Command::new(&chrome)
         .args([
             "--headless=new",

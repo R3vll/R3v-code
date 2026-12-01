@@ -1,5 +1,5 @@
-# Copy this file to ~/.alphacode/config.toml, or use ALPHACODE_HOME
-# to choose the directory. Leave provider selection to alphacode login.
+# Copy this file to ~/.r3v_code/config.toml, or use R3V_CODE_HOME
+# to choose the directory. Leave provider selection to r3v_code login.
 [display]
 # Align the transcript at the left edge of the terminal.
 centered = false

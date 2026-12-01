@@ -82,7 +82,7 @@ performance. No comparative model or live-target benchmark was run in this pass.
 - Full rerun with four test threads: **6,363 passed, zero failures, 11 ignored**, 262.67 seconds.
 
 Windows builds used the VS 2022 MSVC environment and the target directory under
-`C:/Users/or0to/AppData/Local/Temp/alphacode-target`, outside OneDrive.
+`C:/Users/or0to/AppData/Local/Temp/r3v_code-target`, outside OneDrive.
 Existing in-flight changes were preserved.
 
 

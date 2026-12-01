@@ -1,6 +1,6 @@
 //! alphagrep: code search and retrieval for coding agents.
 //!
-//! alphagrep is the search engine behind alphacode's `alphagrep` tool. It offers
+//! alphagrep is the search engine behind r3v_code's `alphagrep` tool. It offers
 //! four modes:
 //!
 //! * **grep** ([`search`]) — literal or regex content search with glob and file

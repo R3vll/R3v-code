@@ -3,7 +3,7 @@
 
 Why this exists
 ---------------
-Two independent, *structural* defects put the 1.1.21 `AlphaCode.Desktop.exe`
+Two independent, *structural* defects put the 1.1.21 `R3v-code.Desktop.exe`
 (GUI host, sha256 `f61b747a...e272a054`) in front of VirusTotal's heuristics:
 
 1. **PE overlay.** `build.rs::append_version_resource` compiled a VERSIONINFO
@@ -75,7 +75,7 @@ def build_path_marker() -> bytes | None:
     when neither is available, in which case the caller reports the check as
     skipped rather than silently passing.
     """
-    override = os.environ.get("ALPHACODE_BUILD_PATH_MARKER")
+    override = os.environ.get("R3V_CODE_BUILD_PATH_MARKER")
     if override:
         return override.encode("utf-8", "ignore")
     profile = os.environ.get("USERPROFILE")
@@ -316,7 +316,7 @@ def main(argv: list[str]) -> int:
 
     if skipped:
         print(
-            "note: build-path check skipped (no ALPHACODE_BUILD_PATH_MARKER or "
+            "note: build-path check skipped (no R3V_CODE_BUILD_PATH_MARKER or "
             "USERPROFILE in the environment)",
             file=sys.stderr,
         )

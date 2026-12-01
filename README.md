@@ -3,12 +3,12 @@
 <div align="center">
 
 <a href="https://alphacli.github.io/">
-  <img src="logo.png" alt="AlphaCode logo: free open-source AI coding agent for the terminal" width="840">
+  <img src="logo.png" alt="R3v-code logo: free open-source AI coding agent for the terminal" width="840">
 </a>
 
 <br>
 
-# AlphaCode: Free Open-Source AI Coding Agent for Your Terminal
+# R3v-code: Free Open-Source AI Coding Agent for Your Terminal
 
 **Built in Rust. Understands your codebase, edits files, runs commands and tests, drives a real Firefox session, controls desktop apps, and verifies its own work.**
 
@@ -16,15 +16,15 @@
 
 <br>
 
-[![GitHub stars](https://img.shields.io/github/stars/dragonked2/alphacode?style=for-the-badge&label=Stars&labelColor=1a1a2e&color=FFD34D&logo=github&logoColor=white)](https://github.com/dragonked2/alphacode/stargazers)
-[![Latest release](https://img.shields.io/github/v/release/dragonked2/alphacode?style=for-the-badge&label=Release&labelColor=1a1a2e&color=D7A93F)](https://github.com/dragonked2/alphacode/releases)
-[![MIT license](https://img.shields.io/github/license/dragonked2/alphacode?style=for-the-badge&label=License&labelColor=1a1a2e&color=F5A623)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/dragonked2/r3v_code?style=for-the-badge&label=Stars&labelColor=1a1a2e&color=FFD34D&logo=github&logoColor=white)](https://github.com/dragonked2/r3v_code/stargazers)
+[![Latest release](https://img.shields.io/github/v/release/dragonked2/r3v_code?style=for-the-badge&label=Release&labelColor=1a1a2e&color=D7A93F)](https://github.com/dragonked2/r3v_code/releases)
+[![MIT license](https://img.shields.io/github/license/dragonked2/r3v_code?style=for-the-badge&label=License&labelColor=1a1a2e&color=F5A623)](LICENSE)
 
 [![Built with Rust](https://img.shields.io/badge/Rust-native_binary-DEA584?style=flat-square&logo=rust&logoColor=white&labelColor=1a1a2e)](#installation-options)
 [![40+ agent tools](https://img.shields.io/badge/Agent_tools-40%2B-D7A93F?style=flat-square&labelColor=1a1a2e)](#built-in-tools-skills-and-mcp)
 [![No API key required](https://img.shields.io/badge/Free_to_start-no_API_key-2CBB5D?style=flat-square&labelColor=1a1a2e)](#quick-start)
 [![Windows, macOS, Linux](https://img.shields.io/badge/Platforms-Windows_%7C_macOS_%7C_Linux-4A90D9?style=flat-square&labelColor=1a1a2e)](#install-in-30-seconds)
-[![Last commit](https://img.shields.io/github/last-commit/dragonked2/alphacode?style=flat-square&label=Last_commit&labelColor=1a1a2e&color=8E7CC3)](https://github.com/dragonked2/alphacode/commits/main)
+[![Last commit](https://img.shields.io/github/last-commit/dragonked2/r3v_code?style=flat-square&label=Last_commit&labelColor=1a1a2e&color=8E7CC3)](https://github.com/dragonked2/r3v_code/commits/main)
 [![SignPath Foundation](https://img.shields.io/badge/Code_signing-SignPath_Foundation-6E4AFF?style=flat-square&labelColor=1a1a2e)](https://signpath.org/)
 
 <br>
@@ -43,15 +43,15 @@
 [**⚡ Install**](#install-in-30-seconds) &nbsp;·&nbsp;
 [**🚀 Quick start**](#quick-start) &nbsp;·&nbsp;
 [🎬 Demo](#demo) &nbsp;·&nbsp;
-[🧠 How it works](#how-alphacode-works) &nbsp;·&nbsp;
+[🧠 How it works](#how-r3v_code-works) &nbsp;·&nbsp;
 [✨ Features](#features) &nbsp;·&nbsp;
 [🔌 Models](#models-and-providers)
 
 [📚 Docs](docs) &nbsp;·&nbsp;
 [🌐 Website](https://alphacli.github.io/) &nbsp;·&nbsp;
-[🦊 Firefox Agent](https://addons.mozilla.org/en-US/firefox/addon/alphacode-browser-agent/) &nbsp;·&nbsp;
-[💬 Discussions](https://github.com/dragonked2/alphacode/discussions) &nbsp;·&nbsp;
-[🐞 Report a bug](https://github.com/dragonked2/alphacode/issues)
+[🦊 Firefox Agent](https://addons.mozilla.org/en-US/firefox/addon/r3v_code-browser-agent/) &nbsp;·&nbsp;
+[💬 Discussions](https://github.com/dragonked2/r3v_code/discussions) &nbsp;·&nbsp;
+[🐞 Report a bug](https://github.com/dragonked2/r3v_code/issues)
 
 </div>
 
@@ -62,34 +62,34 @@
 **macOS / Linux**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.sh | bash
 ```
 
 **Windows (PowerShell)**
 
 ```powershell
-irm https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.ps1 | iex
 ```
 
 **Then:**
 
 ```bash
-alphacode doctor   # check your setup
-alphacode          # launch the terminal UI in your project folder
+r3v_code doctor   # check your setup
+r3v_code          # launch the terminal UI in your project folder
 ```
 
-Run `alphacode --gui` to open the native desktop workbench on Windows and macOS, or `alphacode gui --web` on any platform (including Linux). Release binaries ship with the GUI pre-built and require no Node.js installation.
+Run `r3v_code --gui` to open the native desktop workbench on Windows and macOS, or `r3v_code gui --web` on any platform (including Linux). Release binaries ship with the GUI pre-built and require no Node.js installation.
 
 > [!TIP]
 > Want to read the script first, pin a version, or build from source? See [Installation options](#installation-options).
 
 ## Demo
 
-From install to a first completed task. Click the image to open it at full size, or [watch the MP4](alphacode-demo.mp4).
+From install to a first completed task. Click the image to open it at full size, or [watch the MP4](r3v_code-demo.mp4).
 
-[![AlphaCode demo: terminal AI coding agent going from install to a first completed task](alphacode-demo.svg)](alphacode-demo.svg "Open the AlphaCode demo at full size")
+[![R3v-code demo: terminal AI coding agent going from install to a first completed task](r3v_code-demo.svg)](r3v_code-demo.svg "Open the R3v-code demo at full size")
 
-## Why AlphaCode
+## Why R3v-code
 
 <table>
   <tr>
@@ -113,18 +113,18 @@ From install to a first completed task. Click the image to open it at full size,
 
 | I want to…                                | Go to                                                     |
 |-------------------------------------------|-----------------------------------------------------------|
-| Try AlphaCode in under two minutes        | [Quick start](#quick-start)                               |
-| Understand how a request is handled       | [How AlphaCode works](#how-alphacode-works)               |
+| Try R3v-code in under two minutes        | [Quick start](#quick-start)                               |
+| Understand how a request is handled       | [How R3v-code works](#how-r3v_code-works)               |
 | Copy a prompt that works                  | [Prompt cookbook](#prompt-cookbook)                       |
 | See what it can do                        | [Features](#features)                                     |
-| Compare it with other terminal agents     | [AlphaCode vs other terminal coding agents](#alphacode-vs-other-terminal-coding-agents) |
+| Compare it with other terminal agents     | [R3v-code vs other terminal coding agents](#r3v_code-vs-other-terminal-coding-agents) |
 | Use Claude, GPT, Gemini, or a local model | [Models and providers](#models-and-providers)             |
 | Automate a website in Firefox             | [Firefox browser automation](#firefox-browser-automation) |
 | Control a desktop application             | [Desktop automation](#desktop-automation)                 |
 | Run several agents in parallel            | [Swarm mode](#swarm-mode)                                 |
 | Look up a command or shortcut             | [Commands and shortcuts](#commands-and-shortcuts)         |
 | Fix an install or setup problem           | [Troubleshooting](#troubleshooting)                       |
-| Remove AlphaCode cleanly                  | [Uninstall](#uninstall)                                   |
+| Remove R3v-code cleanly                  | [Uninstall](#uninstall)                                   |
 | Ask a question or get help                | [Get help](#get-help)                                     |
 | Help improve the project                  | [Contributing](#contributing)                             |
 
@@ -135,14 +135,14 @@ From install to a first completed task. Click the image to open it at full size,
 
 - [Install in 30 seconds](#install-in-30-seconds)
 - [Demo](#demo)
-- [Why AlphaCode](#why-alphacode)
-- [What is AlphaCode?](#what-is-alphacode)
-- [How AlphaCode works](#how-alphacode-works)
+- [Why R3v-code](#why-r3v_code)
+- [What is R3v-code?](#what-is-r3v_code)
+- [How R3v-code works](#how-r3v_code-works)
 - [Quick start](#quick-start)
 - [Prompt cookbook](#prompt-cookbook)
 - [Tips for great results](#tips-for-great-results)
 - [Features](#features)
-- [AlphaCode vs other terminal coding agents](#alphacode-vs-other-terminal-coding-agents)
+- [R3v-code vs other terminal coding agents](#r3v_code-vs-other-terminal-coding-agents)
 - [Firefox browser automation](#firefox-browser-automation)
 - [Desktop automation](#desktop-automation)
 - [Swarm mode](#swarm-mode)
@@ -164,17 +164,17 @@ From install to a first completed task. Click the image to open it at full size,
 - [Security reporting](#security-reporting)
 - [Contributing](#contributing)
 - [Sponsors and partners](#sponsors-and-partners)
-- [Support AlphaCode](#support-alphacode)
+- [Support R3v-code](#support-r3v_code)
 
 </details>
 
 ---
 
-## What is AlphaCode?
+## What is R3v-code?
 
-**AlphaCode is a free, open-source AI coding agent written in Rust that runs in your terminal.** Instead of only suggesting code in a chat window, it works directly in your development environment. It can inspect a repository, plan a task, edit files, run commands and tests, search the web, operate a real Firefox session, interact with native desktop applications, and report what it verified.
+**R3v-code is a free, open-source AI coding agent written in Rust that runs in your terminal.** Instead of only suggesting code in a chat window, it works directly in your development environment. It can inspect a repository, plan a task, edit files, run commands and tests, search the web, operate a real Firefox session, interact with native desktop applications, and report what it verified.
 <p align="center">
-  <img src="assets/alphacode-brain.svg" alt="Animated diagram of the AlphaCode Brain." width="900">
+  <img src="assets/r3v_code-brain.svg" alt="Animated diagram of the R3v-code Brain." width="900">
 </p>
 It is an open-source alternative to terminal coding agents such as Claude Code, Codex CLI, Aider, and OpenCode, with a focus on a small memory footprint, real-browser and desktop automation, and freedom to choose your model.
 
@@ -196,16 +196,16 @@ The loop is **understand, plan, execute, observe, verify**. It ends with a repor
 
 An **AI coding agent** is different from an autocomplete tool or a chatbot. You describe a goal in plain English, and the agent does the work itself: it reads your files, makes edits, runs your tests, looks at the results, and tries again if something fails. You stay in control through permission prompts and by reviewing the final diff.
 
-AlphaCode runs in a terminal, so it works alongside any editor. Open a terminal in your project folder, run `alphacode`, and talk to it.
+R3v-code runs in a terminal, so it works alongside any editor. Open a terminal in your project folder, run `r3v_code`, and talk to it.
 
 </details>
 
-## How AlphaCode works
+## How R3v-code works
 
 **How a request flows through the brain.** Every request, from "explain this repo" to "fix this bug and prove it", follows the same loop. The model decides what to do next, a tool does it, and the result feeds back in until the work is verified.
 
 <p align="center">
-  <img src="assets/brain-flow.svg" alt="Animated diagram of the AlphaCode agent loop. A goal moves through nine steps: goal, context, plan, reason, safety check, act, observe, verify, and report. If verification fails, the loop returns to the reason step. The Rust agent core at the center draws on a system prompt, project analyzer, code search, and sessions with memory, and acts through a model router, tools, swarm agents, and a safety harness." width="900">
+  <img src="assets/brain-flow.svg" alt="Animated diagram of the R3v-code agent loop. A goal moves through nine steps: goal, context, plan, reason, safety check, act, observe, verify, and report. If verification fails, the loop returns to the reason step. The Rust agent core at the center draws on a system prompt, project analyzer, code search, and sessions with memory, and acts through a model router, tools, swarm agents, and a safety harness." width="900">
 </p>
 
 <details>
@@ -251,12 +251,12 @@ The same flow in words:
 | Step | What happens |
 |-----:|--------------|
 | 1 | **Goal.** You describe what you want in plain English. |
-| 2 | **Gather context.** AlphaCode looks at your project, the saved session, and project memory. |
+| 2 | **Gather context.** R3v-code looks at your project, the saved session, and project memory. |
 | 3 | **Plan.** It breaks your goal into small, checkable steps. |
 | 4 | **Reason.** The model you chose (the built-in free AI or your own provider) decides the next action, including which tool to use: files and search, terminal, web, Firefox and desktop, swarm agents, or skills and MCP. |
 | 5 | **Safety check.** Risky actions pause and ask you first. If you deny one, the model re-plans. |
 | 6 | **Act.** The tool runs. |
-| 7 | **Observe.** AlphaCode reads the output, errors, or page state. |
+| 7 | **Observe.** R3v-code reads the output, errors, or page state. |
 | 8 | **Verify.** It checks the result, for example by running tests and reviewing its own diff. If the work is not done, it loops back to step 4. |
 | 9 | **Report.** You get a summary of what changed, what was checked, and what remains. |
 
@@ -270,7 +270,7 @@ Throughout the loop, the session is saved to disk, so you can [resume it](#sessi
 This is a simplified illustration of how the loop plays out, not literal program output.
 
 1. **You:** `Fix the failing test in the export module and make sure the suite passes.`
-2. **Gather and plan:** AlphaCode searches the code (`alphagrep`), reads the relevant files (`read`), and plans: reproduce, locate, fix, re-verify.
+2. **Gather and plan:** R3v-code searches the code (`alphagrep`), reads the relevant files (`read`), and plans: reproduce, locate, fix, re-verify.
 3. **Run:** it runs the test suite (`bash`) and sees the failure.
 4. **Reason and act:** it finds the cause, then makes a minimal change (`edit`).
 5. **Safety check:** if a step is risky, such as touching something outside the project, it asks you first.
@@ -290,17 +290,17 @@ Four steps from zero to your first task.
 Use the one-line installer from [Install in 30 seconds](#install-in-30-seconds).
 
 > [!IMPORTANT]
-> On Windows, run AlphaCode from **Windows Terminal or PowerShell**. Do not double-click `alphacode.exe`; the temporary console closes as soon as the process exits.
+> On Windows, run R3v-code from **Windows Terminal or PowerShell**. Do not double-click `r3v_code.exe`; the temporary console closes as soon as the process exits.
 
 ### 2. Check your setup and launch
 
 ```bash
 cd your-project
-alphacode doctor
-alphacode
+r3v_code doctor
+r3v_code
 ```
 
-`alphacode doctor` checks your environment and reports common setup issues. The built-in free AI lets you start without configuring an API key. Connected providers may require their own credentials and may incur charges.
+`r3v_code doctor` checks your environment and reports common setup issues. The built-in free AI lets you start without configuring an API key. Connected providers may require their own credentials and may incur charges.
 
 The first launch includes a short onboarding flow for preferences such as telemetry, model defaults, and key bindings. Press <kbd>Esc</kbd> to skip any step.
 
@@ -321,23 +321,23 @@ Find the highest-impact bug, fix it with the smallest reasonable change, and run
 To run a task without opening the interactive UI:
 
 ```bash
-alphacode run "fix the failing test"
+r3v_code run "fix the failing test"
 ```
 
 For scripts and CI, keep multiline prompts in a UTF-8 file or pipe them through standard input. Both forms support the same JSON output modes as an inline prompt.
 
 ```bash
-alphacode run --json --prompt-file review.md
-cat review.md | alphacode run --ndjson --stdin
+r3v_code run --json --prompt-file review.md
+cat review.md | r3v_code run --ndjson --stdin
 ```
 
 ### 4. Optional: connect Firefox
 
-Install the [AlphaCode Browser Agent extension](https://addons.mozilla.org/en-US/firefox/addon/alphacode-browser-agent/), then run:
+Install the [R3v-code Browser Agent extension](https://addons.mozilla.org/en-US/firefox/addon/r3v_code-browser-agent/), then run:
 
 ```bash
-alphacode browser setup
-alphacode browser status
+r3v_code browser setup
+r3v_code browser status
 ```
 
 The status command reports whether the browser bridge is available and responding.
@@ -348,13 +348,13 @@ The seven things you will use most:
 
 | Do this                       | With this                |
 |-------------------------------|--------------------------|
-| Start the interactive UI      | `alphacode`              |
-| Run one task and exit         | `alphacode run "<task>"` |
+| Start the interactive UI      | `r3v_code`              |
+| Run one task and exit         | `r3v_code run "<task>"` |
 | Pick or switch a model        | `/model`                 |
 | Review what the agent changed | `/diff`                  |
 | Shrink a long conversation    | `/compact`               |
-| Continue where you left off   | `alphacode --resume`     |
-| Fix setup problems            | `alphacode doctor`       |
+| Continue where you left off   | `r3v_code --resume`     |
+| Fix setup problems            | `r3v_code doctor`       |
 
 <p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
@@ -404,13 +404,13 @@ Copy, paste, and adjust. Plain English works; specific goals work better.
 
 **Web workflows and QA:** combine web tools with a real browser to inspect dynamic pages, fill forms, validate user flows, and capture screenshots. Browser automation is especially useful when a page depends on JavaScript or an existing authenticated session.
 
-## AlphaCode vs other terminal coding agents
+## R3v-code vs other terminal coding agents
 
-AlphaCode belongs to the same family as Claude Code, Codex CLI, Aider, OpenCode, Gemini CLI, and GitHub Copilot CLI. These tools differ in licensing, supported models, and features, and they change quickly, so check each project's own documentation for current details.
+R3v-code belongs to the same family as Claude Code, Codex CLI, Aider, OpenCode, Gemini CLI, and GitHub Copilot CLI. These tools differ in licensing, supported models, and features, and they change quickly, so check each project's own documentation for current details.
 
 <table>
   <tr>
-    <th align="left" width="60%">✅ AlphaCode is a good fit when you want</th>
+    <th align="left" width="60%">✅ R3v-code is a good fit when you want</th>
     <th align="left" width="40%">↔️ Consider another tool when you need</th>
   </tr>
   <tr>
@@ -434,15 +434,15 @@ AlphaCode belongs to the same family as Claude Code, Codex CLI, Aider, OpenCode,
 </table>
 
 > [!NOTE]
-> Using more than one agent is common. AlphaCode works on plain files and shell commands, so it can sit alongside whatever else you use.
+> Using more than one agent is common. R3v-code works on plain files and shell commands, so it can sit alongside whatever else you use.
 
 ## Firefox browser automation
 
-The [AlphaCode Browser Agent](https://addons.mozilla.org/en-US/firefox/addon/alphacode-browser-agent/) is a Firefox extension that connects AlphaCode to a real Firefox session through native messaging. AlphaCode handles reasoning and orchestration, and Firefox provides the live browser environment.
+The [R3v-code Browser Agent](https://addons.mozilla.org/en-US/firefox/addon/r3v_code-browser-agent/) is a Firefox extension that connects R3v-code to a real Firefox session through native messaging. R3v-code handles reasoning and orchestration, and Firefox provides the live browser environment.
 
 ```mermaid
 flowchart LR
-    U["You"] --> A["AlphaCode agent"]
+    U["You"] --> A["R3v-code agent"]
     A --> B["Browser tool"]
     B --> C["Native messaging"]
     C --> D["Browser Agent extension"]
@@ -480,7 +480,7 @@ check the form validation, and report reproducible problems.
 
 ## Desktop automation
 
-AlphaCode interacts with native applications through platform accessibility APIs rather than relying only on fixed screen coordinates.
+R3v-code interacts with native applications through platform accessibility APIs rather than relying only on fixed screen coordinates.
 
 | Platform | Accessibility backend |
 |----------|-----------------------|
@@ -517,7 +517,7 @@ flowchart TD
     R --> F["Final result"]
 ```
 
-Example command inside AlphaCode:
+Example command inside R3v-code:
 
 ```text
 /swarm "Analyze this application from architecture, security, testing, and performance perspectives."
@@ -531,26 +531,26 @@ Example command inside AlphaCode:
 Persistent sessions preserve context across terminal restarts and support longer debugging, research, security-review, and refactoring workflows.
 
 ```bash
-alphacode --resume      # List saved sessions
-alphacode --resume           # Resume the latest session
-alphacode --resume <id>      # Resume a specific session
+r3v_code --resume      # List saved sessions
+r3v_code --resume           # Resume the latest session
+r3v_code --resume <id>      # Resume a specific session
 ```
 
-Project memory keeps continuity during longer workflows. Use `/memory` inside AlphaCode to manage or inspect it.
+Project memory keeps continuity during longer workflows. Use `/memory` inside R3v-code to manage or inspect it.
 
 <p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
 ## Models and providers
 
-AlphaCode is model-agnostic. Pick the path that fits you:
+R3v-code is model-agnostic. Pick the path that fits you:
 
 | Your situation                                               | Best path                            | How to start                                                      |
 |--------------------------------------------------------------|--------------------------------------|-------------------------------------------------------------------|
-| **"I just want to try it."**                                 | Built-in free AI                     | Run `alphacode`. No key needed.                                   |
-| **"I already pay for Claude, ChatGPT, Gemini, or Copilot."** | Sign in with your account            | Run `alphacode login`                                             |
-| **"I have an API key."**                                     | Provider API key                     | Set the key (for example `ANTHROPIC_API_KEY`) and run `alphacode` |
+| **"I just want to try it."**                                 | Built-in free AI                     | Run `r3v_code`. No key needed.                                   |
+| **"I already pay for Claude, ChatGPT, Gemini, or Copilot."** | Sign in with your account            | Run `r3v_code login`                                             |
+| **"I have an API key."**                                     | Provider API key                     | Set the key (for example `ANTHROPIC_API_KEY`) and run `r3v_code` |
 | **"I want to keep model traffic on my machine."**            | Local model with Ollama or LM Studio | See [Local models](#local-models-ollama-lm-studio-and-other-servers) |
-| **"I want many models behind one key."**                     | OpenRouter or OrcaRouter             | `alphacode login`, or set the gateway key                         |
+| **"I want many models behind one key."**                     | OpenRouter or OrcaRouter             | `r3v_code login`, or set the gateway key                         |
 
 ### Supported providers
 
@@ -568,51 +568,51 @@ AlphaCode is model-agnostic. Pick the path that fits you:
 | OrcaRouter                 | API key or browser login (OAuth 2.0 + PKCE)  | Model list is read from `GET /v1/models`; non-chat models are filtered out  |
 | Muse.ai                    | Existing account session (no OAuth)          | Stateful remote agent: no token streaming, tool calling or model list. See [docs/muse-provider.md](docs/muse-provider.md) |
 | Ollama and LM Studio       | None (local server)                          | See [Local models](#local-models-ollama-lm-studio-and-other-servers)        |
-| OpenAI-compatible endpoint | Endpoint-specific key or configuration       | Add with `alphacode provider add <name>`                                    |
+| OpenAI-compatible endpoint | Endpoint-specific key or configuration       | Add with `r3v_code provider add <name>`                                    |
 
 ### Provider and model commands
 
 ```bash
-alphacode login                    # Open the provider sign-in flow
-alphacode login --provider openai  # Sign in with a specific provider
-alphacode provider list            # List configured providers
-alphacode provider add <name>      # Add an OpenAI-compatible endpoint
-alphacode provider current         # Show the active provider and model
-alphacode model list               # List available models
-alphacode model use <model>        # Select a model
+r3v_code login                    # Open the provider sign-in flow
+r3v_code login --provider openai  # Sign in with a specific provider
+r3v_code provider list            # List configured providers
+r3v_code provider add <name>      # Add an OpenAI-compatible endpoint
+r3v_code provider current         # Show the active provider and model
+r3v_code model list               # List available models
+r3v_code model use <model>        # Select a model
 ```
 
 In the terminal UI, type `/model` to open the model and provider selector.
 
 ### Local models (Ollama, LM Studio, and other servers)
 
-Run AlphaCode against a model on your own machine with no cloud account.
+Run R3v-code against a model on your own machine with no cloud account.
 
 **LM Studio**
 
 1. Load a chat model and start **Local Server** (default port `1234`).
-2. Run `alphacode --provider lmstudio`. AlphaCode queries `http://localhost:1234/v1/models` and picks the first chat model.
+2. Run `r3v_code --provider lmstudio`. R3v-code queries `http://localhost:1234/v1/models` and picks the first chat model.
 3. To choose a model explicitly, pass the exact ID shown by LM Studio:
 
    ```bash
-   alphacode --provider lmstudio --model <model-id>
+   r3v_code --provider lmstudio --model <model-id>
    ```
 
 **Ollama**
 
 ```bash
 ollama serve
-alphacode --provider ollama                    # or add: --model <model-id>
+r3v_code --provider ollama                    # or add: --model <model-id>
 ```
 
-AlphaCode uses the context window reported by the server when available. For local models with up to 32K context, it uses a shorter task prompt and a bounded set of relevant tool schemas. Simple greetings may not need tool schemas at all.
+R3v-code uses the context window reported by the server when available. For local models with up to 32K context, it uses a shorter task prompt and a bounded set of relevant tool schemas. Simple greetings may not need tool schemas at all.
 
 > [!NOTE]
 > This reduces prompt overhead but does **not** increase the model server's configured context window. Set the context length in the server itself, and leave enough room for output.
 
 ### Authentication notes
 
-Many providers use environment variables such as `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. You can also run `alphacode login` from your shell, or `/login` inside AlphaCode.
+Many providers use environment variables such as `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. You can also run `r3v_code login` from your shell, or `/login` inside R3v-code.
 
 **OpenAI Codex OAuth:** sign-in uses a local callback at `http://localhost:1455/auth/callback`. Make sure port `1455` is free. If login times out, check whether another process is listening on that port, then retry `/login`.
 
@@ -620,7 +620,7 @@ See the [documentation](docs) for provider-specific setup and troubleshooting.
 
 ## Built-in tools, skills, and MCP
 
-AlphaCode includes **40+ tools**. Names and availability can vary with the build and enabled features.
+R3v-code includes **40+ tools**. Names and availability can vary with the build and enabled features.
 
 | Category            | Examples                                                                                                    |
 |---------------------|-------------------------------------------------------------------------------------------------------------|
@@ -639,25 +639,25 @@ Skills add reusable, specialized workflows without changing the core agent. Brow
 Share skills as a plugin with `plugin.json` and a `skills/` directory. The manifest requires a `name` and `version`. To use another layout, set `skills` to the relative directories that each contain a `SKILL.md`.
 
 ```bash
-alphacode plugin install ./my-plugin
-alphacode plugin install --git --rev <full-commit-hash> <repository-url>
-alphacode plugin list
+r3v_code plugin install ./my-plugin
+r3v_code plugin install --git --rev <full-commit-hash> <repository-url>
+r3v_code plugin list
 ```
 
 ### Scheduled tasks
 
-Run `alphacode schedule` to manage one-shot and recurring jobs for a workspace. Each run gets a fresh session. The shared server stays up while an active workspace job is pending, and jobs resume on its next startup after a shutdown.
+Run `r3v_code schedule` to manage one-shot and recurring jobs for a workspace. Each run gets a fresh session. The shared server stays up while an active workspace job is pending, and jobs resume on its next startup after a shutdown.
 
 ```bash
-alphacode schedule create --in-minutes 15 "Summarize the current worktree changes"
-alphacode schedule create --every-minutes 1440 --prompt-file daily-review.md
-alphacode schedule list --json
-alphacode schedule pause <id>
-alphacode schedule resume <id>
-alphacode schedule cancel <id>
+r3v_code schedule create --in-minutes 15 "Summarize the current worktree changes"
+r3v_code schedule create --every-minutes 1440 --prompt-file daily-review.md
+r3v_code schedule list --json
+r3v_code schedule pause <id>
+r3v_code schedule resume <id>
+r3v_code schedule cancel <id>
 ```
 
-Use `--at` with an RFC 3339 timestamp to choose the first run. After downtime, one overdue run catches up and the original interval resumes. Pause and cancel apply to future runs. AlphaCode records each occurrence before starting it, so a server failure after that point can skip the occurrence rather than repeat its side effects. Use the in-chat `schedule` tool for one-shot reminders tied to a chat. Use `cron` to manage legacy entries.
+Use `--at` with an RFC 3339 timestamp to choose the first run. After downtime, one overdue run catches up and the original interval resumes. Pause and cancel apply to future runs. R3v-code records each occurrence before starting it, so a server failure after that point can skip the occurrence rather than repeat its side effects. Use the in-chat `schedule` tool for one-shot reminders tied to a chat. Use `cron` to manage legacy entries.
 
 ### Model Context Protocol (MCP)
 
@@ -704,7 +704,7 @@ Use the authorized test environment in Firefox to test input validation and docu
 
 ## Safety and reliability
 
-An agent that can change files, execute commands, and operate applications needs careful oversight. AlphaCode includes these safeguards:
+An agent that can change files, execute commands, and operate applications needs careful oversight. R3v-code includes these safeguards:
 
 - Blocks certain destructive filesystem and device targets
 - Permission prompts for risky actions
@@ -720,7 +720,7 @@ An agent that can change files, execute commands, and operate applications needs
 
 **Session resilience.** Sessions are resumable and designed to recover from interruptions. Crashes, signals, or dropped SSH connections can mark a session as `Crashed` and provide a resume command. Transcripts are persisted to disk rather than kept entirely in process memory.
 
-**Coding-quality contract.** For code-changing tasks, AlphaCode is instructed to:
+**Coding-quality contract.** For code-changing tasks, R3v-code is instructed to:
 
 1. **Keep changes small:** avoid bundling unrelated edits, and report adjacent issues separately.
 2. **Watch for regressions:** rerun relevant tests and investigate new warnings or failures.
@@ -733,10 +733,10 @@ The agent's instructions are not a substitute for independently reviewing the im
 
 ## Benchmarks
 
-AlphaCode is written in Rust and designed to keep runtime overhead modest. The charts show resident memory (RAM) for one active session and for ten concurrent sessions. Lower is better.
+R3v-code is written in Rust and designed to keep runtime overhead modest. The charts show resident memory (RAM) for one active session and for ten concurrent sessions. Lower is better.
 
 <p align="center">
-  <img src="assets/benchmarks.svg" alt="Bar charts of resident memory. With one active session AlphaCode uses 27.8 MB, versus 140.0 MB for Codex CLI up to 386.6 MB for Claude Code. With ten concurrent sessions AlphaCode uses 117.0 MB, versus 334.8 MB for Codex CLI up to 3,237.2 MB for OpenCode." width="900">
+  <img src="assets/benchmarks.svg" alt="Bar charts of resident memory. With one active session R3v-code uses 27.8 MB, versus 140.0 MB for Codex CLI up to 386.6 MB for Claude Code. With ten concurrent sessions R3v-code uses 117.0 MB, versus 334.8 MB for Codex CLI up to 3,237.2 MB for OpenCode." width="900">
 </p>
 
 <details>
@@ -746,7 +746,7 @@ AlphaCode is written in Rust and designed to keep runtime overhead modest. The c
 
 | Tool                   | One active session   | Ten concurrent sessions   |
 |------------------------|---------------------:|--------------------------:|
-| **AlphaCode**          | **27.8 MB (1.0×)**   | **117.0 MB (1.0×)**       |
+| **R3v-code**          | **27.8 MB (1.0×)**   | **117.0 MB (1.0×)**       |
 | Codex CLI              | 140.0 MB (5.0×)      | 334.8 MB (2.9×)           |
 | pi                     | 144.4 MB (5.2×)      | 833.0 MB (7.1×)           |
 | Cursor Agent           | 214.9 MB (7.7×)      | 1,632.4 MB (14.0×)        |
@@ -769,7 +769,7 @@ AlphaCode is written in Rust and designed to keep runtime overhead modest. The c
 
 Compare tools under the same conditions and record:
 
-- AlphaCode version or commit
+- R3v-code version or commit
 - OS, CPU, and RAM
 - Build profile and enabled features
 - Number of concurrent sessions
@@ -780,7 +780,7 @@ Compare tools under the same conditions and record:
 
 ### Coding task benchmark
 
-Run a repeatable Python bug fix against a specific AlphaCode binary, provider,
+Run a repeatable Python bug fix against a specific R3v-code binary, provider,
 and model. Use a provider already configured on your machine. Each trial starts
 with a fresh copy of the same broken file and checks the resulting behavior with
 assertions kept outside the agent's workspace.
@@ -806,7 +806,7 @@ The quick-start commands use the latest installer. Not sure which method to use?
 | Need a reproducible, pinned version          | Installer with `--version` / `-Version`   |
 | Must review scripts before running them      | Download the script, read it, then run it |
 | Don't want your PATH or shell profile edited | `--no-path` / `-NoPath`                   |
-| Want to hack on AlphaCode                    | The "Build from source" section below   |
+| Want to hack on R3v-code                    | The "Build from source" section below   |
 
 <details>
 <summary><b>Windows</b></summary>
@@ -814,14 +814,14 @@ The quick-start commands use the latest installer. Not sure which method to use?
 <br>
 
 ```powershell
-irm https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.ps1 | iex
 ```
 
 The installer:
 
 - detects your CPU architecture and downloads a release;
 - verifies the release's SHA-256 checksum;
-- installs `alphacode.exe` under `%LOCALAPPDATA%\Programs\alphacode\bin\`;
+- installs `r3v_code.exe` under `%LOCALAPPDATA%\Programs\r3v_code\bin\`;
 - adds that folder to the current user's `Path` and activates it in the current shell;
 - needs **no administrator rights** for the user-level install.
 
@@ -838,16 +838,16 @@ To pass installer parameters, load the script as a script block instead of pipin
 | `-Prefix <dir>`   | Choose a custom installation prefix                |
 
 ```powershell
-$installer = [scriptblock]::Create((irm https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/install.ps1))
+$installer = [scriptblock]::Create((irm https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.ps1))
 
 & $installer -Version vX.Y.Z      # Pin a release version
 & $installer -FromSource          # Build from source
 & $installer -PathDryRun          # Preview the PATH change
 & $installer -NoPath              # Do not modify PATH
-& $installer -Prefix "$env:LOCALAPPDATA\Programs\alphacode"   # Custom prefix
+& $installer -Prefix "$env:LOCALAPPDATA\Programs\r3v_code"   # Custom prefix
 ```
 
-Run one parameter at a time, or combine them, for example `& $installer -Version vX.Y.Z -NoPath`. Replace `vX.Y.Z` with a real tag from the [releases page](https://github.com/dragonked2/alphacode/releases).
+Run one parameter at a time, or combine them, for example `& $installer -Version vX.Y.Z -NoPath`. Replace `vX.Y.Z` with a real tag from the [releases page](https://github.com/dragonked2/r3v_code/releases).
 
 </details>
 
@@ -857,10 +857,10 @@ Run one parameter at a time, or combine them, for example `& $installer -Version
 <br>
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.sh | bash
 ```
 
-The installer downloads a release, verifies its checksum, installs `alphacode` under `~/.local/bin`, and updates a supported shell profile (bash, zsh, fish, nushell, csh, and ksh). It is safe to re-run without duplicating its profile entry.
+The installer downloads a release, verifies its checksum, installs `r3v_code` under `~/.local/bin`, and updates a supported shell profile (bash, zsh, fish, nushell, csh, and ksh). It is safe to re-run without duplicating its profile entry.
 
 | Option             | Purpose                             |
 |--------------------|-------------------------------------|
@@ -871,16 +871,16 @@ The installer downloads a release, verifies its checksum, installs `alphacode` u
 
 ```bash
 # Pin a release version
-curl -fsSL https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/install.sh | bash -s -- --version vX.Y.Z
+curl -fsSL https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.sh | bash -s -- --version vX.Y.Z
 
 # Do not modify PATH
-curl -fsSL https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/install.sh | bash -s -- --no-path
+curl -fsSL https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.sh | bash -s -- --no-path
 
 # Link into /usr/local/bin
-curl -fsSL https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/install.sh | bash -s -- --link
+curl -fsSL https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.sh | bash -s -- --link
 
 # Choose a custom installation prefix
-curl -fsSL https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/install.sh | bash -s -- --prefix ~/.local
+curl -fsSL https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.sh | bash -s -- --prefix ~/.local
 ```
 
 </details>
@@ -891,10 +891,10 @@ curl -fsSL https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/i
 <br>
 
 ```bash
-git clone https://github.com/dragonked2/alphacode.git
-cd alphacode
+git clone https://github.com/dragonked2/r3v_code.git
+cd r3v_code
 cargo build --release
-./target/release/alphacode --version
+./target/release/r3v_code --version
 ```
 
 The project pins Rust edition 2024 in [`rust-toolchain.toml`](rust-toolchain.toml), and a C toolchain for your platform is also required.
@@ -920,19 +920,19 @@ For Azure AD authentication, add `azure-auth`, for example `--features bedrock,a
 **Verify and update**
 
 ```bash
-alphacode --version
-alphacode doctor
-alphacode update
+r3v_code --version
+r3v_code doctor
+r3v_code update
 ```
 
-On Windows you can also check command resolution with `Get-Command alphacode`.
+On Windows you can also check command resolution with `Get-Command r3v_code`.
 
 ## Configuration
 
-AlphaCode stores its configuration, sessions, and logs outside the project directory.
+R3v-code stores its configuration, sessions, and logs outside the project directory.
 
-The default state root is `~/.alphacode/` on Linux and macOS or
-`%USERPROFILE%/.alphacode/` on Windows. Set `ALPHACODE_HOME` to override it.
+The default state root is `~/.r3v_code/` on Linux and macOS or
+`%USERPROFILE%/.r3v_code/` on Windows. Set `R3V_CODE_HOME` to override it.
 The root contains `config.toml`, `sessions/`, and `logs/`.
 
 A health monitor records memory use, slow operations, error rates, and subsystem liveness in `health.json`.
@@ -962,29 +962,29 @@ See [`docs/configuration.md`](docs/configuration.md) for the full reference.
 
 | Command                         | Purpose                                      |
 |---------------------------------|----------------------------------------------|
-| `alphacode`                     | Launch the interactive terminal UI           |
-| `alphacode doctor`              | Check setup and common environment issues    |
-| `alphacode login`               | Authenticate with a provider                 |
-| `alphacode run "<task>"`        | Run a task non-interactively                 |
-| `alphacode repl`                | Start the simple REPL without the TUI        |
-| `alphacode provider add <name>` | Add an OpenAI-compatible endpoint            |
-| `alphacode provider list`       | List configured providers                    |
-| `alphacode provider current`    | Show the active provider and model           |
-| `alphacode model list`          | List available models                        |
-| `alphacode model use <model>`   | Select a model                               |
-| `alphacode browser setup`       | Configure the browser bridge                 |
-| `alphacode browser status`      | Check browser connectivity                   |
-| `alphacode --resume`       | List saved sessions                          |
-| `alphacode --resume [id]`       | Resume the latest session, or a specific one |
-| `alphacode --version`           | Show the installed version                   |
-| `alphacode update`              | Update AlphaCode                             |
+| `r3v_code`                     | Launch the interactive terminal UI           |
+| `r3v_code doctor`              | Check setup and common environment issues    |
+| `r3v_code login`               | Authenticate with a provider                 |
+| `r3v_code run "<task>"`        | Run a task non-interactively                 |
+| `r3v_code repl`                | Start the simple REPL without the TUI        |
+| `r3v_code provider add <name>` | Add an OpenAI-compatible endpoint            |
+| `r3v_code provider list`       | List configured providers                    |
+| `r3v_code provider current`    | Show the active provider and model           |
+| `r3v_code model list`          | List available models                        |
+| `r3v_code model use <model>`   | Select a model                               |
+| `r3v_code browser setup`       | Configure the browser bridge                 |
+| `r3v_code browser status`      | Check browser connectivity                   |
+| `r3v_code --resume`       | List saved sessions                          |
+| `r3v_code --resume [id]`       | Resume the latest session, or a specific one |
+| `r3v_code --version`           | Show the installed version                   |
+| `r3v_code update`              | Update R3v-code                             |
 
 ### Slash commands
 
 | Command            | Purpose                                     |
 |--------------------|---------------------------------------------|
 | `/help`            | Show help                                   |
-| `/login`           | Sign in to a provider from inside AlphaCode |
+| `/login`           | Sign in to a provider from inside R3v-code |
 | `/model`           | Open the model and provider picker          |
 | `/agents`          | Manage agents                               |
 | `/swarm "<goal>"`  | Split a large goal across multiple agents   |
@@ -1010,21 +1010,21 @@ See [`docs/configuration.md`](docs/configuration.md) for the full reference.
 
 ## Troubleshooting
 
-Start with `alphacode doctor`, which catches most setup problems.
+Start with `r3v_code doctor`, which catches most setup problems.
 
 On Windows, an interactive session normally uses one terminal client and one shared server. After a reload, the original launcher may also stay open to keep Command Prompt waiting until the session ends. Later reloads pass the wait back to that same launcher.
 
 | Symptom                              | Quick fix                                                                                 |
 |--------------------------------------|-------------------------------------------------------------------------------------------|
-| `alphacode` command not found        | Open a **new** terminal. Still failing? See the PATH steps below.                         |
-| Window closes instantly on Windows   | Run `alphacode` from Windows Terminal or PowerShell, not by double-click.                 |
-| Firefox Browser Agent not responding | `alphacode browser setup`, then `alphacode browser status`.                               |
+| `r3v_code` command not found        | Open a **new** terminal. Still failing? See the PATH steps below.                         |
+| Window closes instantly on Windows   | Run `r3v_code` from Windows Terminal or PowerShell, not by double-click.                 |
+| Firefox Browser Agent not responding | `r3v_code browser setup`, then `r3v_code browser status`.                               |
 | Desktop automation unavailable       | Check accessibility permissions for your OS (details below).                              |
 | OpenAI login times out               | Free up localhost port `1455`, then retry `/login`.                                       |
-| Anything else                        | `alphacode doctor`, then [open an issue](https://github.com/dragonked2/alphacode/issues). |
+| Anything else                        | `r3v_code doctor`, then [open an issue](https://github.com/dragonked2/r3v_code/issues). |
 
 <details>
-<summary><b><code>alphacode</code> command not found</b></summary>
+<summary><b><code>r3v_code</code> command not found</b></summary>
 
 <br>
 
@@ -1050,7 +1050,7 @@ source ~/.zshrc
 fish_add_path $HOME/.local/bin
 ```
 
-**Windows:** re-run the installer (unless you used `-NoPath`), or add `%LOCALAPPDATA%\Programs\alphacode\bin` to your user PATH and open a new PowerShell window.
+**Windows:** re-run the installer (unless you used `-NoPath`), or add `%LOCALAPPDATA%\Programs\r3v_code\bin` to your user PATH and open a new PowerShell window.
 
 </details>
 
@@ -1060,11 +1060,11 @@ fish_add_path $HOME/.local/bin
 <br>
 
 ```bash
-alphacode browser status
-alphacode browser setup
+r3v_code browser status
+r3v_code browser setup
 ```
 
-Then confirm that the [AlphaCode Browser Agent extension](https://addons.mozilla.org/en-US/firefox/addon/alphacode-browser-agent/) is installed and enabled in Firefox.
+Then confirm that the [R3v-code Browser Agent extension](https://addons.mozilla.org/en-US/firefox/addon/r3v_code-browser-agent/) is installed and enabled in Firefox.
 
 </details>
 
@@ -1075,7 +1075,7 @@ Then confirm that the [AlphaCode Browser Agent extension](https://addons.mozilla
 
 - **macOS:** grant Accessibility and Screen Recording permissions under *System Settings → Privacy & Security*.
 - **Linux:** check that AT-SPI2 is available.
-- **Windows:** elevated applications may require AlphaCode to run with appropriate privileges.
+- **Windows:** elevated applications may require R3v-code to run with appropriate privileges.
 
 </details>
 
@@ -1088,25 +1088,25 @@ Port `1455` on localhost may already be in use. Check for another process listen
 
 </details>
 
-Still stuck? Run `alphacode doctor` and [open an issue](https://github.com/dragonked2/alphacode/issues) with reproducible steps and relevant logs.
+Still stuck? Run `r3v_code doctor` and [open an issue](https://github.com/dragonked2/r3v_code/issues) with reproducible steps and relevant logs.
 
 > [!WARNING]
 > Remove secrets and tokens from diagnostic output before sharing it.
 
 ## Uninstall
 
-Close active AlphaCode sessions first. On Windows, a running `alphacode.exe` cannot be removed until its process exits.
+Close active R3v-code sessions first. On Windows, a running `r3v_code.exe` cannot be removed until its process exits.
 
 **Recommended: uninstall script.** By default it removes the installed executable and leaves your configuration and saved sessions in place.
 
 ```bash
 # macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/uninstall.sh | bash
+curl -fsSL https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/uninstall.sh | bash
 ```
 
 ```powershell
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/uninstall.ps1 | iex
+irm https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/uninstall.ps1 | iex
 ```
 
 <details>
@@ -1119,15 +1119,15 @@ irm https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/uninstal
 
 ```bash
 # macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/uninstall.sh | bash -s -- --purge
+curl -fsSL https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/uninstall.sh | bash -s -- --purge
 
 # Equivalent environment-variable form
-curl -fsSL https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/uninstall.sh | ALPHACODE_PURGE=1 bash
+curl -fsSL https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/uninstall.sh | R3V_CODE_PURGE=1 bash
 ```
 
 ```powershell
 # Windows (PowerShell)
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/uninstall.ps1))) -Purge
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/uninstall.ps1))) -Purge
 ```
 
 </details>
@@ -1139,25 +1139,25 @@ curl -fsSL https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/u
 
 | Item | Linux and macOS | Windows |
 | --- | --- | --- |
-| Binary | `~/.local/bin/alphacode` | `%LOCALAPPDATA%/Programs/alphacode/` |
-| Default state root | `~/.alphacode/` | `%USERPROFILE%/.alphacode/` |
+| Binary | `~/.local/bin/r3v_code` | `%LOCALAPPDATA%/Programs/r3v_code/` |
+| Default state root | `~/.r3v_code/` | `%USERPROFILE%/.r3v_code/` |
 
 Remove only the binary to keep your settings and sessions. Delete the data directories only if you intend to remove local state as well.
 
 ```bash
 # Linux
-rm -f ~/.local/bin/alphacode
+rm -f ~/.local/bin/r3v_code
 
 # macOS
-rm -f ~/.local/bin/alphacode
+rm -f ~/.local/bin/r3v_code
 ```
 
 ```powershell
 # Windows (PowerShell)
-Remove-Item -Recurse -Force "$env:LOCALAPPDATA\Programs\alphacode"
+Remove-Item -Recurse -Force "$env:LOCALAPPDATA\Programs\r3v_code"
 ```
 
-If you installed with `cargo install --path .`, run `cargo uninstall alphacode`. If you built from a clone, delete the cloned repository separately.
+If you installed with `cargo install --path .`, run `cargo uninstall r3v_code`. If you built from a clone, delete the cloned repository separately.
 
 </details>
 
@@ -1166,23 +1166,23 @@ If you installed with `cargo install --path .`, run `cargo uninstall alphacode`.
 
 <br>
 
-- **PATH entry:** remove the AlphaCode entry from your shell profile or user PATH. On Windows, use the Environment Variables dialog so `%USERPROFILE%`-style entries are not expanded unintentionally.
-- **Firefox extension:** open `about:addons`, select *AlphaCode Browser Agent*, and choose **Remove**.
-- **Native messaging registration:** if you ran `alphacode browser setup`, remove the AlphaCode registration after checking its exact name:
+- **PATH entry:** remove the R3v-code entry from your shell profile or user PATH. On Windows, use the Environment Variables dialog so `%USERPROFILE%`-style entries are not expanded unintentionally.
+- **Firefox extension:** open `about:addons`, select *R3v-code Browser Agent*, and choose **Remove**.
+- **Native messaging registration:** if you ran `r3v_code browser setup`, remove the R3v-code registration after checking its exact name:
   - Linux: files in `~/.mozilla/native-messaging-hosts/`
   - macOS: files in `~/Library/Application Support/Mozilla/NativeMessagingHosts/`
   - Windows: a **registry key** under `HKCU\Software\Mozilla\NativeMessagingHosts` (remove it with Registry Editor or `Remove-Item -Path "HKCU:\Software\Mozilla\NativeMessagingHosts\<name>"`)
 - **Credentials:** remove exported `*_API_KEY` variables, and revoke provider API keys or OAuth grants you no longer need.
-- **Scheduled tasks:** cancel pending tasks with `alphacode schedule cancel <id>` before deleting local application data.
+- **Scheduled tasks:** cancel pending tasks with `r3v_code schedule cancel <id>` before deleting local application data.
 
 **Verify removal**
 
 ```bash
-command -v alphacode                                  # macOS / Linux
+command -v r3v_code                                  # macOS / Linux
 ```
 
 ```powershell
-Get-Command alphacode -ErrorAction SilentlyContinue   # Windows
+Get-Command r3v_code -ErrorAction SilentlyContinue   # Windows
 ```
 
 If the shell still finds the command, open a new terminal or refresh the shell's command cache.
@@ -1194,11 +1194,11 @@ If the shell still finds the command, open a new terminal or refresh the shell's
 ## FAQ
 
 <details>
-<summary><b>Is AlphaCode free? Is there a free alternative to Claude Code?</b></summary>
+<summary><b>Is R3v-code free? Is there a free alternative to Claude Code?</b></summary>
 
 <br>
 
-Yes. AlphaCode is open source under the MIT License and includes a built-in free AI model for getting started without an API key. Third-party model providers may impose their own usage limits, terms, or charges.
+Yes. R3v-code is open source under the MIT License and includes a built-in free AI model for getting started without an API key. Third-party model providers may impose their own usage limits, terms, or charges.
 
 </details>
 
@@ -1212,7 +1212,7 @@ Not to get started with the built-in free AI. Other providers may require sign-i
 </details>
 
 <details>
-<summary><b>Can AlphaCode use Claude, GPT, Gemini, DeepSeek, or local models like Ollama?</b></summary>
+<summary><b>Can R3v-code use Claude, GPT, Gemini, DeepSeek, or local models like Ollama?</b></summary>
 
 <br>
 
@@ -1221,11 +1221,11 @@ Yes. It supports multiple providers and any OpenAI-compatible endpoint, includin
 </details>
 
 <details>
-<summary><b>How is AlphaCode different from Claude Code, Codex CLI, Aider, or OpenCode?</b></summary>
+<summary><b>How is R3v-code different from Claude Code, Codex CLI, Aider, or OpenCode?</b></summary>
 
 <br>
 
-They all belong to the same family of terminal coding agents. AlphaCode's focus is a small memory footprint (see [Benchmarks](#benchmarks)), control of a real Firefox session and native desktop apps through accessibility APIs, built-in multi-agent swarms, and freedom to use any model or provider under an MIT license. See [AlphaCode vs other terminal coding agents](#alphacode-vs-other-terminal-coding-agents).
+They all belong to the same family of terminal coding agents. R3v-code's focus is a small memory footprint (see [Benchmarks](#benchmarks)), control of a real Firefox session and native desktop apps through accessibility APIs, built-in multi-agent swarms, and freedom to use any model or provider under an MIT license. See [R3v-code vs other terminal coding agents](#r3v_code-vs-other-terminal-coding-agents).
 
 </details>
 
@@ -1234,7 +1234,7 @@ They all belong to the same family of terminal coding agents. AlphaCode's focus 
 
 <br>
 
-That depends on the model you choose. With a hosted provider, the context AlphaCode sends to the model (such as relevant files and your prompts) goes to that provider under its terms. With a local model through Ollama or LM Studio, model traffic stays on your machine. Web and browser tools make their own network requests when you use them. The first-run onboarding also lets you set telemetry preferences.
+That depends on the model you choose. With a hosted provider, the context R3v-code sends to the model (such as relevant files and your prompts) goes to that provider under its terms. With a local model through Ollama or LM Studio, model traffic stays on your machine. Web and browser tools make their own network requests when you use them. The first-run onboarding also lets you set telemetry preferences.
 
 </details>
 
@@ -1243,7 +1243,7 @@ That depends on the model you choose. With a hosted provider, the context AlphaC
 
 <br>
 
-AlphaCode works at the level of files and shell commands in your project folder, so it is not tied to one language or editor. Quality on a given language or framework depends mostly on the model you select. Run it in a terminal next to your editor of choice.
+R3v-code works at the level of files and shell commands in your project folder, so it is not tied to one language or editor. Quality on a given language or framework depends mostly on the model you select. Run it in a terminal next to your editor of choice.
 
 </details>
 
@@ -1257,7 +1257,7 @@ Windows, macOS, and Linux. Individual features and desktop automation backends v
 </details>
 
 <details>
-<summary><b>Can AlphaCode automate websites and browser testing?</b></summary>
+<summary><b>Can R3v-code automate websites and browser testing?</b></summary>
 
 <br>
 
@@ -1266,7 +1266,7 @@ Yes. The Firefox integration supports real-browser workflows such as navigation,
 </details>
 
 <details>
-<summary><b>Can AlphaCode control desktop applications?</b></summary>
+<summary><b>Can R3v-code control desktop applications?</b></summary>
 
 <br>
 
@@ -1279,12 +1279,12 @@ Yes, through platform accessibility APIs on Windows, macOS, and Linux. Required 
 
 <br>
 
-AlphaCode includes permission prompts, shell safety controls, and other safeguards (see [Safety and reliability](#safety-and-reliability)), but no safeguard is perfect. Commit or stash before you start, review important diffs with `/diff` before merging or deploying, and treat browser and web content as untrusted.
+R3v-code includes permission prompts, shell safety controls, and other safeguards (see [Safety and reliability](#safety-and-reliability)), but no safeguard is perfect. Commit or stash before you start, review important diffs with `/diff` before merging or deploying, and treat browser and web content as untrusted.
 
 </details>
 
 <details>
-<summary><b>Is AlphaCode suitable for beginners?</b></summary>
+<summary><b>Is R3v-code suitable for beginners?</b></summary>
 
 <br>
 
@@ -1293,7 +1293,7 @@ Yes. You can start with plain-English instructions, and the [Prompt cookbook](#p
 </details>
 
 <details>
-<summary><b>Can I use AlphaCode for security testing and bug bounty work?</b></summary>
+<summary><b>Can I use R3v-code for security testing and bug bounty work?</b></summary>
 
 <br>
 
@@ -1302,20 +1302,20 @@ Yes, for authorized security research and testing. Only assess systems you own o
 </details>
 
 <details>
-<summary><b>Does AlphaCode remember previous work?</b></summary>
+<summary><b>Does R3v-code remember previous work?</b></summary>
 
 <br>
 
-Persistent sessions and project memory support longer workflows across terminal restarts. Use `alphacode --resume` to list saved sessions, then `alphacode --resume <session-id>` to continue one.
+Persistent sessions and project memory support longer workflows across terminal restarts. Use `r3v_code --resume` to list saved sessions, then `r3v_code --resume <session-id>` to continue one.
 
 </details>
 
 <details>
-<summary><b>How do I update AlphaCode?</b></summary>
+<summary><b>How do I update R3v-code?</b></summary>
 
 <br>
 
-Run `alphacode update`.
+Run `r3v_code update`.
 
 </details>
 
@@ -1324,7 +1324,7 @@ Run `alphacode update`.
 
 <br>
 
-Open an issue or start a thread in [Discussions](https://github.com/dragonked2/alphacode/discussions), or read the [Contributing](#contributing) section to send a pull request.
+Open an issue or start a thread in [Discussions](https://github.com/dragonked2/r3v_code/discussions), or read the [Contributing](#contributing) section to send a pull request.
 
 </details>
 
@@ -1345,9 +1345,9 @@ Open an issue or start a thread in [Discussions](https://github.com/dragonked2/a
 | [Documentation index](docs)                                                                       | Guides and provider-specific setup |
 | [Configuration reference](docs/configuration.md)                                                  | Every config section and option    |
 | [Changelog](CHANGELOG.md)                                                                         | What changed in each release       |
-| [Releases](https://github.com/dragonked2/alphacode/releases)                                      | Downloads and release notes        |
+| [Releases](https://github.com/dragonked2/r3v_code/releases)                                      | Downloads and release notes        |
 | [Official website](https://alphacli.github.io/)                                                   | Overview and news                  |
-| [Firefox Browser Agent](https://addons.mozilla.org/en-US/firefox/addon/alphacode-browser-agent/) | Browser automation extension       |
+| [Firefox Browser Agent](https://addons.mozilla.org/en-US/firefox/addon/r3v_code-browser-agent/) | Browser automation extension       |
 | [Contributing guide](CONTRIBUTING.md)                                                             | How to submit changes              |
 | [Code of conduct](CODE_OF_CONDUCT.md)                                                             | Community standards                |
 | [Security policy](SECURITY.md)                                                                    | How to report vulnerabilities      |
@@ -1356,9 +1356,9 @@ Open an issue or start a thread in [Discussions](https://github.com/dragonked2/a
 
 | I need to…                         | Best place                                                                  |
 |------------------------------------|-----------------------------------------------------------------------------|
-| Ask a question or share an idea    | [GitHub Discussions](https://github.com/dragonked2/alphacode/discussions)   |
-| Report a reproducible bug          | [GitHub Issues](https://github.com/dragonked2/alphacode/issues)             |
-| Check my setup                     | `alphacode doctor`                                                          |
+| Ask a question or share an idea    | [GitHub Discussions](https://github.com/dragonked2/r3v_code/discussions)   |
+| Report a reproducible bug          | [GitHub Issues](https://github.com/dragonked2/r3v_code/issues)             |
+| Check my setup                     | `r3v_code doctor`                                                          |
 | Report a security vulnerability    | Privately, per [`SECURITY.md`](SECURITY.md)                                 |
 
 ## Security reporting
@@ -1370,8 +1370,8 @@ Report vulnerabilities **privately** using the instructions in [`SECURITY.md`](S
 Issues, reproducible bug reports, documentation updates, and pull requests are welcome. New here? Look for a small bug or a docs improvement to start.
 
 ```bash
-git clone https://github.com/dragonked2/alphacode.git
-cd alphacode
+git clone https://github.com/dragonked2/r3v_code.git
+cd r3v_code
 cargo build --release
 cargo test --lib
 cargo clippy --lib -- -D warnings
@@ -1393,32 +1393,32 @@ Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before submitting a change.
 
 Thanks to everyone who has contributed code, tests, or reviews.
 
-- [@levz0r](https://github.com/levz0r): lifecycle hooks now inherit the attached client's terminal environment ([#20](https://github.com/dragonked2/alphacode/issues/20)), so hooks target the pane a session is actually shown in.
-- [@thaer-assfour](https://github.com/thaer-assfour): reported two desktop/TUI defects with clear reproductions — pasted text losing its first character ([#37](https://github.com/dragonked2/alphacode/issues/37)) and the GUI showing only the last assistant message ([#38](https://github.com/dragonked2/alphacode/issues/38)). Both are fixed in 1.1.21.
-- [@mharsikarim](https://github.com/mharsikarim): reported the Kaspersky `Trojan-Spy.Win32.Stealer.fxcr` false positive ([#36](https://github.com/dragonked2/alphacode/issues/36)) with the exact hash, engine version, and VirusTotal link. That report led us to the root cause — security-methodology documentation shipping as plaintext inside the binary — and to the fix and release guard in 1.1.21.
-- [@Ahmed-Makled](https://github.com/Ahmed-Makled): fixed a macOS/iTerm2 input freeze caused by mouse-move event floods ([#39](https://github.com/dragonked2/alphacode/pull/39)).
-- [@Ahmedfahmy8308](https://github.com/Ahmedfahmy8308): cross-platform native GUI (loopback WebSocket bridge with CSWSH origin checks + React workbench), Arabic BiDi/RTL shaping across CLI/TUI/markdown, Gemini/Antigravity schema normalization and failover diagnostics, unified OAuth account visibility, and reliable conversation auto-titling ([#41](https://github.com/dragonked2/alphacode/pull/41)).
+- [@levz0r](https://github.com/levz0r): lifecycle hooks now inherit the attached client's terminal environment ([#20](https://github.com/dragonked2/r3v_code/issues/20)), so hooks target the pane a session is actually shown in.
+- [@thaer-assfour](https://github.com/thaer-assfour): reported two desktop/TUI defects with clear reproductions — pasted text losing its first character ([#37](https://github.com/dragonked2/r3v_code/issues/37)) and the GUI showing only the last assistant message ([#38](https://github.com/dragonked2/r3v_code/issues/38)). Both are fixed in 1.1.21.
+- [@mharsikarim](https://github.com/mharsikarim): reported the Kaspersky `Trojan-Spy.Win32.Stealer.fxcr` false positive ([#36](https://github.com/dragonked2/r3v_code/issues/36)) with the exact hash, engine version, and VirusTotal link. That report led us to the root cause — security-methodology documentation shipping as plaintext inside the binary — and to the fix and release guard in 1.1.21.
+- [@Ahmed-Makled](https://github.com/Ahmed-Makled): fixed a macOS/iTerm2 input freeze caused by mouse-move event floods ([#39](https://github.com/dragonked2/r3v_code/pull/39)).
+- [@Ahmedfahmy8308](https://github.com/Ahmedfahmy8308): cross-platform native GUI (loopback WebSocket bridge with CSWSH origin checks + React workbench), Arabic BiDi/RTL shaping across CLI/TUI/markdown, Gemini/Antigravity schema normalization and failover diagnostics, unified OAuth account visibility, and reliable conversation auto-titling ([#41](https://github.com/dragonked2/r3v_code/pull/41)).
 
 ## Sponsors and partners
 
-AlphaCode is free and open source, and it is kept that way with the help of
+R3v-code is free and open source, and it is kept that way with the help of
 organizations that provide services to open-source projects and to users who
 cannot pay for a frontier model. Thank you.
 
-| Partner | What they provide | How AlphaCode uses it |
+| Partner | What they provide | How R3v-code uses it |
 |---|---|---|
 | [**Token Harbor**](https://tokenharbor.ai/) | A unified, OpenAI-compatible API gateway for leading hosted models, with a zero-priced, tool-capable tier. | Listed near the front of the provider list, so a new user can start without a paid key. The provider's default route is a zero-cost, tool-capable model. [See provider setup](#models-and-providers). |
-| [**SignPath Foundation**](https://signpath.org/) | Free code signing for open-source projects. | AlphaCode has been accepted into the program; the release pipeline is wired to Authenticode-sign the Windows builds. [See the code-signing runbook](docs/engineering/code-signing.md). |
+| [**SignPath Foundation**](https://signpath.org/) | Free code signing for open-source projects. | R3v-code has been accepted into the program; the release pipeline is wired to Authenticode-sign the Windows builds. [See the code-signing runbook](docs/engineering/code-signing.md). |
 | **Individual supporters** | One-off and recurring support for development time. | [Buy Me a Coffee](https://www.buymeacoffee.com/dragonked2). |
 
 Want to sponsor or partner with the project? Open a
-[discussion](https://github.com/dragonked2/alphacode/discussions) or reach out
+[discussion](https://github.com/dragonked2/r3v_code/discussions) or reach out
 through the [website](https://alphacli.github.io/). Providers and tooling
-companies whose service integrates with AlphaCode are welcome to get in touch.
+companies whose service integrates with R3v-code are welcome to get in touch.
 
-## Support AlphaCode
+## Support R3v-code
 
-If AlphaCode saves you time, the best ways to help are free:
+If R3v-code saves you time, the best ways to help are free:
 
 - ⭐ **Star the repository** so more developers can find it
 - 🐞 **Report reproducible bugs** and suggest improvements
@@ -1427,24 +1427,24 @@ If AlphaCode saves you time, the best ways to help are free:
 - 📣 **Share it** with a teammate or your community
 
 <p align="center">
-  <a href="https://github.com/dragonked2/alphacode"><img src="https://img.shields.io/badge/Star_AlphaCode_on_GitHub-FFD34D?style=for-the-badge&logo=github&logoColor=black&labelColor=1a1a2e" alt="Star AlphaCode on GitHub"></a>
-  <a href="https://addons.mozilla.org/en-US/firefox/addon/alphacode-browser-agent/"><img src="https://img.shields.io/badge/Get_the_Firefox_Browser_Agent-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white&labelColor=1a1a2e" alt="Get the AlphaCode Firefox Browser Agent"></a>
+  <a href="https://github.com/dragonked2/r3v_code"><img src="https://img.shields.io/badge/Star_R3v-code_on_GitHub-FFD34D?style=for-the-badge&logo=github&logoColor=black&labelColor=1a1a2e" alt="Star R3v-code on GitHub"></a>
+  <a href="https://addons.mozilla.org/en-US/firefox/addon/r3v_code-browser-agent/"><img src="https://img.shields.io/badge/Get_the_Firefox_Browser_Agent-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white&labelColor=1a1a2e" alt="Get the R3v-code Firefox Browser Agent"></a>
   <a href="https://www.buymeacoffee.com/dragonked2"><img src="https://img.shields.io/badge/Support_the_Project-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black&labelColor=1a1a2e" alt="Support the project on Buy Me a Coffee"></a>
 </p>
 
 ### Spread the word
 
 <p align="center">
-  <a href="https://twitter.com/intent/tweet?text=AlphaCode%3A%20a%20free%2C%20open-source%20AI%20coding%20agent%20for%20the%20terminal%20%28Rust%2C%20no%20API%20key%20needed%29&url=https%3A%2F%2Fgithub.com%2Fdragonked2%2Falphacode"><img src="https://img.shields.io/badge/Share_on-X-000000?style=flat-square&logo=x&logoColor=white" alt="Share AlphaCode on X"></a>
-  <a href="https://www.reddit.com/submit?url=https%3A%2F%2Fgithub.com%2Fdragonked2%2Falphacode&title=AlphaCode%3A%20free%20open-source%20AI%20coding%20agent%20for%20the%20terminal"><img src="https://img.shields.io/badge/Share_on-Reddit-FF4500?style=flat-square&logo=reddit&logoColor=white" alt="Share AlphaCode on Reddit"></a>
-  <a href="https://news.ycombinator.com/submitlink?u=https%3A%2F%2Fgithub.com%2Fdragonked2%2Falphacode&t=AlphaCode%3A%20Free%20open-source%20AI%20coding%20agent%20in%20Rust"><img src="https://img.shields.io/badge/Share_on-Hacker_News-FF6600?style=flat-square&logo=ycombinator&logoColor=white" alt="Share AlphaCode on Hacker News"></a>
-  <a href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fgithub.com%2Fdragonked2%2Falphacode"><img src="https://img.shields.io/badge/Share_on-LinkedIn-0A66C2?style=flat-square&logo=linkedin&logoColor=white" alt="Share AlphaCode on LinkedIn"></a>
+  <a href="https://twitter.com/intent/tweet?text=R3v-code%3A%20a%20free%2C%20open-source%20AI%20coding%20agent%20for%20the%20terminal%20%28Rust%2C%20no%20API%20key%20needed%29&url=https%3A%2F%2Fgithub.com%2Fdragonked2%2Fr3v_code"><img src="https://img.shields.io/badge/Share_on-X-000000?style=flat-square&logo=x&logoColor=white" alt="Share R3v-code on X"></a>
+  <a href="https://www.reddit.com/submit?url=https%3A%2F%2Fgithub.com%2Fdragonked2%2Fr3v_code&title=R3v-code%3A%20free%20open-source%20AI%20coding%20agent%20for%20the%20terminal"><img src="https://img.shields.io/badge/Share_on-Reddit-FF4500?style=flat-square&logo=reddit&logoColor=white" alt="Share R3v-code on Reddit"></a>
+  <a href="https://news.ycombinator.com/submitlink?u=https%3A%2F%2Fgithub.com%2Fdragonked2%2Fr3v_code&t=R3v-code%3A%20Free%20open-source%20AI%20coding%20agent%20in%20Rust"><img src="https://img.shields.io/badge/Share_on-Hacker_News-FF6600?style=flat-square&logo=ycombinator&logoColor=white" alt="Share R3v-code on Hacker News"></a>
+  <a href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fgithub.com%2Fdragonked2%2Fr3v_code"><img src="https://img.shields.io/badge/Share_on-LinkedIn-0A66C2?style=flat-square&logo=linkedin&logoColor=white" alt="Share R3v-code on LinkedIn"></a>
 </p>
 
 ### Star history
 
-<a href="https://star-history.com/#dragonked2/alphacode&Date">
-  <img src="https://api.star-history.com/svg?repos=dragonked2/alphacode&type=Date" alt="AlphaCode GitHub star history chart" width="640">
+<a href="https://star-history.com/#dragonked2/r3v_code&Date">
+  <img src="https://api.star-history.com/svg?repos=dragonked2/r3v_code&type=Date" alt="R3v-code GitHub star history chart" width="640">
 </a>
 
 <br>

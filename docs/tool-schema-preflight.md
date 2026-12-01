@@ -15,7 +15,7 @@ objects are checked only when those objects are supplied.
 
 Native tools that already recover aliases or truncated payloads retain their
 own argument validation. The compatibility list lives in
-`src/alphacode_app_core/tool/schema_preflight.rs`. Removing an exemption requires
+`src/r3v_code_app_core/tool/schema_preflight.rs`. Removing an exemption requires
 sharing that tool's canonicalization with the preflight rather than rejecting
 previously accepted calls. External tools do not inherit exemptions from similar
 names.

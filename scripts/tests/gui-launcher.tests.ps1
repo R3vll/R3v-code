@@ -1,10 +1,10 @@
 param([Parameter(Mandatory)][string]$Launcher)
 $ErrorActionPreference = 'Stop'
 
-$root = Join-Path ([IO.Path]::GetTempPath()) ('alphacode-launcher-test-' + [guid]::NewGuid().ToString('N'))
+$root = Join-Path ([IO.Path]::GetTempPath()) ('r3v_code-launcher-test-' + [guid]::NewGuid().ToString('N'))
 $workspace = Join-Path $root 'workspace with spaces'
 $null = New-Item -ItemType Directory -Path $workspace -Force
-$launcherUnderTest = Join-Path $root 'AlphaCode.Desktop.exe'
+$launcherUnderTest = Join-Path $root 'R3v-code.Desktop.exe'
 Copy-Item -LiteralPath (Resolve-Path -LiteralPath $Launcher).Path -Destination $launcherUnderTest
 
 $fixture = Join-Path $root 'Fixture.cs'
@@ -22,7 +22,7 @@ internal static class Fixture
 }
 '@)
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-& $compiler /nologo /target:exe "/out:$root/alphacode.exe" $fixture
+& $compiler /nologo /target:exe "/out:$root/r3v_code.exe" $fixture
 if ($LASTEXITCODE -ne 0) { throw 'Could not build the desktop launch fixture' }
 
 $process = Start-Process -FilePath $launcherUnderTest -WorkingDirectory $workspace -WindowStyle Hidden -PassThru
@@ -36,5 +36,5 @@ if ($invocation[0] -cne '--gui' -or $invocation[1] -ne $workspace) {
     throw 'Desktop launcher failed to pass --gui or the working directory to the adjacent executable'
 }
 $resources = [Reflection.Assembly]::ReflectionOnlyLoadFrom($launcherUnderTest).GetManifestResourceNames()
-if ($resources -contains 'AlphaCode.UI') { throw 'Legacy UI is embedded in the desktop launcher' }
+if ($resources -contains 'R3v-code.UI') { throw 'Legacy UI is embedded in the desktop launcher' }
 Write-Output 'Desktop launcher starts the adjacent React GUI and preserves the working directory.'

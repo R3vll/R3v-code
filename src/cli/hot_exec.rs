@@ -1,7 +1,7 @@
 use anyhow::Result;
 use std::process::Command as ProcessCommand;
 
-pub use crate::alphacode_app_core::session_rebuild::{
+pub use crate::r3v_code_app_core::session_rebuild::{
     hot_rebuild, spawn_background_session_rebuild,
 };
 
@@ -33,28 +33,28 @@ fn restore_terminal_after_cli_update() {
     );
 }
 
-/// Terminate every other live alphacode session process before handing the
+/// Terminate every other live r3v_code session process before handing the
 /// console to a replacement instance.
 ///
 /// Why this is needed: `/update`, `/reload`, and `/restart` replace the current
-/// process with a fresh one. If any *other* alphacode instance is still alive —
+/// process with a fresh one. If any *other* r3v_code instance is still alive —
 /// a previous handoff helper that outlived its parent, a server that grabbed a
 /// console, a swarm worker — it keeps its raw-mode and alternate-screen state.
 /// Two TUIs then share one console: the survivor consumes the keystrokes, the
 /// newcomer renders but looks frozen, and quitting either one leaves the
 /// terminal unusable. This is exactly the "update finished, now I cannot type"
-/// report, and it persists after AlphaCode appears to have exited.
+/// report, and it persists after R3v-code appears to have exited.
 ///
 /// Every process in the session registry except this one is a legitimate
 /// target. The kill is a tree kill, so descendants (helpers, loaders) go too.
 ///
 /// Returns how many processes were terminated.
-fn terminate_other_alphacode_sessions() -> usize {
+fn terminate_other_r3v_code_sessions() -> usize {
     let self_pid = std::process::id();
     // Never signal a registered server. In the shared-server architecture
     // sessions are registered against the *server's* pid, so a plain
     // registry sweep kills the daemon hosting the live session and every
-    // other attached session with it — the "while alphacode was working it
+    // other attached session with it — the "while r3v_code was working it
     // suddenly stopped" report. Servers exit on their own idle timer.
     let server_pids = crate::registry::registered_server_pids_sync();
     let mut targets: Vec<u32> = crate::storage::session_presence()
@@ -77,16 +77,16 @@ fn terminate_other_alphacode_sessions() -> usize {
     for pid in targets {
         if server_pids.contains(&pid) {
             crate::logging::info(&format!(
-                "update: leaving pid {pid} alone; it is a registered alphacode server"
+                "update: leaving pid {pid} alone; it is a registered r3v_code server"
             ));
             continue;
         }
         // The registry only proves the pid was alive. Ids are recycled, and
         // killing whatever inherited one is how this turned into an
         // "Access is denied" error against an unrelated process.
-        if !crate::platform::process_looks_like_alphacode(pid) {
+        if !crate::platform::process_looks_like_r3v_code(pid) {
             crate::logging::warn(&format!(
-                "update: not terminating pid {pid}; it is not an alphacode process"
+                "update: not terminating pid {pid}; it is not an r3v_code process"
             ));
             continue;
         }
@@ -95,11 +95,11 @@ fn terminate_other_alphacode_sessions() -> usize {
         match crate::platform::signal_detached_process_group(pid, 15) {
             Ok(()) => {
                 terminated += 1;
-                crate::logging::info(&format!("update: terminated stale alphacode pid {pid}"));
+                crate::logging::info(&format!("update: terminated stale r3v_code pid {pid}"));
             }
             Err(error) => {
                 crate::logging::warn(&format!(
-                    "update: failed to terminate stale alphacode pid {pid}: {error}"
+                    "update: failed to terminate stale r3v_code pid {pid}: {error}"
                 ));
             }
         }
@@ -141,14 +141,14 @@ pub fn hot_restart(session_id: &str) -> Result<()> {
 
     crate::logging::info(&format!("Restarting with current binary: {:?}", exe));
 
-    crate::alphacode_core::env::set_var("ALPHACODE_RESUMING", "1");
+    crate::r3v_code_core::env::set_var("R3V_CODE_RESUMING", "1");
 
     let mut cmd = ProcessCommand::new(&exe);
     if is_selfdev {
         cmd.arg("self-dev");
     }
     cmd.arg("--resume").arg(session_id).current_dir(&cwd);
-    terminate_other_alphacode_sessions();
+    terminate_other_r3v_code_sessions();
     let err = crate::platform::replace_process_wait(&mut cmd);
 
     Err(anyhow::anyhow!("Failed to exec {:?}: {}", exe, err))
@@ -157,9 +157,9 @@ pub fn hot_restart(session_id: &str) -> Result<()> {
 pub fn hot_reload(session_id: &str) -> Result<()> {
     let cwd = std::env::current_dir()?;
 
-    crate::alphacode_core::env::set_var("ALPHACODE_RESUMING", "1");
+    crate::r3v_code_core::env::set_var("R3V_CODE_RESUMING", "1");
 
-    if let Ok(migrate_binary) = std::env::var("ALPHACODE_MIGRATE_BINARY") {
+    if let Ok(migrate_binary) = std::env::var("R3V_CODE_MIGRATE_BINARY") {
         let binary_path = std::path::PathBuf::from(&migrate_binary);
         if binary_path.exists() {
             crate::logging::info("Migrating to stable binary...");
@@ -167,7 +167,7 @@ pub fn hot_reload(session_id: &str) -> Result<()> {
             cmd.arg("--resume")
                 .arg(session_id)
                 .arg("--no-update")
-                .env_remove("ALPHACODE_MIGRATE_BINARY")
+                .env_remove("R3V_CODE_MIGRATE_BINARY")
                 .current_dir(cwd);
             let err = crate::platform::replace_process_wait(&mut cmd);
             return Err(anyhow::anyhow!("Failed to exec {:?}: {}", binary_path, err));
@@ -219,7 +219,7 @@ pub fn hot_reload(session_id: &str) -> Result<()> {
 
     // Transfer the console to the replacement while keeping the shell blocked
     // on the original launcher. The installer publishes whole binaries by rename.
-    terminate_other_alphacode_sessions();
+    terminate_other_r3v_code_sessions();
     for attempt in 0..3 {
         if attempt > 0 {
             std::thread::sleep(std::time::Duration::from_millis(200));
@@ -260,7 +260,7 @@ pub fn hot_update(session_id: &str) -> Result<()> {
 
     match update::check_for_update_blocking() {
         Ok(Some(release)) => {
-            let current = crate::alphacode_build_meta::version();
+            let current = crate::r3v_code_build_meta::version();
             update::print_centered(&format!(
                 "Update available: {} -> {}",
                 current, release.tag_name
@@ -285,7 +285,7 @@ pub fn hot_update(session_id: &str) -> Result<()> {
 
                     update::print_centered(&format!("Restarting with session {}...", session_id));
 
-                    crate::alphacode_core::env::set_var("ALPHACODE_RESUMING", "1");
+                    crate::r3v_code_core::env::set_var("R3V_CODE_RESUMING", "1");
 
                     let mut cmd = ProcessCommand::new(&exe);
                     if is_selfdev {
@@ -312,7 +312,7 @@ pub fn hot_update(session_id: &str) -> Result<()> {
             }
             update::print_centered(&format!(
                 "Already up to date ({})",
-                crate::alphacode_build_meta::version()
+                crate::r3v_code_build_meta::version()
             ));
         }
         Err(e) => {
@@ -323,7 +323,7 @@ pub fn hot_update(session_id: &str) -> Result<()> {
         }
     }
 
-    crate::alphacode_core::env::set_var("ALPHACODE_RESUMING", "1");
+    crate::r3v_code_core::env::set_var("R3V_CODE_RESUMING", "1");
     let exe = std::env::current_exe()?;
     let is_selfdev = crate::cli::selfdev::client_selfdev_requested();
     let mut cmd = ProcessCommand::new(&exe);
@@ -342,7 +342,7 @@ pub fn get_repo_dir() -> Option<std::path::PathBuf> {
     build::get_repo_dir()
 }
 
-/// Minimum interval between `git fetch` update probes across all alphacode
+/// Minimum interval between `git fetch` update probes across all r3v_code
 /// processes. Every source-build client spawn used to fetch unconditionally,
 /// so spawning N clients at once ran N concurrent `git fetch` + ssh sessions
 /// against the remote. One probe per interval per machine is plenty; a marker
@@ -350,7 +350,7 @@ pub fn get_repo_dir() -> Option<std::path::PathBuf> {
 const UPDATE_FETCH_INTERVAL_SECS: u64 = 15 * 60;
 
 fn claim_update_fetch_slot() -> bool {
-    let Ok(base) = crate::storage::alphacode_dir() else {
+    let Ok(base) = crate::storage::r3v_code_dir() else {
         // Cannot coordinate without a home dir; fall back to probing.
         return true;
     };
@@ -421,10 +421,10 @@ pub fn local_commits_ahead_of_upstream() -> Option<bool> {
 }
 
 pub fn run_auto_update() -> Result<()> {
-    use crate::alphacode_base::bus::{Bus, BusEvent, UpdateStatus};
+    use crate::r3v_code_base::bus::{Bus, BusEvent, UpdateStatus};
 
     let repo_dir =
-        get_repo_dir().ok_or_else(|| anyhow::anyhow!("Could not find alphacode repository"))?;
+        get_repo_dir().ok_or_else(|| anyhow::anyhow!("Could not find r3v_code repository"))?;
 
     update::run_git_pull_ff_only(&repo_dir, true)?;
 
@@ -464,7 +464,7 @@ pub fn run_auto_update() -> Result<()> {
     // saved, current turn finished, session resumed) instead of exec-ing over
     // the running interface, which visibly resets the screen.
     if let Some(session_id) = crate::get_current_session() {
-        use crate::alphacode_base::bus::{ClientMaintenanceAction, SessionUpdateStatus};
+        use crate::r3v_code_base::bus::{ClientMaintenanceAction, SessionUpdateStatus};
         crate::logging::info(&format!(
             "Updated to {}. Requesting graceful session reload...",
             version
@@ -499,7 +499,7 @@ pub fn run_update() -> Result<()> {
             Ok(Some(release)) => {
                 update::print_centered(&format!(
                     "Downloading {} \u{2192} {}...",
-                    crate::alphacode_build_meta::version(),
+                    crate::r3v_code_build_meta::version(),
                     release.tag_name
                 ));
                 let _path =
@@ -512,17 +512,17 @@ pub fn run_update() -> Result<()> {
                     })?;
                 update::print_centered(&format!("✅ Updated to {}", release.tag_name));
                 reload_server_after_update("installed update");
-                update::print_centered("Restart alphacode to use the new version.");
-                // `alphacode update` is usually run from a second terminal while
+                update::print_centered("Restart r3v_code to use the new version.");
+                // `r3v_code update` is usually run from a second terminal while
                 // the TUI is still alive. That live instance keeps the console
                 // in raw mode on the *other* terminal, but it also holds a
                 // session PID and can leave a console-handoff helper behind.
                 // Clear both so the next launch starts against a clean console.
-                let cleared = terminate_other_alphacode_sessions();
+                let cleared = terminate_other_r3v_code_sessions();
                 restore_terminal_after_cli_update();
                 if cleared > 0 {
                     update::print_centered(&format!(
-                        "Closed {cleared} leftover alphacode process(es) and reset the terminal."
+                        "Closed {cleared} leftover r3v_code process(es) and reset the terminal."
                     ));
                 }
             }
@@ -532,7 +532,7 @@ pub fn run_update() -> Result<()> {
                 }
                 update::print_centered(&format!(
                     "Already up to date ({})",
-                    crate::alphacode_build_meta::version()
+                    crate::r3v_code_build_meta::version()
                 ));
             }
             Err(e) => {
@@ -546,10 +546,10 @@ pub fn run_update() -> Result<()> {
     }
 
     let repo_dir =
-        get_repo_dir().ok_or_else(|| anyhow::anyhow!("Could not find alphacode repository"))?;
+        get_repo_dir().ok_or_else(|| anyhow::anyhow!("Could not find r3v_code repository"))?;
 
     update::print_centered(&format!(
-        "Updating alphacode from {}...",
+        "Updating r3v_code from {}...",
         repo_dir.display()
     ));
 
@@ -613,7 +613,7 @@ fn reload_server_after_update(reason: &str) {
         .map(|(path, _)| path)
         .or_else(|| std::env::current_exe().ok());
     let Some(exe) = exe else {
-        crate::logging::warn("update: could not find alphacode binary to reload stale server");
+        crate::logging::warn("update: could not find r3v_code binary to reload stale server");
         return;
     };
 

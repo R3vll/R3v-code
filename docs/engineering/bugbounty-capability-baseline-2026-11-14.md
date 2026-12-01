@@ -1,4 +1,4 @@
-# AlphaCode security-assessment capability baseline — 2026-11-14
+# R3v-code security-assessment capability baseline — 2026-11-14
 
 ## Scope of this baseline
 
@@ -30,7 +30,7 @@ Status vocabulary is kept separate by dimension:
 | TUI/CLI visibility and exporters | **Partially implemented** | TUI tool activity, CLI commands, report output and structured finding state exist. | The requested assessment dashboard (scope, identities, budgets, time, evidence quality, blockers) and complete JSON/Markdown/SARIF export parity were not verified. |
 | Extensible integrations | **Partially implemented** | Tool registry and HTTP/browser/MCP/recon/external-tool adapters provide extension points. | A stable versioned contract for every requested provider, custom predicate, exporter, CI, and ticketing integration was not established. |
 | Local benchmark suite | **Partially implemented; harness tests tested** | `scripts/bounty_eval.py` runs disposable loopback vulnerable/repaired/public variants with random IDs/canaries, two actors, ownership/missing/repeated controls, request budgets and redacted logs. `docs/engineering/bounty-performance-evaluation.md` describes its limits. | The five Python harness self-tests passed in this pass. The shipped discovery fixture is one root-cause family, not a blind or broad multi-class benchmark; no live agent trial or raw competitive result was produced. Recall/precision for the product remain **untested**. |
-| Direct XBOW comparison / “10x” claim | **Blocked** | No direct XBOW test access or common target/budget artifacts were available. | **Blocked** for direct comparison; no 10x claim or comparative score is supported. The defensible label is: “AlphaCode benchmarked against publicly described XBOW capabilities; direct competitive performance not established.” |
+| Direct XBOW comparison / “10x” claim | **Blocked** | No direct XBOW test access or common target/budget artifacts were available. | **Blocked** for direct comparison; no 10x claim or comparative score is supported. The defensible label is: “R3v-code benchmarked against publicly described XBOW capabilities; direct competitive performance not established.” |
 | Performance, cost, and release quality on this revision | **Untested in this pass** | CI workflows and prior dated engineering reports exist. | No full current-revision cargo suite, release build, model/provider cost run, or competitive performance measurement was completed as part of this baseline. |
 | Deployed-target vulnerability impact | **Not applicable to this pass** | This pass changes/reviews repository code only and was not given a target or engagement policy. | No target reproduction, program eligibility, or production fix verification is claimed. |
 
@@ -41,7 +41,7 @@ Status vocabulary is kept separate by dimension:
 3. Build and test a durable assessment lifecycle with immutable policy/revision references, protected resources, per-target limits/windows, cancellation, evidence expiry, audit events, and a retest state that requires a new deployed observation.
 4. Add controlled multi-identity artifact isolation and an end-to-end proof matrix for read/write/privilege effects; keep unsupported or cross-tenant tests blocked when identities are unavailable.
 5. Add dashboard/report/export and CI retest workflows only after their typed state contracts and safe cancellation behavior have regression coverage.
-6. Run matched, multi-trial comparisons only with direct XBOW evidence, pinned revisions/models/configurations, equivalent permission/budget, held-out fixtures, raw artifacts, and confidence intervals. Otherwise compare AlphaCode only against the publicly described requirements reference.
+6. Run matched, multi-trial comparisons only with direct XBOW evidence, pinned revisions/models/configurations, equivalent permission/budget, held-out fixtures, raw artifacts, and confidence intervals. Otherwise compare R3v-code only against the publicly described requirements reference.
 
 ## Score and claims
 

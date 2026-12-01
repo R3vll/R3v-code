@@ -148,7 +148,7 @@ export function Composer({
     && hasDraft && !isTooLarge && !readingFiles;
   const attachmentLabel = isAr ? 'إرفاق ملفات' : 'Attach files';
 
-  // Sync real models & capabilities from AlphaCode engine
+  // Sync real models & capabilities from R3v-code engine
   useEffect(() => {
     const offStatus = bridge.onStatus(setConnection);
     const offModel = bridge.onModelInfo(setModelInfo);
@@ -186,14 +186,14 @@ ${detail.prompt}` : detail.prompt;
         }, 20);
       }
     };
-    window.addEventListener('alphacode:open-model-picker', onOpenModelPicker);
-    window.addEventListener('alphacode:prefill-prompt', onPrefillPrompt);
+    window.addEventListener('r3v_code:open-model-picker', onOpenModelPicker);
+    window.addEventListener('r3v_code:prefill-prompt', onPrefillPrompt);
     return () => {
       offStatus();
       offModel();
       offCap();
-      window.removeEventListener('alphacode:open-model-picker', onOpenModelPicker);
-      window.removeEventListener('alphacode:prefill-prompt', onPrefillPrompt);
+      window.removeEventListener('r3v_code:open-model-picker', onOpenModelPicker);
+      window.removeEventListener('r3v_code:prefill-prompt', onPrefillPrompt);
     };
   }, [isAr, setText]);
 
@@ -496,7 +496,7 @@ ${detail.prompt}` : detail.prompt;
   const modelStatus = connection === 'disconnected'
     ? (isAr ? 'غير متصل بالمحرك' : 'Engine disconnected')
     : connection === 'connecting'
-      ? (isAr ? 'جارٍ الاتصال بـ AlphaCode' : 'Connecting to AlphaCode…')
+      ? (isAr ? 'جارٍ الاتصال بـ R3v-code' : 'Connecting to R3v-code…')
     : modelInfo.catalogAvailable === undefined
       ? (isAr ? 'جاري تحميل النماذج…' : 'Loading models…')
       : !modelInfo.catalogAvailable
@@ -811,7 +811,7 @@ ${detail.prompt}` : detail.prompt;
               borderColor: 'var(--ac-border-glow)',
               color: 'var(--ac-gold)',
             }}
-            title={isAr ? 'تصفح أدوات ومهارات AlphaCode (Ctrl+T)' : 'Browse AlphaCode Tools & Skills (Ctrl+T)'}
+            title={isAr ? 'تصفح أدوات ومهارات R3v-code (Ctrl+T)' : 'Browse R3v-code Tools & Skills (Ctrl+T)'}
           >
             <Wrench size={11} />
             <span>{toolCount > 0 ? `${toolCount} ${isAr ? 'أداة' : 'Tools'}` : (isAr ? 'الأدوات' : 'Tools')}</span>

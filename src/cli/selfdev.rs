@@ -9,15 +9,15 @@ use crate::{build, logging, session, startup_profile};
 use super::output;
 use super::provider_init::ProviderChoice;
 
-pub use crate::alphacode_selfdev_types::CLIENT_SELFDEV_ENV;
-pub use crate::alphacode_selfdev_types::client_selfdev_requested;
+pub use crate::r3v_code_selfdev_types::CLIENT_SELFDEV_ENV;
+pub use crate::r3v_code_selfdev_types::client_selfdev_requested;
 
-const ALPHACODE_REPO_URL: &str = "https://github.com/dragonked2/alphacode.git";
+const R3V_CODE_REPO_URL: &str = "https://github.com/dragonked2/r3v_code.git";
 
 fn selfdev_clone_dir() -> Result<PathBuf> {
-    Ok(crate::storage::alphacode_dir()?
+    Ok(crate::storage::r3v_code_dir()?
         .join("source")
-        .join("alphacode"))
+        .join("r3v_code"))
 }
 
 fn resolve_or_clone_repo_dir() -> Result<PathBuf> {
@@ -27,15 +27,15 @@ fn resolve_or_clone_repo_dir() -> Result<PathBuf> {
 
     let repo_dir = selfdev_clone_dir()?;
     if repo_dir.exists() {
-        if build::is_alphacode_repo(&repo_dir) {
+        if build::is_r3v_code_repo(&repo_dir) {
             return Ok(repo_dir);
         }
 
         anyhow::bail!(
-            "Self-dev source directory exists but is not a alphacode repository: {}\n\
+            "Self-dev source directory exists but is not a r3v_code repository: {}\n\
              Move it aside or clone {} there, then retry.",
             repo_dir.display(),
-            ALPHACODE_REPO_URL
+            R3V_CODE_REPO_URL
         );
     }
 
@@ -45,13 +45,13 @@ fn resolve_or_clone_repo_dir() -> Result<PathBuf> {
     std::fs::create_dir_all(parent)?;
 
     output::stderr_info(format!(
-        "No local alphacode checkout found; cloning self-dev source into {}...",
+        "No local r3v_code checkout found; cloning self-dev source into {}...",
         repo_dir.display()
     ));
 
     let status = Command::new("git")
         .arg("clone")
-        .arg(ALPHACODE_REPO_URL)
+        .arg(R3V_CODE_REPO_URL)
         .arg(&repo_dir)
         .status()
         .map_err(|e| anyhow::anyhow!("Failed to run git clone for self-dev source: {e}"))?;
@@ -60,17 +60,17 @@ fn resolve_or_clone_repo_dir() -> Result<PathBuf> {
         anyhow::bail!(
             "Failed to clone self-dev source from {} into {} (git exited with {}).\n\
              Clone it manually with: git clone {} {}",
-            ALPHACODE_REPO_URL,
+            R3V_CODE_REPO_URL,
             repo_dir.display(),
             status,
-            ALPHACODE_REPO_URL,
+            R3V_CODE_REPO_URL,
             repo_dir.display()
         );
     }
 
-    if !build::is_alphacode_repo(&repo_dir) {
+    if !build::is_r3v_code_repo(&repo_dir) {
         anyhow::bail!(
-            "Cloned self-dev source is not a valid alphacode repository: {}",
+            "Cloned self-dev source is not a valid r3v_code repository: {}",
             repo_dir.display()
         );
     }
@@ -79,35 +79,35 @@ fn resolve_or_clone_repo_dir() -> Result<PathBuf> {
 }
 
 async fn wait_for_reloading_server() -> bool {
-    match crate::alphacode_app_core::server::await_reload_handoff(
-        &crate::alphacode_app_core::server::socket_path(),
+    match crate::r3v_code_app_core::server::await_reload_handoff(
+        &crate::r3v_code_app_core::server::socket_path(),
         std::time::Duration::from_secs(30),
     )
     .await
     {
-        crate::alphacode_app_core::server::ReloadWaitStatus::Ready => true,
-        crate::alphacode_app_core::server::ReloadWaitStatus::Failed(detail) => {
+        crate::r3v_code_app_core::server::ReloadWaitStatus::Ready => true,
+        crate::r3v_code_app_core::server::ReloadWaitStatus::Failed(detail) => {
             logging::warn(&format!(
                 "Reload handoff failed while resuming self-dev session on {}: {}; recent_state={}",
-                crate::alphacode_app_core::server::socket_path().display(),
+                crate::r3v_code_app_core::server::socket_path().display(),
                 detail.unwrap_or_else(|| "unknown reload failure".to_string()),
-                crate::alphacode_app_core::server::reload_state_summary(
+                crate::r3v_code_app_core::server::reload_state_summary(
                     std::time::Duration::from_secs(60)
                 )
             ));
             false
         }
-        crate::alphacode_app_core::server::ReloadWaitStatus::Idle => false,
-        crate::alphacode_app_core::server::ReloadWaitStatus::Waiting { .. } => false,
+        crate::r3v_code_app_core::server::ReloadWaitStatus::Idle => false,
+        crate::r3v_code_app_core::server::ReloadWaitStatus::Waiting { .. } => false,
     }
 }
 
 pub async fn run_self_dev(should_build: bool, resume_session: Option<String>) -> Result<()> {
     startup_profile::mark("run_self_dev_enter");
-    crate::alphacode_core::env::set_var(CLIENT_SELFDEV_ENV, "1");
+    crate::r3v_code_core::env::set_var(CLIENT_SELFDEV_ENV, "1");
 
     let repo_dir = resolve_or_clone_repo_dir()?;
-    crate::alphacode_core::env::set_var("ALPHACODE_REPO_DIR", &repo_dir);
+    crate::r3v_code_core::env::set_var("R3V_CODE_REPO_DIR", &repo_dir);
 
     startup_profile::mark("selfdev_session_create");
     let is_resume = resume_session.is_some();
@@ -126,7 +126,7 @@ pub async fn run_self_dev(should_build: bool, resume_session: Option<String>) ->
         session.id.clone()
     };
 
-    crate::alphacode_base::process_title::set_client_session_title(&session_id, true);
+    crate::r3v_code_base::process_title::set_client_session_title(&session_id, true);
 
     if should_build {
         let source = build::current_source_state(&repo_dir)?;
@@ -149,7 +149,7 @@ pub async fn run_self_dev(should_build: bool, resume_session: Option<String>) ->
     if !target_binary.exists() {
         anyhow::bail!(
             "No binary found at {:?}\n\
-             Run 'alphacode self-dev --build' first, or build with '{}' and then publish current.",
+             Run 'r3v_code self-dev --build' first, or build with '{}' and then publish current.",
             target_binary,
             build::selfdev_build_command(&repo_dir).display,
         );
@@ -165,22 +165,22 @@ pub async fn run_self_dev(should_build: bool, resume_session: Option<String>) ->
     }
 
     if is_resume {
-        crate::alphacode_core::env::set_var("ALPHACODE_RESUMING", "1");
+        crate::r3v_code_core::env::set_var("R3V_CODE_RESUMING", "1");
     }
 
     let mut server_running = super::dispatch::server_is_running().await;
-    if !server_running && std::env::var("ALPHACODE_RESUMING").is_ok() {
-        if let Some(state) = crate::alphacode_app_core::server::recent_reload_state(
+    if !server_running && std::env::var("R3V_CODE_RESUMING").is_ok() {
+        if let Some(state) = crate::r3v_code_app_core::server::recent_reload_state(
             std::time::Duration::from_secs(30),
         ) {
             match state.phase {
-                crate::alphacode_app_core::server::ReloadPhase::Starting => {
+                crate::r3v_code_app_core::server::ReloadPhase::Starting => {
                     logging::info(
                         "Reload state=starting while resuming self-dev session; waiting for existing server to come back",
                     );
                     server_running = wait_for_reloading_server().await;
                 }
-                crate::alphacode_app_core::server::ReloadPhase::Failed => {
+                crate::r3v_code_app_core::server::ReloadPhase::Failed => {
                     if let Ok(Some(version)) =
                         build::rollback_pending_activation_for_session(&session_id)
                     {
@@ -191,16 +191,16 @@ pub async fn run_self_dev(should_build: bool, resume_session: Option<String>) ->
                     }
                     logging::warn(&format!(
                         "Reload state=failed while resuming self-dev session on {}: {}; recent_state={}",
-                        crate::alphacode_app_core::server::socket_path().display(),
+                        crate::r3v_code_app_core::server::socket_path().display(),
                         state
                             .detail
                             .unwrap_or_else(|| "unknown reload failure".to_string()),
-                        crate::alphacode_app_core::server::reload_state_summary(
+                        crate::r3v_code_app_core::server::reload_state_summary(
                             std::time::Duration::from_secs(60)
                         )
                     ));
                 }
-                crate::alphacode_app_core::server::ReloadPhase::SocketReady => {}
+                crate::r3v_code_app_core::server::ReloadPhase::SocketReady => {}
             }
         }
 
@@ -227,7 +227,7 @@ pub async fn run_self_dev(should_build: bool, resume_session: Option<String>) ->
         super::dispatch::spawn_server(&ProviderChoice::Auto, None, None).await?;
     }
 
-    if std::env::var("ALPHACODE_RESUMING").is_err() && server_running {
+    if std::env::var("R3V_CODE_RESUMING").is_err() && server_running {
         output::stderr_info("Connecting to shared server...");
     }
 

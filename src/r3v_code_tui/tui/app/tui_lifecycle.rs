@@ -1,0 +1,1395 @@
+use super::state_ui::RestoredReloadInput;
+use super::*;
+use crate::r3v_code_tui::tui::{backend, keybind};
+
+impl App {
+    pub(super) fn apply_restored_reload_input(&mut self, restored: RestoredReloadInput) {
+        // Snapshots written before the transcript sanitizer existed (or by a
+        // corrupted handoff) can carry escape-sequence remnants. Strip them
+        // on the way in so a restore never re-fills the composer with garbage
+        // the user then has to clean out by hand (#540).
+        let sanitized = super::input::strip_terminal_control_sequences(&restored.input);
+        self.input = sanitized.into_owned();
+        // Sanitizing can remove bytes before the caret. Map through the same
+        // sanitizer, then snap to a complete grapheme in the resulting draft.
+        let source_cursor = super::input::floor_char_boundary(&restored.input, restored.cursor);
+        let clean_prefix =
+            super::input::strip_terminal_control_sequences(&restored.input[..source_cursor]);
+        let clean_cursor = clean_prefix.len().min(self.input.len());
+        let grapheme_index = crate::r3v_code_tui::tui::core::byte_offset_to_grapheme_index(
+            &self.input,
+            clean_cursor,
+        );
+        self.cursor_pos = crate::r3v_code_tui::tui::core::grapheme_index_to_byte_offset(
+            &self.input,
+            grapheme_index,
+        );
+        self.pending_images = restored.pending_images;
+        // A staged startup submission (`submit_on_restore`) is honoured only for remote
+        // sessions, where it is safe: `process_remote_followups` waits for the
+        // server-history gate first, and `history_matches_pending_startup_prompt`
+        // drops the resubmit when the prompt is already in server history.
+        // A *local* restore must never auto-submit a user prompt: the previous
+        // version may have saved an in-flight rate-limit prompt with
+        // `submit_on_restore=true`, and the local idle tick fires the submit on
+        // its very first iteration - racing the user's first keystrokes and (on
+        // Windows) making the input box appear to swallow every keypress until
+        // the auto-dispatch finishes. The "Reload complete - continuing" chat
+        // message is already pushed by `restore_session` there; the user is free
+        // to type a new prompt.
+        self.submit_input_on_startup = self.is_remote && restored.submit_on_restore;
+        crate::logging::info(&format!(
+            "Startup input restored: input_chars={} pending_images={} queued_messages={} hidden_system={}",
+            self.input.chars().count(),
+            self.pending_images.len(),
+            restored.queued_messages.len(),
+            restored.hidden_queued_system_messages.len(),
+        ));
+        self.hidden_queued_system_messages = restored.hidden_queued_system_messages;
+        if let Some(status_notice) = restored.startup_status_notice {
+            self.set_status_notice(status_notice);
+        }
+        if let Some((title, message)) = restored.startup_display_message {
+            self.push_display_message(DisplayMessage::system(message).with_title(title));
+        }
+
+        // Preserve every client-only unsent item in one ordered queue. The
+        // reload snapshot intentionally keeps the interleave and soft-interrupt
+        // fields separate, but the next remote send path consumes all of them
+        // from `queued_messages`; dropping them here loses user input across a
+        // reconnect. `pending_soft_interrupt_resend` is authoritative when it is
+        // present: `pending_soft_interrupts` also contains acknowledged previews
+        // that must not be sent again. Legacy snapshots without that field fall
+        // back to the older staged-preview list.
+        let mut recovered_queue = Vec::new();
+        if let Some(message) = restored.interleave_message {
+            recovered_queue.push(message);
+        }
+        if let Some(messages) = restored.pending_soft_interrupt_resend {
+            recovered_queue.extend(messages);
+        } else {
+            recovered_queue.extend(restored.pending_soft_interrupts);
+        }
+        recovered_queue.extend(restored.queued_messages);
+        self.interleave_message = None;
+        self.interleave_images.clear();
+        self.pending_soft_interrupts.clear();
+        self.pending_soft_interrupt_requests.clear();
+        self.queued_messages = recovered_queue;
+        // The remote send path owns these entries: `process_remote_followups`
+        // dispatches every one of them as soon as the server-history gate opens.
+        // Holding them for an explicit Enter stranded the queue forever, because
+        // nothing else consumes it.
+        self.recovered_queue_held_for_user_submit = false;
+        // A restored follow-up is anything the send path will dispatch, which
+        // includes the hidden startup/system queue (that is where a staged
+        // judge/autojudge prompt lives). Only the remote client gets this notice:
+        // there the dispatch waits for the server history gate, whereas a local
+        // restore dispatches on the next loop iteration and keeps its specific
+        // spawn hint (e.g. "Judge starting").
+        if self.is_remote
+            && (!self.queued_messages.is_empty() || !self.hidden_queued_system_messages.is_empty())
+        {
+            self.set_status_notice("Restored queued follow-up after reload".to_string());
+        }
+
+        self.rate_limit_pending_message = restored.rate_limit_pending_message;
+        self.rate_limit_reset = restored.rate_limit_reset;
+        self.observe_page_markdown = restored.observe_page_markdown;
+        self.observe_page_updated_at_ms = restored.observe_page_updated_at_ms;
+        self.set_observe_mode_enabled(restored.observe_mode_enabled, restored.observe_mode_enabled);
+        self.set_split_view_enabled(restored.split_view_enabled, restored.split_view_enabled);
+        self.set_todos_view_enabled(restored.todos_view_enabled, restored.todos_view_enabled);
+        if let Some(enabled) = restored.auto_poke_enabled {
+            self.auto_poke_incomplete_todos = enabled;
+        }
+        self.todo_confidence_spike_challenged = restored.todo_confidence_spike_challenged;
+
+        // Always reset these on a fresh restore so the user is not stuck in
+        // a phantom "still processing" frame from the previous process.
+        self.is_processing = false;
+        self.pending_turn = false;
+        self.processing_started = None;
+        self.cancel_requested = false;
+    }
+
+    /// Re-parse keybinding snapshots when the config cache has reloaded.
+    ///
+    /// The parsed bindings are cached on `App` for cheap per-keystroke lookup,
+    /// so without this poll a config.toml keybinding edit would only take
+    /// effect after a restart. Called from the idle tick in both local and
+    /// remote run loops; the generation check makes the no-change path a
+    /// single atomic load. Returns true when bindings were re-parsed.
+    pub(super) fn refresh_keybindings_if_config_reloaded(&mut self) -> bool {
+        // config() performs the throttled file-fingerprint staleness check and
+        // bumps the reload generation when config.toml changed on disk.
+        crate::config::config();
+        let generation = crate::config::config_reload_generation();
+        if generation == self.keybindings_config_generation {
+            return false;
+        }
+        self.keybindings_config_generation = generation;
+        self.model_switch_keys = keybind::load_model_switch_keys();
+        self.effort_switch_keys = keybind::load_effort_switch_keys();
+        self.centered_toggle_keys = keybind::load_centered_toggle_key();
+        self.toggle_keys = keybind::load_toggle_keys();
+        self.workspace_navigation_keys = keybind::load_workspace_navigation_keys();
+        self.dictation_key = keybind::load_dictation_key();
+        self.new_terminal_key = keybind::load_new_terminal_key();
+        self.open_resume_key = keybind::load_open_resume_key();
+        self.fallback_switch_key = keybind::load_fallback_switch_key();
+        self.scroll_keys = keybind::load_scroll_keys();
+        crate::logging::info("KEYBINDINGS: reloaded from config change");
+        true
+    }
+
+    pub(super) async fn begin_remote_send(
+        &mut self,
+        remote: &mut backend::RemoteConnection,
+        content: String,
+        images: Vec<(String, String)>,
+        is_system: bool,
+    ) -> Result<u64> {
+        let skill_reminder = if is_system {
+            None
+        } else {
+            self.remote_active_skill_prompt()
+        };
+        remote::begin_remote_send(
+            self,
+            remote,
+            content,
+            images,
+            is_system,
+            skill_reminder,
+            false,
+            0,
+        )
+        .await
+    }
+
+    /// The server cannot infer a client-side slash selection. Carry its actual
+    /// instructions with the user turn, including locally imported skills.
+    pub(super) fn remote_active_skill_prompt(&self) -> Option<String> {
+        let name = self.active_skill.as_deref()?;
+        self.current_skills_snapshot()
+            .get(name)
+            .map(|skill| skill.get_prompt())
+    }
+
+    pub(super) fn schedule_pending_remote_retry(&mut self, reason: &str) -> bool {
+        let max_attempts = Self::AUTO_RETRY_MAX_ATTEMPTS;
+        let Some(pending) = self.rate_limit_pending_message.as_mut() else {
+            return false;
+        };
+        if !pending.auto_retry {
+            return false;
+        }
+        let outcome = {
+            let current_attempts = pending.retry_attempts;
+            if current_attempts >= max_attempts {
+                Err(current_attempts)
+            } else {
+                pending.retry_attempts += 1;
+                let retry_attempts = pending.retry_attempts;
+                let backoff_secs = Self::AUTO_RETRY_BASE_DELAY_SECS * u64::from(retry_attempts);
+                let retry_at = Instant::now() + Duration::from_secs(backoff_secs);
+                pending.retry_at = Some(retry_at);
+                Ok((retry_attempts, backoff_secs, retry_at))
+            }
+        };
+
+        match outcome {
+            Err(current_attempts) => {
+                self.rate_limit_pending_message = None;
+                self.rate_limit_reset = None;
+                self.push_display_message(DisplayMessage::error(format!(
+                    "{} Auto-retry limit reached after {} attempt{}. Use `/poke` again to retry manually.",
+                    reason,
+                    current_attempts,
+                    if current_attempts == 1 { "" } else { "s" }
+                )));
+                false
+            }
+            Ok((retry_attempts, backoff_secs, retry_at)) => {
+                self.rate_limit_reset = Some(retry_at);
+                let content = format!(
+                    "⚡ Connection lost - retrying (attempt {}/{}, in {}s) - {}",
+                    retry_attempts,
+                    max_attempts,
+                    backoff_secs,
+                    reason
+                        .trim()
+                        .trim_start_matches("⚡ ")
+                        .trim_start_matches("Connection lost")
+                        .trim_start_matches('(')
+                        .trim_end_matches('.')
+                        .trim()
+                );
+                if let Some(idx) = self.display_messages.iter().rposition(|message| {
+                    message.role == "system"
+                        && (message.title.as_deref() == Some("Connection")
+                            || message
+                                .content
+                                .starts_with("⚡ Server reload in progress - waiting for handoff")
+                            || message.content.starts_with("⚡ Connection lost"))
+                }) {
+                    self.replace_display_message_title_and_content(
+                        idx,
+                        Some("Connection".to_string()),
+                        content,
+                    );
+                } else {
+                    self.push_display_message(DisplayMessage {
+                        role: "system".to_string(),
+                        content,
+                        tool_calls: Vec::new(),
+                        duration_secs: None,
+                        title: Some("Connection".to_string()),
+                        tool_data: None,
+                    });
+                }
+                true
+            }
+        }
+    }
+
+    pub(super) fn clear_pending_remote_retry(&mut self) {
+        self.rate_limit_pending_message = None;
+        self.rate_limit_reset = None;
+    }
+
+    /// Track a failed turn for the credential-failure circuit breaker.
+    ///
+    /// Returns `true` when the error classifies as a credential/auth failure
+    /// AND the consecutive-failure count has reached the breaker threshold,
+    /// meaning the caller must stop all automatic resend paths. Non-credential
+    /// errors reset the streak (the breaker only guards against retrying a
+    /// dead credential, not mixed transient failures).
+    pub(super) fn note_error_for_credential_breaker(&mut self, message: &str) -> bool {
+        if crate::provider::error_looks_like_credential_failure(message) {
+            self.consecutive_credential_failures =
+                self.consecutive_credential_failures.saturating_add(1);
+            self.consecutive_credential_failures >= Self::CREDENTIAL_FAILURE_BREAKER_THRESHOLD
+        } else {
+            self.consecutive_credential_failures = 0;
+            false
+        }
+    }
+
+    /// Reset the credential-failure streak. Called when a turn completes
+    /// successfully or the user changes auth (login, provider/model switch),
+    /// so a fixed credential gets a fresh retry budget.
+    pub(super) fn reset_credential_failure_breaker(&mut self) {
+        self.consecutive_credential_failures = 0;
+    }
+
+    /// Hard-stop every automatic resend path because the session has hit
+    /// repeated credential/auth failures. Retrying the identical request
+    /// against a dead credential can never succeed; before this breaker,
+    /// auto-poke/queued-retry loops logged thousands of 401s in a single
+    /// session (one failed turn per resend) until the user noticed.
+    pub(super) fn trip_credential_failure_breaker(&mut self, message: &str) {
+        let failures = self.consecutive_credential_failures;
+        self.clear_pending_remote_retry();
+        let cleared_pokes = if self.auto_poke_incomplete_todos {
+            super::commands::disable_auto_poke(self)
+        } else {
+            0
+        };
+        self.overnight_auto_poke = None;
+
+        // Surface the streak as an explicit auth_failed telemetry event to
+        // distinguish "breaker tripped on a dead credential" from blips.
+        let reason =
+            crate::r3v_code_base::auth::login_diagnostics::classify_auth_failure_message(message);
+        let provider = self.provider_name().to_string();
+        crate::telemetry::record_auth_failed_reason(&provider, "session", reason.label());
+
+        self.push_display_message(DisplayMessage::error(format!(
+            "🛑 Stopped automatic retries: {failures} consecutive credential/auth failures. \
+             The current login or API key for {provider} is not working, so resending the same \
+             request cannot succeed.{} Run /login to re-authenticate (or /model to switch to a \
+             working route), then send again.",
+            if cleared_pokes == 0 {
+                String::new()
+            } else {
+                format!(" Cleared {cleared_pokes} queued auto-poke follow-up(s).")
+            }
+        )));
+        self.set_status_notice("Stopped: repeated auth failures");
+        self.restore_failed_input_to_box();
+        self.consecutive_credential_failures = 0;
+    }
+
+    pub(super) fn new_minimal_with_session(
+        provider: Arc<dyn Provider>,
+        registry: Registry,
+        mut session: Session,
+    ) -> Self {
+        let skills = Arc::new(SkillRegistry::default());
+        let mcp_manager = Arc::new(RwLock::new(McpManager::new()));
+        if session.model.is_none() {
+            session.model = Some(provider.model());
+        }
+        if session.provider_key.is_none() {
+            session.provider_key = crate::session::derive_session_provider_key(provider.name());
+        }
+        let display = config().display.clone();
+        let features = config().features.clone();
+        let autoreview_enabled = session
+            .autoreview_enabled
+            .unwrap_or(config().autoreview.enabled);
+        let autojudge_enabled = session
+            .autojudge_enabled
+            .unwrap_or(config().autojudge.enabled);
+        let context_limit = provider.context_window() as u64;
+        let mut runtime_memory_log = if crate::runtime_memory_log::client_logging_enabled() {
+            Some(crate::runtime_memory_log::RuntimeMemoryLogController::new(
+                crate::runtime_memory_log::client_logging_config(),
+            ))
+        } else {
+            None
+        };
+        if let Some(controller) = runtime_memory_log.as_mut() {
+            controller.defer_event(
+                crate::runtime_memory_log::RuntimeMemoryLogEvent::new("startup", "client_started")
+                    .with_session_id(session.id.clone())
+                    .force_attribution(),
+            );
+        }
+        let improve_mode = session.improve_mode.map(|mode| match mode {
+            crate::session::SessionImproveMode::ImproveRun => ImproveMode::ImproveRun,
+            crate::session::SessionImproveMode::ImprovePlan => ImproveMode::ImprovePlan,
+            crate::session::SessionImproveMode::RefactorRun => ImproveMode::RefactorRun,
+            crate::session::SessionImproveMode::RefactorPlan => ImproveMode::RefactorPlan,
+        });
+
+        crate::logging::info("App::new_minimal_with_session: skipping skill/prompt bootstrap");
+        // See the note on the `App::new` path: registering a telemetry session
+        // here would clobber the telemetry module's process-global state on
+        // every unit-test `App` construction.
+        if !cfg!(test) {
+            crate::telemetry::begin_session_with_parent(
+                provider.name(),
+                &provider.model(),
+                session.parent_id.clone(),
+                false,
+            );
+        }
+
+        let mut app = Self {
+            provider,
+            registry,
+            skills,
+            mcp_manager,
+            messages: Vec::new(),
+            session,
+            display_messages: Vec::new(),
+            display_messages_version: 0,
+            display_user_message_count: 0,
+            display_edit_tool_message_count: 0,
+            compacted_history_lazy: CompactedHistoryLazyState::default(),
+            pending_history_anchor: None,
+            input: String::new(),
+            command_candidates_cache: RefCell::new(None),
+            command_suggestions_cache: RefCell::new(None),
+            command_suggestions_epoch: std::cell::Cell::new(0),
+            swarm_spawned_ids_cache: RefCell::new(None),
+            command_usage: CommandUsageTracker::default(),
+            cursor_pos: 0,
+            input_selection_anchor: None,
+            scroll_offset: 0,
+            auto_scroll_paused: false,
+            active_skill: None,
+            is_processing: false,
+            streaming: StreamingProgress::default(),
+            power_inhibitor: crate::power_inhibit::PowerInhibitor::new(),
+            should_quit: false,
+            queued_messages: Vec::new(),
+            hidden_queued_system_messages: Vec::new(),
+            current_turn_system_reminder: None,
+            upstream_provider: None,
+            connection_type: None,
+            status_detail: None,
+            token_accounting: TokenAccounting::default(),
+            kv_cache: KvCacheState::default(),
+            cost: CostState::default(),
+            context_limit,
+            context_warning_shown: false,
+            context_info: crate::prompt::ContextInfo::default(),
+            context_revision: 0,
+            last_stream_activity: None,
+            last_user_interaction: None,
+            stream_message_ended: false,
+            deferred_stream_done_id: None,
+            remote_resume_activity: None,
+            queued_followup_starved_since: None,
+            pending_reload_reconnect_status: None,
+            status: ProcessingStatus::default(),
+            subagent_status: None,
+            batch_progress: None,
+            processing_started: None,
+            visible_turn_started: None,
+            last_api_completed: None,
+            last_api_completed_provider: None,
+            last_api_completed_model: None,
+            last_turn_input_tokens: None,
+            pending_turn: false,
+            auto_poke_incomplete_todos: features.auto_poke,
+            auto_poke_incomplete_attempts: 0,
+            auto_poke_last_incomplete_ids: Vec::new(),
+            todo_confidence_spike_challenged: false,
+            todo_gate_digest_delivered: false,
+            todo_completion_gate_attempts: 0,
+            turn_guardrail_stopped: false,
+            consecutive_guardrail_stops: 0,
+            overnight_auto_poke: None,
+            pending_provider_failover: None,
+            pending_fallback_offer: None,
+            pending_fallback_resend: None,
+            pending_merge_offer: None,
+            session_save_pending: false,
+            streaming_tool_calls: Vec::new(),
+            attempt_committed_assistant_messages: 0,
+            provider_session_id: None,
+            rewind_undo_snapshot: None,
+            cancel_requested: false,
+            repetition_stop_requested: false,
+            repetition_remote_cancel_sent: false,
+            quit_pending: None,
+            last_resize_redraw: None,
+            resize_redraw_pending: false,
+            mcp_server_names: Vec::new(),
+            connection_phase_started: None,
+            stream_buffer: StreamBuffer::low_latency(),
+            thinking_start: None,
+            thought_line_inserted: false,
+            thinking_buffer: String::new(),
+            thinking_prefix_emitted: false,
+            reasoning_streaming: false,
+            reasoning_pending_line: String::new(),
+            reasoning_partial_len: 0,
+            reasoning_block_start: None,
+            turn_reasoning_traces: Vec::new(),
+            reload_requested: None,
+            rebuild_requested: None,
+            update_requested: None,
+            background_client_action: None,
+            pending_background_client_reload: None,
+            restart_requested: None,
+            pasted_contents: input::PasteBuffer::default(),
+            clipboard_paste_draft: None,
+            clipboard_paste_native_echo_expected: false,
+            clipboard_paste_echo: None,
+            pending_images: Vec::new(),
+            route_next_prompt_to_new_session: false,
+            submit_input_on_startup: false,
+            startup_submit_deferred_reason: None,
+            onboarding_preview_mode: false,
+            onboarding_sim: None,
+            onboarding_flow: None,
+            onboarding_auto_model_selection_active: Arc::new(AtomicBool::new(false)),
+            onboarding_startup_checked: false,
+            onboarding_import_in_progress: None,
+            onboarding_import_error: None,
+            onboarding_telemetry_choice_made: false,
+            onboarding_import_failed_provider: None,
+            onboarding_pending_model_validation: None,
+            onboarding_recent_project_prefetch: None,
+            copy_badge_ui: CopyBadgeUiState::default(),
+            copy_selection_mode: false,
+            copy_selection_anchor: None,
+            copy_selection_cursor: None,
+            copy_selection_pending_anchor: None,
+            copy_selection_dragging: false,
+            copy_selection_goal_column: None,
+            copy_selection_edge_autoscroll: None,
+            debug_tx: None,
+            remote_client_instance_id: crate::id::new_id("client"),
+            remote_provider_name: None,
+            remote_provider_model: None,
+            remote_model_catalog_generation: 0,
+            remote_resolved_credential: None,
+            remote_startup_phase: None,
+            remote_startup_phase_started: None,
+            remote_reasoning_effort: None,
+            remote_requested_reasoning_effort: None,
+            remote_effort_response_id: 0,
+            remote_effort_requests: Default::default(),
+            remote_service_tier: None,
+            remote_transport: None,
+            remote_compaction_mode: None,
+            remote_available_entries: Vec::new(),
+            remote_model_options: Vec::new(),
+            pending_remote_model_refresh_snapshot: None,
+            remote_mcp_servers: Vec::new(),
+            remote_skills: Vec::new(),
+            remote_total_tokens: None,
+            remote_token_usage_totals: None,
+            remote_is_canary: None,
+            remote_server_version: None,
+            remote_server_has_update: None,
+            pending_server_reload: false,
+            pending_reload_session_id: None,
+            server_auto_reload_attempts: 0,
+            remote_server_short_name: None,
+            remote_server_icon: None,
+            current_message_id: None,
+            is_remote: false,
+            runtime_mode: AppRuntimeMode::TestHarness,
+            pending_remote_rewind_notice: None,
+            pending_session_copy: None,
+            pending_add: None,
+            clipboard_copy_job: None,
+            remote_history_wait_started: None,
+            remote_history_recovery_attempts: 0,
+            remote_history_recovery_last_attempt: None,
+            server_spawning: false,
+            is_replay: false,
+            suppress_terminal_title_updates: false,
+            replay_elapsed_override: None,
+            replay_processing_started_ms: None,
+            tool_call_ids: HashSet::new(),
+            tool_result_ids: HashSet::new(),
+            tool_output_scan_index: 0,
+            remote_session_id: None,
+            remote_sessions: Vec::new(),
+            remote_side_pane_images: Vec::new(),
+            side_pane_images_signature_cache: std::cell::Cell::new(None),
+            remote_swarm_members: Vec::new(),
+            swarm_plan_items: Vec::new(),
+            swarm_plan_version: None,
+            swarm_plan_swarm_id: None,
+            known_stable_version: crate::build::read_stable_version().ok().flatten(),
+            last_version_check: Some(Instant::now()),
+            pending_migration: None,
+            remote_client_count: None,
+            resume_session_id: None,
+            requested_exit_code: None,
+            memory_enabled: features.memory,
+            autoreview_enabled,
+            autojudge_enabled,
+            improve_mode,
+            last_injected_memory_signature: None,
+            swarm_enabled: features.swarm,
+            debug_force_inline_gallery: false,
+            swarm_panel_selected: 0,
+            swarm_panel_focused: false,
+            swarm_panel_full_page: false,
+            diff_mode: display.diff_mode,
+            centered: display.centered,
+            diagram_mode: display.diagram_mode,
+            diagram_focus: false,
+            diagram_index: 0,
+            diagram_scroll_x: 0,
+            diagram_scroll_y: 0,
+            diagram_pane_ratio: 40,
+            diagram_pane_ratio_from: 40,
+            diagram_pane_ratio_target: 40,
+            diagram_pane_ratio_user_adjusted: false,
+            diagram_pane_anim_start: None,
+            diagram_pane_enabled: true,
+            diagram_pane_position: crate::config::DiagramPanePosition::default(),
+            diagram_zoom: 100,
+            last_visible_diagram_hash: None,
+            diagram_pane_dragging: false,
+            diff_pane_scroll: 0,
+            diff_pane_scroll_x: 0,
+            side_panel_image_zoom_percent: 100,
+            diff_pane_focus: false,
+            diff_pane_auto_scroll: true,
+            side_panel: crate::side_panel::SidePanelSnapshot::default(),
+            observe_mode_enabled: false,
+            observe_page_markdown: String::new(),
+            observe_page_updated_at_ms: 0,
+            split_view_enabled: false,
+            split_view_markdown: String::new(),
+            split_view_updated_at_ms: 0,
+            split_view_rendered_display_version: 0,
+            split_view_rendered_streaming_hash: 0,
+            todos_view_enabled: false,
+            todos_view_markdown: String::new(),
+            todos_view_updated_at_ms: 0,
+            todos_view_rendered_hash: 0,
+            todo_card_rendered_hash: 0,
+            todo_card_dismissed: false,
+            todo_card_probed_at: None,
+            pinned_todos_payload: None,
+            pinned_todos_rendered_hash: 0,
+            pinned_todos_checked_at: None,
+            last_side_panel_refresh: None,
+            last_client_focus_recorded_at: None,
+            last_client_focus_session_id: None,
+            last_side_panel_focus_id: None,
+            side_panel_user_hidden: false,
+            side_panel_explicit_hidden: false,
+            pin_images: display.pin_images,
+            inline_images_visible: super::ui_prefs::inline_images_visible(),
+            expanded_images: std::collections::HashMap::new(),
+            expanded_images_version: 0,
+            pinned_images_auto_hide_deadline: None,
+            pinned_images_seen_count: 0,
+            chat_native_scrollbar: display.native_scrollbars.chat,
+            side_panel_native_scrollbar: display.native_scrollbars.side_panel,
+            inline_view_state: None,
+            inline_interactive_state: None,
+            model_picker_cache: None,
+            model_picker_catalog_revision: 0,
+            recent_authenticated_provider: None,
+            auth_catalog_refresh_pending: false,
+            post_login_profile_activation_pending: false,
+            pending_model_picker_load: None,
+            model_picker_load_request_id: 0,
+            pending_model_switch: None,
+            pending_route_selection: None,
+            pending_reasoning_effort: None,
+            remote_model_switch_in_flight: false,
+            pending_prompt_after_model_switch: None,
+            pending_prompt_before_history: None,
+            pending_account_picker_action: None,
+            model_switch_keys: keybind::load_model_switch_keys(),
+            effort_switch_keys: keybind::load_effort_switch_keys(),
+            centered_toggle_keys: keybind::load_centered_toggle_key(),
+            toggle_keys: keybind::load_toggle_keys(),
+            workspace_navigation_keys: keybind::load_workspace_navigation_keys(),
+            dictation_key: keybind::load_dictation_key(),
+            new_terminal_key: keybind::load_new_terminal_key(),
+            open_resume_key: keybind::load_open_resume_key(),
+            fallback_switch_key: keybind::load_fallback_switch_key(),
+            scroll_keys: keybind::load_scroll_keys(),
+            keybindings_config_generation: crate::config::config_reload_generation(),
+            dictation_session: None,
+            dictation_in_flight: false,
+            dictation_request_id: None,
+            dictation_target_session_id: None,
+            scroll_bookmark: None,
+            typing_scroll_lock: false,
+            stashed_input: None,
+            input_undo_stack: std::collections::VecDeque::new(),
+            input_undo_stack_bytes: 0,
+            status_notice: None,
+            learn_hint: None,
+            learn_hint_shown_this_session: false,
+            terminal_setup_hint_shown_this_session: false,
+            swarm_hint_shown_this_session: false,
+            subscribe_nudge: Default::default(),
+            hotkey_feedback: None,
+            hotkey_usage: None,
+            unknown_hotkey_seen: std::collections::HashMap::new(),
+            last_unknown_hotkey_notice: None,
+            pending_startup_notice: None,
+            experimental_feature_warnings_seen: HashSet::new(),
+            active_experimental_feature_notice: None,
+            interleave_message: None,
+            interleave_images: Vec::new(),
+            pending_soft_interrupts: Vec::new(),
+            pending_soft_interrupt_requests: Vec::new(),
+            autoreview_after_current_turn: false,
+            autojudge_after_current_turn: false,
+            pending_split_startup_message: None,
+            pending_split_parent_session_id: None,
+            pending_split_prompt: None,
+            pending_split_model_override: None,
+            pending_split_provider_key_override: None,
+            pending_split_label: None,
+            pending_split_started_at: None,
+            pending_split_request: false,
+            pending_transfer_request: false,
+            pending_local_transfer: None,
+            auto_server_reload: display.auto_server_reload,
+            pending_queued_dispatch: false,
+            recovered_queue_held_for_user_submit: false,
+            tab_completion_state: None,
+            command_suggestion_selected: 0,
+            dismissed_suggestion: None,
+            command_suggestions_mention: RefCell::new(None),
+            app_started: Instant::now(),
+            client_focused: true,
+            runtime_memory_log,
+            idle_heap_release: Default::default(),
+            client_binary_mtime: std::env::current_exe()
+                .ok()
+                .and_then(|p| std::fs::metadata(&p).ok())
+                .and_then(|m| m.modified().ok()),
+            rate_limit_reset: None,
+            rate_limit_pending_message: None,
+            consecutive_credential_failures: 0,
+            last_stream_error: None,
+            last_submitted_input: None,
+            last_submitted_pastes: input::PasteBuffer::default(),
+            reload_info: Vec::new(),
+            debug_trace: DebugTrace::new(),
+            streaming_md_renderer: RefCell::new(IncrementalMarkdownRenderer::new(None)),
+            ambient_system_prompt: None,
+            pending_login: None,
+            pending_account_input: None,
+            pending_ssh_remote_name: None,
+            force_full_redraw: false,
+            force_full_repaint: false,
+            last_mouse_scroll: None,
+            mouse_scroll_target: None,
+            mouse_scroll_queue: 0,
+            chat_overscroll_last: None,
+            chat_scroll_down_last: None,
+            chat_scroll_gesture_from_bottom: false,
+            scrollbar_drag_rows: None,
+            overscroll_status_mode: display.overscroll_status,
+            changelog_scroll: None,
+            help_scroll: None,
+            help_query: String::new(),
+            help_query_cursor: 0,
+            help_search_editing: false,
+            model_status_scroll: None,
+            model_status_content: String::new(),
+            config_overlay: None,
+            session_picker_overlay: None,
+            session_picker_mode: SessionPickerMode::Resume,
+            pending_session_picker_load: None,
+            catchup_return_stack: Vec::new(),
+            pending_catchup_resume: None,
+            in_flight_catchup_resume: None,
+            login_picker_overlay: None,
+            account_picker_overlay: None,
+            usage_overlay: None,
+            usage_report_refreshing: false,
+            productivity_refreshing: false,
+            last_overnight_card_refresh: None,
+            workspace_client:
+                crate::r3v_code_tui::tui::workspace_client::WorkspaceClientState::default(),
+            prompt_history_search: None,
+            transcript_search: None,
+            persisted_prompt_history: None,
+            prompt_completion_index: RefCell::new(None),
+        };
+
+        for notice in app.provider.drain_startup_notices() {
+            app.status_notice = Some((notice, Instant::now()));
+        }
+
+        app
+    }
+
+    pub fn new(provider: Arc<dyn Provider>, registry: Registry) -> Self {
+        let t0 = std::time::Instant::now();
+        let skills = SkillRegistry::shared_snapshot();
+        let t_skills = t0.elapsed();
+        let mcp_manager = Arc::new(RwLock::new(McpManager::new()));
+        let mut session = Session::create(None, None);
+        session.mark_active();
+        session.model = Some(provider.model());
+        session.provider_key = crate::session::derive_session_provider_key(provider.name());
+        session.ensure_initial_session_context_message();
+        let display = config().display.clone();
+        let features = config().features.clone();
+        let autoreview_enabled = session
+            .autoreview_enabled
+            .unwrap_or(config().autoreview.enabled);
+        let autojudge_enabled = session
+            .autojudge_enabled
+            .unwrap_or(config().autojudge.enabled);
+        let context_limit = provider.context_window() as u64;
+        let mut runtime_memory_log = if crate::runtime_memory_log::client_logging_enabled() {
+            Some(crate::runtime_memory_log::RuntimeMemoryLogController::new(
+                crate::runtime_memory_log::client_logging_config(),
+            ))
+        } else {
+            None
+        };
+        if let Some(controller) = runtime_memory_log.as_mut() {
+            controller.defer_event(
+                crate::runtime_memory_log::RuntimeMemoryLogEvent::new("startup", "client_started")
+                    .with_session_id(session.id.clone())
+                    .force_attribution(),
+            );
+        }
+        let improve_mode = session.improve_mode.map(|mode| match mode {
+            crate::session::SessionImproveMode::ImproveRun => ImproveMode::ImproveRun,
+            crate::session::SessionImproveMode::ImprovePlan => ImproveMode::ImprovePlan,
+            crate::session::SessionImproveMode::RefactorRun => ImproveMode::RefactorRun,
+            crate::session::SessionImproveMode::RefactorPlan => ImproveMode::RefactorPlan,
+        });
+        let t_session = t0.elapsed();
+
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            let provider_clone = Arc::clone(&provider);
+            handle.spawn(async move {
+                let _ = provider_clone.prefetch_models().await;
+            });
+        }
+
+        // Pre-compute context info so it shows on startup
+        let available_skills: Vec<crate::prompt::SkillInfo> = skills
+            .list()
+            .iter()
+            .map(|s| crate::prompt::SkillInfo {
+                name: s.name.clone(),
+                description: s.description.clone(),
+            })
+            .collect();
+        let (_, context_info) = crate::prompt::build_system_prompt_with_context(
+            None,
+            &available_skills,
+            session.is_canary,
+        );
+        let t_prompt = t0.elapsed();
+        crate::logging::info(&format!(
+            "App::new timings: skills={:.1}ms session={:.1}ms prompt={:.1}ms total={:.1}ms",
+            t_skills.as_secs_f64() * 1000.0,
+            (t_session - t_skills).as_secs_f64() * 1000.0,
+            (t_prompt - t_session).as_secs_f64() * 1000.0,
+            t_prompt.as_secs_f64() * 1000.0,
+        ));
+
+        // Unit tests construct thousands of `App`s, and every construction
+        // replaced the telemetry module's process-global `SESSION_STATE`. That
+        // races this crate's own telemetry tests, which assert on exactly that
+        // state, and a session is meaningless in a unit test. Integration tests
+        // link a non-`cfg(test)` build, so production behaviour is unchanged.
+        if !cfg!(test) {
+            crate::telemetry::begin_session_with_parent(
+                provider.name(),
+                &provider.model(),
+                session.parent_id.clone(),
+                false,
+            );
+        }
+
+        let mut app = Self {
+            provider,
+            registry,
+            skills,
+            mcp_manager,
+            messages: Vec::new(),
+            session,
+            display_messages: Vec::new(),
+            display_messages_version: 0,
+            display_user_message_count: 0,
+            display_edit_tool_message_count: 0,
+            compacted_history_lazy: CompactedHistoryLazyState::default(),
+            pending_history_anchor: None,
+            input: String::new(),
+            command_candidates_cache: RefCell::new(None),
+            command_suggestions_cache: RefCell::new(None),
+            command_suggestions_epoch: std::cell::Cell::new(0),
+            swarm_spawned_ids_cache: RefCell::new(None),
+            command_usage: CommandUsageTracker::default(),
+            cursor_pos: 0,
+            input_selection_anchor: None,
+            scroll_offset: 0,
+            auto_scroll_paused: false,
+            active_skill: None,
+            is_processing: false,
+            streaming: StreamingProgress::default(),
+            power_inhibitor: crate::power_inhibit::PowerInhibitor::new(),
+            should_quit: false,
+            queued_messages: Vec::new(),
+            hidden_queued_system_messages: Vec::new(),
+            current_turn_system_reminder: None,
+            upstream_provider: None,
+            connection_type: None,
+            status_detail: None,
+            token_accounting: TokenAccounting::default(),
+            kv_cache: KvCacheState::default(),
+            cost: CostState::default(),
+            context_limit,
+            context_warning_shown: false,
+            context_info,
+            context_revision: 0,
+            last_stream_activity: None,
+            last_user_interaction: None,
+            stream_message_ended: false,
+            deferred_stream_done_id: None,
+            remote_resume_activity: None,
+            queued_followup_starved_since: None,
+            pending_reload_reconnect_status: None,
+            status: ProcessingStatus::default(),
+            subagent_status: None,
+            batch_progress: None,
+            processing_started: None,
+            visible_turn_started: None,
+            last_api_completed: None,
+            last_api_completed_provider: None,
+            last_api_completed_model: None,
+            last_turn_input_tokens: None,
+            pending_turn: false,
+            auto_poke_incomplete_todos: features.auto_poke,
+            auto_poke_incomplete_attempts: 0,
+            auto_poke_last_incomplete_ids: Vec::new(),
+            todo_confidence_spike_challenged: false,
+            todo_gate_digest_delivered: false,
+            todo_completion_gate_attempts: 0,
+            turn_guardrail_stopped: false,
+            consecutive_guardrail_stops: 0,
+            overnight_auto_poke: None,
+            pending_provider_failover: None,
+            pending_fallback_offer: None,
+            pending_fallback_resend: None,
+            pending_merge_offer: None,
+            session_save_pending: false,
+            streaming_tool_calls: Vec::new(),
+            attempt_committed_assistant_messages: 0,
+            provider_session_id: None,
+            rewind_undo_snapshot: None,
+            cancel_requested: false,
+            repetition_stop_requested: false,
+            repetition_remote_cancel_sent: false,
+            quit_pending: None,
+            last_resize_redraw: None,
+            resize_redraw_pending: false,
+            mcp_server_names: Vec::new(), // Vec<(name, tool_count)>
+            connection_phase_started: None,
+            stream_buffer: StreamBuffer::low_latency(),
+            thinking_start: None,
+            thought_line_inserted: false,
+            thinking_buffer: String::new(),
+            thinking_prefix_emitted: false,
+            reasoning_streaming: false,
+            reasoning_pending_line: String::new(),
+            reasoning_partial_len: 0,
+            reasoning_block_start: None,
+            turn_reasoning_traces: Vec::new(),
+            reload_requested: None,
+            rebuild_requested: None,
+            update_requested: None,
+            background_client_action: None,
+            pending_background_client_reload: None,
+            restart_requested: None,
+            pasted_contents: input::PasteBuffer::default(),
+            clipboard_paste_draft: None,
+            clipboard_paste_native_echo_expected: false,
+            clipboard_paste_echo: None,
+            pending_images: Vec::new(),
+            route_next_prompt_to_new_session: false,
+            submit_input_on_startup: false,
+            startup_submit_deferred_reason: None,
+            onboarding_preview_mode: false,
+            onboarding_sim: None,
+            onboarding_flow: None,
+            onboarding_auto_model_selection_active: Arc::new(AtomicBool::new(false)),
+            onboarding_startup_checked: false,
+            onboarding_import_in_progress: None,
+            onboarding_import_error: None,
+            onboarding_telemetry_choice_made: false,
+            onboarding_import_failed_provider: None,
+            onboarding_pending_model_validation: None,
+            onboarding_recent_project_prefetch: None,
+            copy_badge_ui: CopyBadgeUiState::default(),
+            copy_selection_mode: false,
+            copy_selection_anchor: None,
+            copy_selection_cursor: None,
+            copy_selection_pending_anchor: None,
+            copy_selection_dragging: false,
+            copy_selection_goal_column: None,
+            copy_selection_edge_autoscroll: None,
+            debug_tx: None,
+            remote_client_instance_id: crate::id::new_id("client"),
+            remote_provider_name: None,
+            remote_provider_model: None,
+            remote_model_catalog_generation: 0,
+            remote_resolved_credential: None,
+            remote_startup_phase: None,
+            remote_startup_phase_started: None,
+            remote_reasoning_effort: None,
+            remote_requested_reasoning_effort: None,
+            remote_effort_response_id: 0,
+            remote_effort_requests: Default::default(),
+            remote_service_tier: None,
+            remote_transport: None,
+            remote_compaction_mode: None,
+            remote_available_entries: Vec::new(),
+            remote_model_options: Vec::new(),
+            pending_remote_model_refresh_snapshot: None,
+            remote_mcp_servers: Vec::new(),
+            remote_skills: Vec::new(),
+            remote_total_tokens: None,
+            remote_token_usage_totals: None,
+            remote_is_canary: None,
+            remote_server_version: None,
+            remote_server_has_update: None,
+            pending_server_reload: false,
+            pending_reload_session_id: None,
+            server_auto_reload_attempts: 0,
+            remote_server_short_name: None,
+            remote_server_icon: None,
+            current_message_id: None,
+            is_remote: false,
+            runtime_mode: AppRuntimeMode::TestHarness,
+            pending_remote_rewind_notice: None,
+            pending_session_copy: None,
+            pending_add: None,
+            clipboard_copy_job: None,
+            remote_history_wait_started: None,
+            remote_history_recovery_attempts: 0,
+            remote_history_recovery_last_attempt: None,
+            server_spawning: false,
+            is_replay: false,
+            suppress_terminal_title_updates: false,
+            replay_elapsed_override: None,
+            replay_processing_started_ms: None,
+            tool_call_ids: HashSet::new(),
+            tool_result_ids: HashSet::new(),
+            tool_output_scan_index: 0,
+            remote_session_id: None,
+            remote_sessions: Vec::new(),
+            remote_side_pane_images: Vec::new(),
+            side_pane_images_signature_cache: std::cell::Cell::new(None),
+            remote_swarm_members: Vec::new(),
+            swarm_plan_items: Vec::new(),
+            swarm_plan_version: None,
+            swarm_plan_swarm_id: None,
+            known_stable_version: crate::build::read_stable_version().ok().flatten(),
+            last_version_check: Some(Instant::now()),
+            pending_migration: None,
+            remote_client_count: None,
+            resume_session_id: None,
+            requested_exit_code: None,
+            memory_enabled: features.memory,
+            autoreview_enabled,
+            autojudge_enabled,
+            improve_mode,
+            last_injected_memory_signature: None,
+            swarm_enabled: features.swarm,
+            debug_force_inline_gallery: false,
+            swarm_panel_selected: 0,
+            swarm_panel_focused: false,
+            swarm_panel_full_page: false,
+            diff_mode: display.diff_mode,
+            centered: display.centered,
+            diagram_mode: display.diagram_mode,
+            diagram_focus: false,
+            diagram_index: 0,
+            diagram_scroll_x: 0,
+            diagram_scroll_y: 0,
+            diagram_pane_ratio: 40,
+            diagram_pane_ratio_from: 40,
+            diagram_pane_ratio_target: 40,
+            diagram_pane_ratio_user_adjusted: false,
+            diagram_pane_anim_start: None,
+            diagram_pane_enabled: true,
+            diagram_pane_position: crate::config::DiagramPanePosition::default(),
+            diagram_zoom: 100,
+            last_visible_diagram_hash: None,
+            diagram_pane_dragging: false,
+            diff_pane_scroll: 0,
+            diff_pane_scroll_x: 0,
+            side_panel_image_zoom_percent: 100,
+            diff_pane_focus: false,
+            diff_pane_auto_scroll: true,
+            side_panel: crate::side_panel::SidePanelSnapshot::default(),
+            observe_mode_enabled: false,
+            observe_page_markdown: String::new(),
+            observe_page_updated_at_ms: 0,
+            split_view_enabled: false,
+            split_view_markdown: String::new(),
+            split_view_updated_at_ms: 0,
+            split_view_rendered_display_version: 0,
+            split_view_rendered_streaming_hash: 0,
+            todos_view_enabled: false,
+            todos_view_markdown: String::new(),
+            todos_view_updated_at_ms: 0,
+            todos_view_rendered_hash: 0,
+            todo_card_rendered_hash: 0,
+            todo_card_dismissed: false,
+            todo_card_probed_at: None,
+            pinned_todos_payload: None,
+            pinned_todos_rendered_hash: 0,
+            pinned_todos_checked_at: None,
+            last_side_panel_refresh: None,
+            last_client_focus_recorded_at: None,
+            last_client_focus_session_id: None,
+            last_side_panel_focus_id: None,
+            side_panel_user_hidden: false,
+            side_panel_explicit_hidden: false,
+            pin_images: display.pin_images,
+            inline_images_visible: super::ui_prefs::inline_images_visible(),
+            expanded_images: std::collections::HashMap::new(),
+            expanded_images_version: 0,
+            pinned_images_auto_hide_deadline: None,
+            pinned_images_seen_count: 0,
+            chat_native_scrollbar: display.native_scrollbars.chat,
+            side_panel_native_scrollbar: display.native_scrollbars.side_panel,
+            inline_view_state: None,
+            inline_interactive_state: None,
+            model_picker_cache: None,
+            model_picker_catalog_revision: 0,
+            recent_authenticated_provider: None,
+            auth_catalog_refresh_pending: false,
+            post_login_profile_activation_pending: false,
+            pending_model_picker_load: None,
+            model_picker_load_request_id: 0,
+            pending_model_switch: None,
+            pending_route_selection: None,
+            pending_reasoning_effort: None,
+            remote_model_switch_in_flight: false,
+            pending_prompt_after_model_switch: None,
+            pending_prompt_before_history: None,
+            pending_account_picker_action: None,
+            model_switch_keys: keybind::load_model_switch_keys(),
+            effort_switch_keys: keybind::load_effort_switch_keys(),
+            centered_toggle_keys: keybind::load_centered_toggle_key(),
+            toggle_keys: keybind::load_toggle_keys(),
+            workspace_navigation_keys: keybind::load_workspace_navigation_keys(),
+            dictation_key: keybind::load_dictation_key(),
+            new_terminal_key: keybind::load_new_terminal_key(),
+            open_resume_key: keybind::load_open_resume_key(),
+            fallback_switch_key: keybind::load_fallback_switch_key(),
+            scroll_keys: keybind::load_scroll_keys(),
+            keybindings_config_generation: crate::config::config_reload_generation(),
+            dictation_session: None,
+            dictation_in_flight: false,
+            dictation_request_id: None,
+            dictation_target_session_id: None,
+            scroll_bookmark: None,
+            typing_scroll_lock: false,
+            stashed_input: None,
+            input_undo_stack: std::collections::VecDeque::new(),
+            input_undo_stack_bytes: 0,
+            status_notice: None,
+            learn_hint: None,
+            learn_hint_shown_this_session: false,
+            terminal_setup_hint_shown_this_session: false,
+            swarm_hint_shown_this_session: false,
+            subscribe_nudge: Default::default(),
+            hotkey_feedback: None,
+            hotkey_usage: None,
+            unknown_hotkey_seen: std::collections::HashMap::new(),
+            last_unknown_hotkey_notice: None,
+            pending_startup_notice: None,
+            experimental_feature_warnings_seen: HashSet::new(),
+            active_experimental_feature_notice: None,
+            interleave_message: None,
+            interleave_images: Vec::new(),
+            pending_soft_interrupts: Vec::new(),
+            pending_soft_interrupt_requests: Vec::new(),
+            autoreview_after_current_turn: false,
+            autojudge_after_current_turn: false,
+            pending_split_startup_message: None,
+            pending_split_parent_session_id: None,
+            pending_split_prompt: None,
+            pending_split_model_override: None,
+            pending_split_provider_key_override: None,
+            pending_split_label: None,
+            pending_split_started_at: None,
+            pending_split_request: false,
+            pending_transfer_request: false,
+            pending_local_transfer: None,
+            auto_server_reload: display.auto_server_reload,
+            pending_queued_dispatch: false,
+            recovered_queue_held_for_user_submit: false,
+            tab_completion_state: None,
+            command_suggestion_selected: 0,
+            dismissed_suggestion: None,
+            command_suggestions_mention: RefCell::new(None),
+            app_started: Instant::now(),
+            client_focused: true,
+            runtime_memory_log,
+            idle_heap_release: Default::default(),
+            client_binary_mtime: std::env::current_exe()
+                .ok()
+                .and_then(|p| std::fs::metadata(&p).ok())
+                .and_then(|m| m.modified().ok()),
+            rate_limit_reset: None,
+            rate_limit_pending_message: None,
+            consecutive_credential_failures: 0,
+            last_stream_error: None,
+            last_submitted_input: None,
+            last_submitted_pastes: input::PasteBuffer::default(),
+            reload_info: Vec::new(),
+            debug_trace: DebugTrace::new(),
+            streaming_md_renderer: RefCell::new(IncrementalMarkdownRenderer::new(None)),
+            ambient_system_prompt: None,
+            pending_login: None,
+            pending_account_input: None,
+            pending_ssh_remote_name: None,
+            force_full_redraw: false,
+            force_full_repaint: false,
+            last_mouse_scroll: None,
+            mouse_scroll_target: None,
+            mouse_scroll_queue: 0,
+            chat_overscroll_last: None,
+            chat_scroll_down_last: None,
+            chat_scroll_gesture_from_bottom: false,
+            scrollbar_drag_rows: None,
+            overscroll_status_mode: display.overscroll_status,
+            changelog_scroll: None,
+            help_scroll: None,
+            help_query: String::new(),
+            help_query_cursor: 0,
+            help_search_editing: false,
+            model_status_scroll: None,
+            model_status_content: String::new(),
+            config_overlay: None,
+            session_picker_overlay: None,
+            session_picker_mode: SessionPickerMode::Resume,
+            pending_session_picker_load: None,
+            catchup_return_stack: Vec::new(),
+            pending_catchup_resume: None,
+            in_flight_catchup_resume: None,
+            login_picker_overlay: None,
+            account_picker_overlay: None,
+            usage_overlay: None,
+            usage_report_refreshing: false,
+            productivity_refreshing: false,
+            last_overnight_card_refresh: None,
+            workspace_client:
+                crate::r3v_code_tui::tui::workspace_client::WorkspaceClientState::default(),
+            prompt_history_search: None,
+            transcript_search: None,
+            persisted_prompt_history: None,
+            prompt_completion_index: RefCell::new(None),
+        };
+
+        for notice in app.provider.drain_startup_notices() {
+            app.status_notice = Some((notice, Instant::now()));
+        }
+
+        app
+    }
+
+    pub fn new_for_test_harness(provider: Arc<dyn Provider>, registry: Registry) -> Self {
+        // Pin the perf tier before anything touches `perf::profile()`: on a
+        // loaded host the auto-detected Reduced/Minimal tier changes rendered
+        // output (perf badge in the header, animation gating), which makes
+        // frame-snapshot tests flake under parallel cargo builds.
+        crate::perf::pin_full_profile_for_tests();
+        let mut app = Self::new(provider, registry);
+        app.runtime_mode = AppRuntimeMode::TestHarness;
+        app.is_remote = false;
+        app.is_replay = false;
+        app
+    }
+
+    /// Configure ambient mode: override system prompt and queue an initial message.
+    pub fn set_ambient_mode(&mut self, system_prompt: String, initial_message: String) {
+        self.ambient_system_prompt = Some(system_prompt);
+        crate::tool::ambient::register_ambient_session(self.session.id.clone());
+        self.queued_messages.push(initial_message);
+        self.is_processing = true;
+        self.status = ProcessingStatus::Sending;
+        self.processing_started = Some(Instant::now());
+        self.pending_turn = true;
+    }
+
+    /// Queue a startup message that should be auto-sent when the TUI starts.
+    pub fn queue_startup_message(&mut self, message: String) {
+        if message.trim().is_empty() {
+            return;
+        }
+        self.queued_messages.push(message);
+        self.is_processing = true;
+        self.status = ProcessingStatus::Sending;
+        self.processing_started = Some(Instant::now());
+        self.pending_turn = true;
+    }
+
+    fn restore_remote_startup_history(&mut self, session_id: &str) {
+        let load_start = Instant::now();
+        let Ok(mut session) = Session::load_for_remote_startup(session_id) else {
+            return;
+        };
+
+        let render_start = Instant::now();
+        // Narrow scope so render intermediates (rendered messages, display
+        // message buffers) drop before we strip and retain the session.
+        {
+            let (rendered_messages, rendered_images) =
+                crate::session::render_messages_and_images(&session);
+            let display_messages =
+                crate::r3v_code_tui_messages::display_messages_from_rendered_messages(
+                    rendered_messages,
+                );
+            self.replace_display_messages(display_messages);
+            self.remote_side_pane_images = rendered_images;
+            self.invalidate_side_pane_images_signature();
+        }
+        let render_ms = render_start.elapsed().as_millis();
+
+        let image_ms = 0;
+        self.set_side_panel_snapshot(
+            crate::side_panel::snapshot_for_session(session_id).unwrap_or_default(),
+        );
+        self.remote_session_id = Some(session_id.to_string());
+        session.strip_transcript_for_remote_client();
+        // Strip clears transcript vectors but keeps capacity; free buffers.
+        session.messages.shrink_to_fit();
+        session.env_snapshots.shrink_to_fit();
+        session.memory_injections.shrink_to_fit();
+        session.replay_events.shrink_to_fit();
+        self.session = session;
+        // The full deserialized transcript (raw file + Session structs) was a
+        // large transient; return the freed arena pages to the OS now instead
+        // of waiting for the post-connect client_history_loaded release.
+        crate::process_memory::release_retained_heap("remote_startup_history_stripped");
+        self.autoreview_enabled = self
+            .session
+            .autoreview_enabled
+            .unwrap_or(crate::config::config().autoreview.enabled);
+        self.autojudge_enabled = self
+            .session
+            .autojudge_enabled
+            .unwrap_or(crate::config::config().autojudge.enabled);
+        if let Some(model) = self.session.model.clone() {
+            self.update_context_limit_for_model(&model);
+        }
+        self.follow_chat_bottom();
+        crate::logging::info(&format!(
+            "Remote startup fast restore: session={}, display_messages={}, images={}, load={}ms, render={}ms, images_render={}ms, total={}ms",
+            session_id,
+            self.display_messages.len(),
+            self.remote_side_pane_images.len(),
+            load_start
+                .elapsed()
+                .as_millis()
+                .saturating_sub(render_ms + image_ms),
+            render_ms,
+            image_ms,
+            load_start.elapsed().as_millis()
+        ));
+    }
+
+    /// Create an App instance for remote mode (connecting to server)
+    pub fn new_for_remote(resume_session: Option<String>) -> Self {
+        Self::new_for_remote_with_options(resume_session, false)
+    }
+
+    pub fn new_for_remote_with_options(resume_session: Option<String>, fresh_spawn: bool) -> Self {
+        let provider: Arc<dyn Provider> =
+            Arc::new(InertRuntimeProvider::new(AppRuntimeMode::RemoteClient));
+        let registry = Registry::empty();
+        let session = resume_session
+            .as_ref()
+            .and_then(|session_id| Session::load_startup_stub(session_id).ok())
+            .unwrap_or_else(|| Session::create(None, None));
+        let mut app = Self::new_minimal_with_session(provider, registry, session);
+        app.is_remote = true;
+        app.runtime_mode = AppRuntimeMode::RemoteClient;
+        app.remote_startup_phase = Some(super::RemoteStartupPhase::Connecting);
+        app.remote_startup_phase_started = Some(Instant::now());
+
+        // Load session to get canary status (for "client self-dev" badge)
+        if let Some(ref session_id) = resume_session {
+            app.restore_remote_startup_history(session_id);
+            if fresh_spawn {
+                crate::logging::info(&format!(
+                    "Remote startup fresh-spawn path: restored persisted transcript for {} while awaiting server history",
+                    session_id
+                ));
+            }
+            if let Some(restored) = Self::restore_input_for_reload(session_id) {
+                app.apply_restored_reload_input(restored);
+            }
+        }
+
+        app.resume_session_id = resume_session;
+        app
+    }
+
+    /// Mark that a server was just spawned - run_remote will retry initial connection
+    /// instead of failing fatally, allowing the TUI to show while the server starts.
+    pub fn set_server_spawning(&mut self) {
+        self.server_spawning = true;
+        self.remote_startup_phase = Some(super::RemoteStartupPhase::StartingServer);
+        self.remote_startup_phase_started = Some(Instant::now());
+    }
+}

@@ -1,4 +1,4 @@
-// AlphaCode CLI Workbench and Interactive Views
+// R3v-code CLI Workbench and Interactive Views
 export { TerminalPane } from './TerminalPane';
 export type { CommandHistoryItem } from './TerminalPane';
 

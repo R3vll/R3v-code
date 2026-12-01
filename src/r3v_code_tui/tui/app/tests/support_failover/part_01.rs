@@ -1,0 +1,608 @@
+use crate::r3v_code_tui::bus::{
+    BackgroundTaskCompleted, BackgroundTaskProgress, BackgroundTaskProgressEvent,
+    BackgroundTaskProgressKind, BackgroundTaskProgressSource, BackgroundTaskStatus, BusEvent,
+    ClientMaintenanceAction, InputShellCompleted, SessionUpdateStatus, UpdateStatus,
+};
+use crate::r3v_code_tui::tui::TuiState;
+use ratatui::backend::Backend;
+use ratatui::layout::Rect;
+use std::cell::RefCell;
+use std::sync::atomic::AtomicUsize;
+use std::sync::{Arc as StdArc, Mutex as StdMutex};
+use std::time::Instant;
+
+fn cleanup_background_task_files(task_id: &str) {
+    let task_dir = std::env::temp_dir().join("r3v_code-bg-tasks");
+    let _ = std::fs::remove_file(task_dir.join(format!("{}.status.json", task_id)));
+    let _ = std::fs::remove_file(task_dir.join(format!("{}.output", task_id)));
+}
+
+pub(super) fn cleanup_reload_context_file(session_id: &str) {
+    if let Ok(path) = crate::tool::selfdev::ReloadContext::path_for_session(session_id) {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+// Mock provider for testing
+struct MockProvider;
+
+#[derive(Clone)]
+struct NamedMockProvider {
+    name: &'static str,
+    model: &'static str,
+}
+
+#[derive(Clone)]
+struct RefreshSummaryProvider {
+    summary: crate::provider::ModelCatalogRefreshSummary,
+}
+
+#[derive(Clone)]
+struct OpenRouterSpecCaptureProvider {
+    set_model_calls: StdArc<StdMutex<Vec<String>>>,
+}
+
+#[async_trait::async_trait]
+impl Provider for MockProvider {
+    async fn complete(
+        &self,
+        _messages: &[crate::r3v_code_message_types::Message],
+        _tools: &[crate::r3v_code_message_types::ToolDefinition],
+        _system: &str,
+        _resume_session_id: Option<&str>,
+    ) -> Result<crate::r3v_code_provider_core::EventStream> {
+        unimplemented!("Mock provider")
+    }
+
+    fn name(&self) -> &str {
+        "mock"
+    }
+
+    fn fork(&self) -> Arc<dyn Provider> {
+        Arc::new(MockProvider)
+    }
+}
+
+#[async_trait::async_trait]
+impl Provider for NamedMockProvider {
+    async fn complete(
+        &self,
+        _messages: &[crate::r3v_code_message_types::Message],
+        _tools: &[crate::r3v_code_message_types::ToolDefinition],
+        _system: &str,
+        _resume_session_id: Option<&str>,
+    ) -> Result<crate::r3v_code_provider_core::EventStream> {
+        unimplemented!("NamedMockProvider")
+    }
+
+    fn name(&self) -> &str {
+        self.name
+    }
+
+    fn model(&self) -> String {
+        self.model.to_string()
+    }
+
+    fn fork(&self) -> Arc<dyn Provider> {
+        Arc::new(self.clone())
+    }
+}
+
+#[async_trait::async_trait]
+impl Provider for RefreshSummaryProvider {
+    async fn complete(
+        &self,
+        _messages: &[crate::r3v_code_message_types::Message],
+        _tools: &[crate::r3v_code_message_types::ToolDefinition],
+        _system: &str,
+        _resume_session_id: Option<&str>,
+    ) -> Result<crate::r3v_code_provider_core::EventStream> {
+        unimplemented!("RefreshSummaryProvider")
+    }
+
+    fn name(&self) -> &str {
+        "refresh-summary"
+    }
+
+    fn fork(&self) -> Arc<dyn Provider> {
+        Arc::new(self.clone())
+    }
+
+    async fn refresh_model_catalog(&self) -> Result<crate::provider::ModelCatalogRefreshSummary> {
+        Ok(self.summary.clone())
+    }
+}
+
+#[async_trait::async_trait]
+impl Provider for OpenRouterSpecCaptureProvider {
+    async fn complete(
+        &self,
+        _messages: &[crate::r3v_code_message_types::Message],
+        _tools: &[crate::r3v_code_message_types::ToolDefinition],
+        _system: &str,
+        _resume_session_id: Option<&str>,
+    ) -> Result<crate::r3v_code_provider_core::EventStream> {
+        unimplemented!("OpenRouterSpecCaptureProvider")
+    }
+
+    fn name(&self) -> &str {
+        "openrouter-spec-capture"
+    }
+
+    fn model(&self) -> String {
+        "gpt-5.4".to_string()
+    }
+
+    fn model_routes(&self) -> Vec<crate::provider::ModelRoute> {
+        vec![crate::provider::ModelRoute {
+            model: "gpt-5.4".to_string(),
+            provider: "OpenAI".to_string(),
+            api_method: "openrouter".to_string(),
+            available: true,
+            detail: "cached route".to_string(),
+            cheapness: None,
+        }]
+    }
+
+    fn available_providers_for_model(&self, model: &str) -> Vec<String> {
+        if model == "gpt-5.4" || model == "openai/gpt-5.4" {
+            vec!["auto".to_string(), "OpenAI".to_string()]
+        } else {
+            Vec::new()
+        }
+    }
+
+    fn available_efforts(&self) -> Vec<&'static str> {
+        vec!["high"]
+    }
+
+    fn reasoning_effort(&self) -> Option<String> {
+        Some("high".to_string())
+    }
+
+    fn set_reasoning_effort(&self, _effort: &str) -> Result<()> {
+        Ok(())
+    }
+
+    fn set_model(&self, model: &str) -> Result<()> {
+        self.set_model_calls.lock().unwrap().push(model.to_string());
+        Ok(())
+    }
+
+    fn fork(&self) -> Arc<dyn Provider> {
+        Arc::new(self.clone())
+    }
+}
+
+pub(crate) fn create_test_app() -> App {
+    ensure_test_r3v_code_home_if_unset();
+    clear_persisted_test_ui_state();
+    // `clear_test_render_state_for_tests` wipes process-global render state
+    // (flicker history, layout snapshots, copy targets) and internally takes
+    // the shared render-state lock unless this thread already holds it. Do
+    // not take `render_state_test_lock()` explicitly here: the mutex is not
+    // reentrant, so tests that hold the lock and then build an app (e.g. the
+    // pinned-todo-band render test) would self-deadlock, which hung the CI
+    // TUI test step at its 35-minute job timeout.
+    crate::r3v_code_tui::tui::ui::clear_test_render_state_for_tests();
+
+    let provider: Arc<dyn Provider> = Arc::new(MockProvider);
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let registry = rt.block_on(crate::tool::Registry::new(provider.clone()));
+    let mut app = App::new_for_test_harness(provider, registry);
+    app.diff_mode = crate::config::DiffDisplayMode::Inline;
+    app
+}
+
+fn create_named_provider_test_app(name: &'static str, model: &'static str) -> App {
+    ensure_test_r3v_code_home_if_unset();
+    clear_persisted_test_ui_state();
+    crate::r3v_code_tui::tui::ui::clear_test_render_state_for_tests();
+
+    let provider: Arc<dyn Provider> = Arc::new(NamedMockProvider { name, model });
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let registry = rt.block_on(crate::tool::Registry::new(provider.clone()));
+    let mut app = App::new_for_test_harness(provider, registry);
+    app.diff_mode = crate::config::DiffDisplayMode::Inline;
+    app
+}
+
+fn wait_for_model_picker_load(app: &mut App) {
+    let start = Instant::now();
+    while app.pending_model_picker_load.is_some() {
+        app.poll_model_picker_load();
+        assert!(
+            start.elapsed() < Duration::from_secs(2),
+            "timed out waiting for async model picker load"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn create_refresh_summary_test_app(summary: crate::provider::ModelCatalogRefreshSummary) -> App {
+    ensure_test_r3v_code_home_if_unset();
+    clear_persisted_test_ui_state();
+    crate::r3v_code_tui::tui::ui::clear_test_render_state_for_tests();
+
+    let provider: Arc<dyn Provider> = Arc::new(RefreshSummaryProvider { summary });
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let registry = rt.block_on(crate::tool::Registry::new(provider.clone()));
+    let mut app = App::new_for_test_harness(provider, registry);
+    app.diff_mode = crate::config::DiffDisplayMode::Inline;
+    app
+}
+
+fn create_openrouter_spec_capture_test_app() -> (App, StdArc<StdMutex<Vec<String>>>) {
+    ensure_test_r3v_code_home_if_unset();
+    clear_persisted_test_ui_state();
+    crate::r3v_code_tui::tui::ui::clear_test_render_state_for_tests();
+
+    let set_model_calls = StdArc::new(StdMutex::new(Vec::new()));
+    let provider: Arc<dyn Provider> = Arc::new(OpenRouterSpecCaptureProvider {
+        set_model_calls: set_model_calls.clone(),
+    });
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let registry = rt.block_on(crate::tool::Registry::new(provider.clone()));
+    let mut app = App::new_for_test_harness(provider, registry);
+    app.diff_mode = crate::config::DiffDisplayMode::Inline;
+    (app, set_model_calls)
+}
+
+#[test]
+fn local_add_provider_message_does_not_retain_local_provider_copy() {
+    let mut app = create_test_app();
+    app.add_provider_message(Message::user("hello"));
+    assert!(app.messages.is_empty());
+}
+
+#[test]
+fn remote_add_provider_message_retains_remote_provider_copy() {
+    let mut app = create_test_app();
+    app.is_remote = true;
+    app.ensure_provider_messages_hydrated();
+    let before = app.messages.len();
+    app.add_provider_message(Message::user("hello"));
+    assert_eq!(app.messages.len(), before + 1);
+}
+
+#[test]
+fn debug_memory_profile_includes_app_owned_summary_for_large_client_state() {
+    let mut app = create_test_app();
+    app.remote_side_pane_images
+        .push(crate::session::RenderedImage {
+            media_type: "image/png".to_string(),
+            data: "x".repeat(32 * 1024),
+            label: Some("preview.png".to_string()),
+            source: crate::session::RenderedImageSource::UserInput,
+            anchor: None,
+        });
+    app.observe_page_markdown = "# observe\n".repeat(256);
+    // Seed a large draft through the real undo path rather than pushing onto the
+    // stack directly: the byte total is now maintained incrementally by
+    // `remember_input_undo_state`, so a direct `push` would leave the counter at
+    // zero and the accounting below would be vacuous.
+    app.input = "draft ".repeat(256);
+    app.cursor_pos = app.input.len();
+    app.remember_input_undo_state();
+
+    let profile = app.debug_memory_profile();
+    let app_owned = &profile["app_owned"];
+    let summary = &profile["summary"];
+
+    assert!(app_owned.is_object());
+    assert!(summary.is_object());
+    assert!(
+        app_owned["images_and_views"]["remote_side_pane_images_bytes"]
+            .as_u64()
+            .unwrap_or(0)
+            >= 32 * 1024
+    );
+    assert!(
+        app_owned["input_history"]["undo_stack_bytes"]
+            .as_u64()
+            .unwrap_or(0)
+            > 0
+    );
+    assert!(
+        summary["total_app_owned_estimate_bytes"]
+            .as_u64()
+            .unwrap_or(0)
+            > 0
+    );
+    assert!(
+        !summary["top_buckets"]
+            .as_array()
+            .unwrap_or(&Vec::new())
+            .is_empty()
+    );
+}
+
+fn test_side_panel_snapshot(page_id: &str, title: &str) -> crate::side_panel::SidePanelSnapshot {
+    crate::side_panel::SidePanelSnapshot {
+        focused_page_id: Some(page_id.to_string()),
+        pages: vec![crate::side_panel::SidePanelPage {
+            id: page_id.to_string(),
+            title: title.to_string(),
+            file_path: format!("/tmp/{page_id}.md"),
+            format: crate::side_panel::SidePanelPageFormat::Markdown,
+            source: crate::side_panel::SidePanelPageSource::Managed,
+            content: format!("# {title}"),
+            updated_at_ms: 1,
+        }],
+    }
+}
+
+/// Point `R3V_CODE_HOME` at a per-process scratch directory if nothing set one.
+///
+/// This runs from `create_test_app`, so roughly 570 tests call it, and it
+/// mutates a process-global that Rust's parallel test threads all share. Tests
+/// that scope their own `R3V_CODE_HOME` restore it by *removing* the variable, so
+/// without serialization this function would observe the gap and repoint
+/// `R3V_CODE_HOME` at the shared scratch home while that test was still running.
+/// That is the race behind r3v_code-tui's intermittent failures in unrelated
+/// ambient, header, and model-picker tests, which all read files under
+/// `R3V_CODE_HOME` mid-assertion.
+///
+/// Taking the same lock those tests use makes the check-then-set atomic with
+/// respect to them. The lock is released on return, which is correct: it only
+/// needs to cover this read-modify-write, not the caller's whole test.
+///
+/// It must never *block* on that lock. Callers arrive from both sides of the
+/// order: `create_test_app` takes env-then-render, but several hundred render
+/// tests hold the render-state lock for their whole body and only then build an
+/// app, so they reach this helper already holding it. Waiting here inverts the
+/// order against a `with_temp_r3v_code_home` test that holds the env lock and
+/// is itself waiting for the render lock, and the pair deadlocks (this hung
+/// CI's TUI test step at the job timeout). Instead the lock is polled for a
+/// bounded window: the owner is a few instructions from its release - and while
+/// it holds the lock at all, `R3V_CODE_HOME` is normally still its own scoped
+/// temp dir, which the first check above already handles.
+fn ensure_test_r3v_code_home_if_unset() {
+    if std::env::var_os("R3V_CODE_HOME").is_some() {
+        return;
+    }
+
+    // Holding the lock already means no other thread is inside a scoped home,
+    // so the transition below is exclusive without taking it again.
+    let held_by_this_thread = crate::storage::test_env_lock_held_by_current_thread();
+    let _env_lock = if held_by_this_thread {
+        None
+    } else {
+        crate::storage::try_test_env_lock_for(std::time::Duration::from_secs(2))
+    };
+    if !held_by_this_thread && _env_lock.is_none() {
+        // Still owned by another test. Writing the scratch home now would land
+        // inside that test's scope (or just past its cleanup), which is the race
+        // this helper exists to prevent, so leave the variable alone.
+        return;
+    }
+
+    let path = crate::storage::shared_test_r3v_code_home();
+    crate::r3v_code_core::env::set_var("R3V_CODE_HOME", path);
+}
+
+fn clear_persisted_test_ui_state() {
+    if let Ok(home) = crate::storage::r3v_code_dir() {
+        let ambient_dir = home.join("ambient");
+        let _ = std::fs::remove_file(ambient_dir.join("queue.json"));
+        let _ = std::fs::remove_file(ambient_dir.join("state.json"));
+        let _ = std::fs::remove_file(ambient_dir.join("directives.json"));
+        let _ = std::fs::remove_file(ambient_dir.join("visible_cycle.json"));
+    }
+    crate::r3v_code_tui::tui::app::helpers::clear_ambient_info_cache_for_tests();
+    crate::r3v_code_base::auth::AuthStatus::invalidate_cache();
+}
+
+fn with_temp_r3v_code_home<T>(f: impl FnOnce() -> T) -> T {
+    let _guard = crate::storage::lock_test_env();
+    let temp = tempfile::tempdir().expect("tempdir");
+    let prev_home = std::env::var_os("R3V_CODE_HOME");
+    crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp.path());
+    crate::r3v_code_base::auth::claude::set_active_account_override(None);
+    crate::r3v_code_base::auth::codex::set_active_account_override(None);
+    crate::r3v_code_base::auth::AuthStatus::invalidate_cache();
+    // The config cache is keyed by content, not by home, so a config written
+    // under the previous home would otherwise be read inside this one.
+    crate::config::invalidate_config_cache();
+    clear_persisted_test_ui_state();
+
+    let result = f();
+
+    crate::r3v_code_base::auth::claude::set_active_account_override(None);
+    crate::r3v_code_base::auth::codex::set_active_account_override(None);
+    crate::r3v_code_base::auth::AuthStatus::invalidate_cache();
+    crate::r3v_code_tui::tui::app::helpers::clear_ambient_info_cache_for_tests();
+    if let Some(prev_home) = prev_home {
+        crate::r3v_code_core::env::set_var("R3V_CODE_HOME", prev_home);
+    } else {
+        // Fall back to the shared scratch home rather than unsetting the
+        // variable. `R3V_CODE_HOME` unset resolves to the real `~/.r3v_code`,
+        // so any window where it is missing sends the next test that builds an
+        // app to the developer's own directory - where the models, auth and
+        // session state it just configured do not exist.
+        crate::r3v_code_core::env::set_var(
+            "R3V_CODE_HOME",
+            crate::storage::shared_test_r3v_code_home(),
+        );
+    }
+    // Drop any config loaded from the temp home so it cannot leak into the next
+    // test, which is process-global state shared across this suite.
+    crate::config::invalidate_config_cache();
+    result
+}
+
+/// Run `f` in a hermetic `R3V_CODE_HOME` with reasoning display pinned to
+/// `current`.
+///
+/// The reasoning-region tests assert live-then-anchored ("current") behaviour, but
+/// the *default* display mode became `Off` when `show_thinking` was defaulted off
+/// for new users (166e4444f). A temp home alone therefore no longer produces the
+/// mode these tests describe: it produces the new default. Pin the mode
+/// explicitly so the tests exercise the behaviour they document instead of
+/// silently following a config default they do not control.
+fn with_reasoning_current_home<T>(f: impl FnOnce() -> T) -> T {
+    with_temp_r3v_code_home(|| {
+        crate::config::Config::set_reasoning_display(crate::config::ReasoningDisplayMode::Current)
+            .expect("pin reasoning display to current for the test config");
+        crate::config::invalidate_config_cache();
+        f()
+    })
+}
+
+fn create_r3v_code_repo_fixture() -> tempfile::TempDir {
+    let temp = tempfile::TempDir::new().expect("temp repo");
+    std::fs::create_dir_all(temp.path().join(".git")).expect("git dir");
+    std::fs::write(
+        temp.path().join("Cargo.toml"),
+        "[package]\nname = \"r3v_code\"\nversion = \"0.1.0\"\n",
+    )
+    .expect("cargo toml");
+    temp
+}
+
+fn git_available() -> bool {
+    std::process::Command::new("git")
+        .arg("--version")
+        .output()
+        .map(|output| output.status.success())
+        .unwrap_or(false)
+}
+
+fn create_real_git_repo_fixture() -> tempfile::TempDir {
+    let temp = tempfile::tempdir().expect("tempdir");
+    std::process::Command::new("git")
+        .args(["init"])
+        .current_dir(temp.path())
+        .output()
+        .expect("git init");
+    std::process::Command::new("git")
+        .args(["config", "user.email", "test@example.com"])
+        .current_dir(temp.path())
+        .output()
+        .expect("git config email");
+    std::process::Command::new("git")
+        .args(["config", "user.name", "Test User"])
+        .current_dir(temp.path())
+        .output()
+        .expect("git config name");
+    std::fs::write(temp.path().join("tracked.txt"), "before\n").expect("write tracked file");
+    std::process::Command::new("git")
+        .args(["add", "tracked.txt"])
+        .current_dir(temp.path())
+        .output()
+        .expect("git add");
+    std::process::Command::new("git")
+        .args(["commit", "-m", "init"])
+        .current_dir(temp.path())
+        .output()
+        .expect("git commit");
+    temp
+}
+
+#[test]
+fn test_handle_turn_error_failover_prompt_manual_mode_shows_system_notice() {
+    with_temp_r3v_code_home(|| {
+        write_test_config("[provider]\ncross_provider_failover = \"manual\"\n");
+        let mut app = create_test_app();
+        let prompt = crate::provider::ProviderFailoverPrompt {
+            from_provider: "claude".to_string(),
+            from_label: "Anthropic".to_string(),
+            to_provider: "openai".to_string(),
+            to_label: "OpenAI".to_string(),
+            reason: "OAuth usage exhausted".to_string(),
+            estimated_input_chars: 48_000,
+            estimated_input_tokens: 12_000,
+        };
+
+        app.handle_turn_error(failover_error_message(&prompt));
+
+        let last = app.display_messages.last().expect("display message");
+        assert_eq!(last.role, "system");
+        assert!(last.content.contains("did not resend your prompt"));
+        assert!(last.content.contains("/model"));
+        assert!(
+            last.content
+                .contains("cross_provider_failover = \"manual\"")
+        );
+        assert!(app.pending_provider_failover.is_none());
+    });
+}
+
+#[test]
+fn test_handle_turn_error_failover_prompt_countdown_can_switch_and_retry() {
+    with_temp_r3v_code_home(|| {
+        write_test_config("[provider]\ncross_provider_failover = \"countdown\"\n");
+        let (mut app, active_provider) = create_switchable_test_app("claude");
+        let prompt = crate::provider::ProviderFailoverPrompt {
+            from_provider: "claude".to_string(),
+            from_label: "Anthropic".to_string(),
+            to_provider: "openai".to_string(),
+            to_label: "OpenAI".to_string(),
+            reason: "OAuth usage exhausted".to_string(),
+            estimated_input_chars: 32_000,
+            estimated_input_tokens: 8_000,
+        };
+
+        app.handle_turn_error(failover_error_message(&prompt));
+        assert!(app.pending_provider_failover.is_some());
+
+        if let Some(pending) = app.pending_provider_failover.as_mut() {
+            pending.deadline = Instant::now() - Duration::from_secs(1);
+        }
+        app.maybe_progress_provider_failover_countdown();
+
+        assert!(app.pending_provider_failover.is_none());
+        assert!(app.pending_turn);
+        assert_eq!(active_provider.lock().unwrap().as_str(), "openai");
+        assert_eq!(app.session.model.as_deref(), Some("gpt-test"));
+        let last = app.display_messages.last().expect("display message");
+        assert!(
+            last.content
+                .contains("cross_provider_failover = \"countdown\"")
+        );
+    });
+}
+
+/// A new session must start with auto-poke off when the config says so, and
+/// `/poke on` must still be able to turn it back on for that session (#664).
+///
+/// The point of the feature is that the setting survives a restart, so
+/// asserting only the config value would miss the actual bug: the session
+/// default was a hardcoded `true` that ignored config entirely.
+#[test]
+fn auto_poke_config_sets_the_session_default_and_poke_on_still_overrides() {
+    with_temp_r3v_code_home(|| {
+        let mut cfg = crate::config::Config::load();
+        cfg.features.auto_poke = false;
+        cfg.save().expect("save auto_poke = false");
+        crate::config::invalidate_config_cache();
+
+        let mut app = create_test_app();
+        assert!(
+            !app.auto_poke_incomplete_todos,
+            "a new session must honour features.auto_poke = false"
+        );
+
+        // The session-scoped override must still win.
+        commands::activate_auto_poke_local(&mut app);
+        assert!(
+            app.auto_poke_incomplete_todos,
+            "/poke on must still re-enable auto-poke for the running session"
+        );
+    });
+}
+
+#[test]
+fn auto_poke_honors_existing_opt_in_config() {
+    with_temp_r3v_code_home(|| {
+        let mut cfg = crate::config::Config::load();
+        cfg.features.auto_poke = true;
+        cfg.save().expect("save auto_poke = true");
+        crate::config::invalidate_config_cache();
+        let app = create_test_app();
+        assert!(
+            app.auto_poke_incomplete_todos,
+            "an existing auto_poke = true setting must still be honored"
+        );
+    });
+}

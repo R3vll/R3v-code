@@ -38,7 +38,7 @@ RUSTUP_HOME ?= $(or $(TOOLCHAIN_RUSTUP_HOME),\
 	$(HOME)/.rustup)
 export RUSTUP_HOME
 
-CARGO_TARGET_DIR ?= /tmp/alphacode-target
+CARGO_TARGET_DIR ?= /tmp/r3v_code-target
 export CARGO_HOME
 export CARGO_TARGET_DIR
 

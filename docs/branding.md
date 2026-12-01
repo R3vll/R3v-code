@@ -1,15 +1,15 @@
 # Terminal branding
 
-`src/alphacode_brand.rs` is the single source of truth for the product name,
+`src/r3v_code_brand.rs` is the single source of truth for the product name,
 the brand mark and the wordmark tiers. Every surface reads from it:
 
 | Surface | Entry point |
 |---|---|
-| CLI `run` banner, interactive REPL | `alphacode_core::output_style::startup_banner` |
+| CLI `run` banner, interactive REPL | `r3v_code_core::output_style::startup_banner` |
 | TUI splash / welcome screen | `SplashScreen::wordmark_art` |
 | TUI persistent header | `build_alpha_banner` |
 | Window title, tab bars, menubar | `process_title::terminal_window_title` |
-| Widget titles | `alphacode_brand::widget_title` / `section_title` |
+| Widget titles | `r3v_code_brand::widget_title` / `section_title` |
 
 No surface may keep a private copy of the art. That is not a style preference:
 three hand-maintained copies had already drifted, and one of them was rendering
@@ -34,7 +34,7 @@ show the art, which looked like the banner had vanished.
 | `WORDMARK_BLOCK` | 6 | 73 | startup header, splash, CLI banner, REPL |
 | `WORDMARK_COMPACT` | 5 | 63 | startup header, splash, CLI banner, REPL |
 | `WORDMARK_MONOSPACE` (`A L P H A C O D E`) | 1 | 17 | startup header, splash |
-| `WORDMARK_MINIMAL` (`‹ AlphaCode ›`) | 1 | 13 | startup header, splash |
+| `WORDMARK_MINIMAL` (`‹ R3v-code ›`) | 1 | 13 | startup header, splash |
 
 Below 13 columns both selectors return `None` and the caller degrades to a plain
 text label. They never return a tier that would have to wrap.
@@ -50,7 +50,7 @@ art carries its own escapes:
 - ratatui renders `Span` text as literal cells, so the escapes are painted as
   glyphs instead of being interpreted.
 
-`alphacode_brand::tests::wordmark_art_carries_no_ansi_escapes` pins this.
+`r3v_code_brand::tests::wordmark_art_carries_no_ansi_escapes` pins this.
 
 The splash gates each accessory row on *its own* measured width
 (`full_tagline_width`, `compact_tagline_width`, `elite_feature_row_width`)
@@ -86,4 +86,4 @@ art reads the same way on both.
 - No wordmark constant is a raw string containing `\u`, and no wordmark spells
   the product name in the lowercase slug.
 - Window titles name the product exactly once, in branded case
-  (`AlphaCode · Fox`, never `AlphaCode · alphacode Fox`).
+  (`R3v-code · Fox`, never `R3v-code · r3v_code Fox`).

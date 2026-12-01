@@ -44,10 +44,10 @@ dist/
 # casual `ls` and out of the repo.
 scripts/.[a-zA-Z0-9_-]*.ps1
 
-# Local dev artifacts (alphacode runtime state, agent session dump,
+# Local dev artifacts (r3v_code runtime state, agent session dump,
 # scratch search helpers). These are produced by daily use of the
 # editor; they must not be committed.
-.alphacode/
+.r3v_code/
 .tmp-*/
 .tmp-*.ps1
 .scratch_*.ps1

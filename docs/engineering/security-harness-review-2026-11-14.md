@@ -4,7 +4,7 @@ This is a bounded repository review and regression pass, not a measurement of
 real-program discovery rate, a full audit, or evidence for a 100x/10-of-10 claim.
 The starting checkout was HEAD 5ca01463 with untracked `src/skills/` drafts.
 Those drafts were preserved. The default prompt is embedded from
-`src/alphacode_base/prompt/system_prompt.md`; shipped CTF and bounty entrypoints
+`src/r3v_code_base/prompt/system_prompt.md`; shipped CTF and bounty entrypoints
 are registered in `bundled_skills.rs`. No loading reference to the three
 `better_*.txt` drafts was found. Writing those drafts alone does not upgrade
 the running agent.
@@ -68,7 +68,7 @@ selection/description mismatches, which were corrected. Final verification:
 - `git diff --check`: passed.
 
 Windows Rust checks used the VS 2022 MSVC environment and
-`C:/Users/or0to/AppData/Local/Temp/alphacode-target` outside OneDrive.
+`C:/Users/or0to/AppData/Local/Temp/r3v_code-target` outside OneDrive.
 
 ## Remaining evidence gaps
 

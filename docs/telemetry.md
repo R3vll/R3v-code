@@ -1,18 +1,18 @@
 # Telemetry: what is sent, and how to control it
 
-Review-28 note. Implementation: `src/alphacode_telemetry_core/mod.rs`
+Review-28 note. Implementation: `src/r3v_code_telemetry_core/mod.rs`
 (event state and delivery), event shapes in
-`src/alphacode_usage_types/mod.rs`, CLI in `src/cli/args.rs` /
+`src/r3v_code_usage_types/mod.rs`, CLI in `src/cli/args.rs` /
 `src/cli/dispatch.rs`, onboarding UI in
-`src/alphacode_tui/tui/app/onboarding_flow*.rs` and
-`src/alphacode_tui/tui/ui_onboarding.rs`.
+`src/r3v_code_tui/tui/app/onboarding_flow*.rs` and
+`src/r3v_code_tui/tui/ui_onboarding.rs`.
 
 ## Where it goes
 
-Events are POSTed as JSON to `https://telemetry.alphacode.sh/v1/event`
+Events are POSTed as JSON to `https://telemetry.r3v_code.sh/v1/event`
 (schema version 6), in the background (queued, 5s send timeout) or with a
 short blocking timeout for install/lifecycle events. A separate
-discovery endpoint (`https://api.alphacode.sh/v1/discovery`) receives
+discovery endpoint (`https://api.r3v_code.sh/v1/discovery`) receives
 discovery-phase events (request id, phase, coarse category, outcome,
 latency, result count, and boolean "was a query/reason present" flags —
 not the query text itself in the struct fields reviewed).
@@ -48,17 +48,17 @@ Prompt and transcript **content** is a separate, more sensitive consent
 ("content sharing"). It is **off by default**, only turns on when the
 user explicitly picks "Send everything" in onboarding or the equivalent
 `/telemetry everything` level, and is recorded by a separate marker file
-(`telemetry_share_content` in the AlphaCode data directory). Usage
+(`telemetry_share_content` in the R3v-code data directory). Usage
 telemetry never implies content sharing.
 
 ## Controls
 
 | Control | Effect |
 | --- | --- |
-| `alphacode telemetry status [--json]` | Show usage-telemetry and content-sharing state, and whether an env opt-out is forcing it off. (Verified present by inspection in review-28: subcommand in `src/cli/args.rs`, handler `run_telemetry_status` in `src/cli/dispatch.rs`, parse test in `src/cli/args/tests.rs`.) |
-| `alphacode telemetry enable` / `disable` | Persistently enable/disable usage telemetry (writes/removes the `no_telemetry` marker file). |
+| `r3v_code telemetry status [--json]` | Show usage-telemetry and content-sharing state, and whether an env opt-out is forcing it off. (Verified present by inspection in review-28: subcommand in `src/cli/args.rs`, handler `run_telemetry_status` in `src/cli/dispatch.rs`, parse test in `src/cli/args/tests.rs`.) |
+| `r3v_code telemetry enable` / `disable` | Persistently enable/disable usage telemetry (writes/removes the `no_telemetry` marker file). |
 | `/telemetry` in the TUI | Show the current level; `/telemetry <everything\|no-prompts\|nothing>` sets it. This is the in-app settings surface for telemetry. |
-| `ALPHACODE_NO_TELEMETRY` or `DO_NOT_TRACK` env vars | Force telemetry off for the process, overriding the persisted marker. The status output names these variables. |
+| `R3V_CODE_NO_TELEMETRY` or `DO_NOT_TRACK` env vars | Force telemetry off for the process, overriding the persisted marker. The status output names these variables. |
 | Onboarding "Telemetry settings" page | Three levels: Send everything / Usage and crashes only / Send nothing. |
 
 ## Onboarding Esc means OFF (review-28)

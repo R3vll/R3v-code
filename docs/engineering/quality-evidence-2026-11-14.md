@@ -4,9 +4,9 @@
 
 The checkout starts at `92a4eb86d69480763046150478ce8679c8ee6ac3`, with
 existing uncommitted security/reasoning work preserved. GitHub CI run
-[43560755940](https://github.com/dragonked2/alphacode/actions/runs/43560755940)
+[43560755940](https://github.com/dragonked2/r3v_code/actions/runs/43560755940)
 and release run
-[43560804641](https://github.com/dragonked2/alphacode/actions/runs/43560804641)
+[43560804641](https://github.com/dragonked2/r3v_code/actions/runs/43560804641)
 are successful on that committed revision. Those results do not cover the
 current uncommitted changes.
 
@@ -34,7 +34,7 @@ to know an undocumented fixture prerequisite.
 - `scripts/dev-check.ps1` provides the required Windows/MSVC setup and a single
   fail-fast entry point for formatting, compilation, library/workspace-member
   tests, integration tests, and warnings-as-errors linting. Build output stays
-  under `%LOCALAPPDATA%\Temp\alphacode-target`, outside OneDrive. It preserves
+  under `%LOCALAPPDATA%\Temp\r3v_code-target`, outside OneDrive. It preserves
   the caller's accessibility settings.
 
 Run the Windows checks from the repository root:

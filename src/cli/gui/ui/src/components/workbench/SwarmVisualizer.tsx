@@ -295,7 +295,7 @@ export function SwarmVisualizer({
           <p className="text-xs text-[var(--ac-text-muted)] max-w-md mb-5 leading-relaxed">
             {isAr
               ? 'ابدأ تنفيذ `/swarm` في المحادثة أو أدخل مهمة أدناه لإطلاق وكلاء متعاونين على مساحة العمل النشطة.'
-              : (workflow?.detail || (connected ? 'Agent progress appears here for the selected live chat.' : 'Reconnect to AlphaCode to see live workflow activity.'))}
+              : (workflow?.detail || (connected ? 'Agent progress appears here for the selected live chat.' : 'Reconnect to R3v-code to see live workflow activity.'))}
           </p>
 
           <div className="flex items-center gap-2 w-full max-w-lg">

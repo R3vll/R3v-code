@@ -1,0 +1,4346 @@
+//! Evidence-led bug bounty task orchestration.
+//!
+//! A task graph bounds execution; it does not establish exhaustive coverage.
+//! Keep discovery, partial execution, and proof verification distinct.
+
+use anyhow::Result;
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use tokio::sync::RwLock;
+
+use crate::r3v_code_app_core::bugbounty_error::{BountyError, RetryClass, classify_retry};
+use crate::r3v_code_security_core::coverage::{self, CoverageDashboard, CoverageTracker};
+use crate::r3v_code_security_core::proof::{HttpExchange, ProofObject, ProofVerdict};
+use crate::r3v_code_security_core::{
+    EvidenceType, Hypothesis, HypothesisEvidence, HypothesisSet, VulnerabilityClass,
+    control_ledger::{CanaryGate, CanaryVerdict, ControlLedger, ControlOutcome, ControlRecord},
+    effort_planner::{self, EffortPlan, EvidencedHypothesis},
+    gap_audit::{AuditCell, CellState, Gap, GapAudit},
+};
+
+/// The current phase of the bug bounty workflow.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BountyPhase {
+    Reconnaissance,
+    AttackSurfaceMapping,
+    VulnerabilityDiscovery,
+    Exploitation,
+    Reporting,
+    Complete,
+}
+
+impl BountyPhase {
+    /// Get the next phase in the workflow.
+    pub fn next(&self) -> Option<Self> {
+        match self {
+            Self::Reconnaissance => Some(Self::AttackSurfaceMapping),
+            Self::AttackSurfaceMapping => Some(Self::VulnerabilityDiscovery),
+            Self::VulnerabilityDiscovery => Some(Self::Exploitation),
+            Self::Exploitation => Some(Self::Reporting),
+            Self::Reporting => Some(Self::Complete),
+            Self::Complete => None,
+        }
+    }
+
+    /// Get a human-readable description of the phase.
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Reconnaissance => {
+                "Reconnaissance: subdomain enumeration, port scanning, service discovery"
+            }
+            Self::AttackSurfaceMapping => {
+                "Attack Surface Mapping: URL collection, content discovery, parameter extraction"
+            }
+            Self::VulnerabilityDiscovery => {
+                "Vulnerability Discovery: template scanning, fuzzing, manual testing"
+            }
+            Self::Exploitation => {
+                "Exploitation: targeted attacks based on discovered vulnerabilities"
+            }
+            Self::Reporting => "Reporting: comprehensive vulnerability documentation",
+            Self::Complete => "Complete: all phases finished",
+        }
+    }
+}
+
+/// A single task in the bug bounty workflow.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BountyTask {
+    /// Unique task identifier
+    pub id: String,
+    /// Human-readable task name
+    pub name: String,
+    /// Task description
+    pub description: String,
+    /// The tool to execute for this task
+    pub tool: String,
+    /// Tool parameters
+    pub params: serde_json::Value,
+    /// The phase this task belongs to
+    pub phase: BountyPhase,
+    /// Whether this task has been completed
+    pub completed: bool,
+    /// Task result (populated after execution)
+    pub result: Option<String>,
+    /// Dependencies — tasks that must complete before this one
+    pub dependencies: Vec<String>,
+    /// Priority (lower = higher priority)
+    pub priority: u32,
+    /// Estimated duration in seconds
+    pub estimated_duration: u64,
+    /// Retry count
+    pub retry_count: u32,
+    /// Maximum retries
+    pub max_retries: u32,
+}
+
+impl BountyTask {
+    /// Only passive inventory tasks are safe to replay without reconciliation.
+    /// Scanner/exploitation tools are conservative by default, regardless of phase.
+    pub fn replay_safe(&self) -> bool {
+        matches!(
+            self.tool.as_str(),
+            "subfinder" | "amass" | "assetfinder" | "gau" | "waybackurls" | "dnsx"
+        )
+    }
+}
+
+/// Audit of one executor attempt. Input indices refer to the persisted manifest.
+/// Completing a task makes its observations available to dependents; this audit
+/// separately records whether every hydrated call and observation was retained.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TaskCoverage {
+    pub target: String,
+    pub task_id: String,
+    pub tool: String,
+    pub inputs_planned: usize,
+    pub inputs_attempted: usize,
+    pub successful_calls: usize,
+    pub in_flight_input_index: Option<usize>,
+    pub failed_input_indices: Vec<usize>,
+    pub deferred_input_indices: Vec<usize>,
+    pub omitted_observation_lines: usize,
+    pub aggregate_output_truncated: bool,
+    pub stop_reason: String,
+    pub input_manifest: String,
+    pub raw_artifacts: Vec<String>,
+    /// The controlled identity this attempt ran as, when the task declared
+    /// one (`params.actor`). Feeds per-actor coverage (Doctrine A12):
+    /// without it the dashboard can only record anonymous coverage, which
+    /// never satisfies a cross-actor authorization cell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actor: Option<String>,
+    /// The concrete endpoints each hydrated call touched, grouped by call
+    /// index (one entry per call, matching `inputs_attempted` indexing).
+    /// The coverage dashboard builds per-endpoint records from these;
+    /// before this field existed it could only see the aggregate target
+    /// and had to fabricate endpoint/method/class from task bookkeeping.
+    #[serde(default)]
+    pub input_endpoints: Vec<Vec<String>>,
+    /// RFC 3339 instant the attempt finished, when it finished. Attempts
+    /// recorded before this field existed deserialize with `None`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<String>,
+}
+
+impl TaskCoverage {
+    pub fn is_partial(&self) -> bool {
+        self.in_flight_input_index.is_some()
+            || self.successful_calls < self.inputs_planned
+            || !self.failed_input_indices.is_empty()
+            || !self.deferred_input_indices.is_empty()
+            || self.omitted_observation_lines > 0
+            || self.aggregate_output_truncated
+    }
+}
+
+/// Marker the executor appends to a task result whose coverage is
+/// incomplete (failed or deferred inputs). The orchestrator keys on it to
+/// keep such tasks *uncompleted*: their output is ingested, but they do
+/// not satisfy dependents and are re-run on resume, instead of a partial
+/// fan-out silently counting as done.
+pub const PARTIAL_COVERAGE_MARKER: &str = "[coverage] PARTIAL";
+
+/// Map a task id to the vulnerability class it tests, when it tests one.
+///
+/// Task ids are bookkeeping (`scan_sqli_all`, `followup_xss_deep_…`), not
+/// classes; the coverage dashboard used to report them *as* classes, so
+/// its untested-class list was task names and real classes never
+/// appeared. Returns `None` for tasks that test no single class (recon,
+/// surface mapping, reporting): their attempts still record, under their
+/// task id, but they do not enter the planned class universe.
+///
+/// When an id names two classes, the one it mentions *first* wins: ids
+/// are generated origin-first (`followup_authz_…_idor_…` is the authz
+/// retest of an IDOR-shaped endpoint), so the earliest keyword is the
+/// class the task was created to test and later ones name the target's
+/// shape. List order breaks position ties.
+fn vuln_class_for_task(task_id: &str) -> Option<String> {
+    let id = task_id.to_lowercase();
+    const CLASS_KEYWORDS: &[(&str, &str)] = &[
+        ("idor", "idor"),
+        ("bola", "idor"),
+        ("authz", "authorization"),
+        ("matrix_auth", "authorization"),
+        ("xss", "xss"),
+        ("sqli", "sqli"),
+        ("sqlmap", "sqli"),
+        ("ssrf", "ssrf"),
+        ("csrf", "csrf"),
+        ("ssti", "ssti"),
+        ("xxe", "xxe"),
+        ("jwt", "jwt"),
+        ("cors", "cors"),
+        ("redirect", "open-redirect"),
+        ("traversal", "path-traversal"),
+        ("lfi", "path-traversal"),
+        ("nosql", "nosql"),
+        ("graphql", "graphql"),
+        ("upload", "file-upload"),
+        ("desync", "request-smuggling"),
+        ("cache", "cache-poisoning"),
+        ("prototype", "prototype-pollution"),
+        ("race", "race-condition"),
+        ("oauth", "oauth"),
+        ("otp", "otp"),
+        ("mfa", "mfa"),
+        ("saml", "saml-sso"),
+        ("sso", "saml-sso"),
+        ("passkey", "passkeys"),
+        ("webauthn", "passkeys"),
+        ("business", "business-logic"),
+        ("deserial", "deserialization"),
+        ("crlf", "crlf"),
+        ("takeover", "subdomain-takeover"),
+        ("apikey", "apikey-leak"),
+        ("api_key", "apikey-leak"),
+        ("header", "security-headers"),
+    ];
+    CLASS_KEYWORDS
+        .iter()
+        .enumerate()
+        .filter_map(|(order, (needle, class))| id.find(needle).map(|pos| (pos, order, *class)))
+        .min_by_key(|(pos, order, _)| (*pos, *order))
+        .map(|(_, _, class)| class.to_string())
+}
+
+/// Map a canonical class slug (the strings [`vuln_class_for_task`] and
+/// the gap audit use) to the lifecycle type's vulnerability class.
+/// Slugs with no honest counterpart return `None` and are simply not
+/// mirrored into the hypothesis lifecycle, rather than being filed
+/// under a class they are not.
+fn vulnerability_class_for_slug(slug: &str) -> Option<VulnerabilityClass> {
+    Some(match slug {
+        "idor" => VulnerabilityClass::IdorBola,
+        "authorization" => VulnerabilityClass::MissingAuthorization,
+        "xss" => VulnerabilityClass::Xss,
+        "sqli" => VulnerabilityClass::SqlInjection,
+        "ssrf" => VulnerabilityClass::Ssrf,
+        "csrf" => VulnerabilityClass::Csrf,
+        "ssti" => VulnerabilityClass::Ssti,
+        "xxe" => VulnerabilityClass::Xxe,
+        "jwt" => VulnerabilityClass::JwtAttack,
+        "cors" => VulnerabilityClass::CorsMisconfiguration,
+        "open-redirect" => VulnerabilityClass::OpenRedirect,
+        "path-traversal" => VulnerabilityClass::PathTraversal,
+        "nosql" => VulnerabilityClass::NoSqlInjection,
+        "graphql" => VulnerabilityClass::GraphQlInjection,
+        "file-upload" => VulnerabilityClass::FileUpload,
+        "request-smuggling" => VulnerabilityClass::HttpRequestSmuggling,
+        "cache-poisoning" => VulnerabilityClass::CachePoisoning,
+        "prototype-pollution" => VulnerabilityClass::PrototypePollution,
+        "race-condition" => VulnerabilityClass::RaceCondition,
+        "oauth" => VulnerabilityClass::OAuthMisconfiguration,
+        "otp" | "mfa" => VulnerabilityClass::MfaBypass,
+        "saml-sso" => VulnerabilityClass::SamlInjection,
+        "passkeys" => VulnerabilityClass::AuthenticationBypass,
+        "business-logic" => VulnerabilityClass::BusinessLogicFlaw,
+        "deserialization" => VulnerabilityClass::InsecureDeserialization,
+        "crlf" => VulnerabilityClass::HttpResponseSplitting,
+        "subdomain-takeover" => VulnerabilityClass::SubdomainTakeover,
+        "apikey-leak" => VulnerabilityClass::HardcodedCredentials,
+        "security-headers" => VulnerabilityClass::Misconfiguration,
+        _ => return None,
+    })
+}
+
+/// A plausible DNS hostname: labels of alphanumerics/hyphens/underscores,
+/// separated by dots, with no whitespace and no scheme or path.
+fn is_hostname(candidate: &str) -> bool {
+    if candidate.is_empty() || candidate.len() > 253 || candidate.starts_with('.') {
+        return false;
+    }
+    let candidate = candidate.strip_suffix('.').unwrap_or(candidate);
+    if !candidate.contains('.') {
+        return false;
+    }
+    candidate.split('.').all(|label| {
+        !label.is_empty()
+            && label.len() <= 63
+            && label
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    })
+}
+
+/// Split `host:port`, tolerating bracketed IPv6 and an `http://` prefix.
+/// Returns the **host** (without the port) and the port, or `None` when there
+/// is no port to extract.
+fn split_host_port(candidate: &str) -> Option<(String, u16)> {
+    let trimmed = candidate.trim();
+    let rest = trimmed
+        .strip_prefix("http://")
+        .or_else(|| trimmed.strip_prefix("https://"))
+        .unwrap_or(trimmed);
+    // Drop any path/query/fragment before looking for the port.
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or(rest);
+
+    let (host, port_text): (&str, &str) = if let Some(close) = authority.strip_prefix('[') {
+        // Bracketed IPv6 literal: [::1]:8080. The brackets stay on the host so
+        // `format!("{host}:{port}")` is still a valid authority.
+        let host_end = close.find(']')? + 2; // +1 for ']' consumed, +1 to include it
+        let host = authority.get(..host_end)?;
+        let after = authority.get(host_end..)?;
+        (host, after.strip_prefix(':')?)
+    } else {
+        authority.rsplit_once(':')?
+    };
+
+    let port: u16 = port_text.trim().parse().ok()?;
+    (port > 0).then(|| (host.to_string(), port))
+}
+
+/// Recover a port number from a scanner line.
+///
+/// Accepts a bare `443`, a `host:443` pair, and the trailing `443/tcp` form
+/// that nmap prints. Returns `None` for anything else so a line of banner
+/// text is not silently turned into port 0.
+fn parse_port(line: &str) -> Option<u16> {
+    let first = line.trim();
+    if let Some((_, port)) = first.rsplit_once(':') {
+        let port = port.split('/').next().unwrap_or(port);
+        return port.parse().ok().filter(|p: &u16| *p > 0);
+    }
+    // nmap: "443/tcp open https"
+    let leading = first.split_whitespace().next().unwrap_or_default();
+    let digits = leading.split('/').next().unwrap_or_default();
+    digits.parse().ok().filter(|p: &u16| *p > 0)
+}
+
+/// Heuristic: does this line look like a scanner-reported vulnerability?
+///
+/// Requires a severity-ish or template-ish marker so that ordinary output
+/// (headers, URLs, banners) is not recorded as a finding.
+fn is_vulnerability_line(line: &str) -> bool {
+    let lower = line.to_ascii_lowercase();
+
+    // Severity tags come from `nuclei`/`nikto` as a bracketed token. Matching
+    // them with a plain `contains` was wrong in both directions: it fired on the
+    // bare word "info" ("information") and the tag "low" matched ordinary words
+    // like "allow", "follow" and "below", so recon chatter became scanner leads.
+    const SEVERITY_TAGS: &[&str] = &["[critical]", "[high]", "[medium]", "[low]", "[info]"];
+    if SEVERITY_TAGS.iter().any(|tag| lower.contains(tag)) {
+        return true;
+    }
+
+    // Free-text markers are matched only as whole words for the same reason:
+    // `contains("exploit")` also matches "exploitation" (fine) but
+    // `contains("vulnerable")` used to match inside unrelated identifiers.
+    const WORD_MARKERS: &[&str] = &[
+        "vulnerability",
+        "vulnerable",
+        "injection",
+        "misconfiguration",
+        "disclosure",
+        "exploit",
+    ];
+    if WORD_MARKERS.iter().any(|marker| has_word(&lower, marker)) {
+        return true;
+    }
+
+    // These are unambiguous as prefixes.
+    lower.contains("found:") || lower.contains("reflected")
+}
+
+/// Whether `haystack` contains `needle` delimited by non-alphanumeric bytes.
+///
+/// Both inputs are expected to be lowercase ASCII. Hyphens and underscores count
+/// as delimiters, so `sql-injection` and `injection_found` still match.
+fn has_word(haystack: &str, needle: &str) -> bool {
+    let bytes = haystack.as_bytes();
+    if needle.is_empty() || needle.len() > bytes.len() {
+        return false;
+    }
+    for (begin, _) in haystack.match_indices(needle) {
+        let end = begin + needle.len();
+        let left_ok = begin == 0 || !bytes[begin - 1].is_ascii_alphanumeric();
+        let right_ok = end == bytes.len() || !bytes[end].is_ascii_alphanumeric();
+        if left_ok && right_ok {
+            return true;
+        }
+    }
+    false
+}
+
+/// Consecutive completed turns that produce no new signal before the hunt is
+/// considered to have stopped yielding results.
+///
+/// Dry turns affect the stop reason only after runnable work is exhausted;
+/// they never cancel pending runnable coverage.
+const NO_SIGNAL_TURN_LIMIT: u32 = 10;
+
+/// Whether a failed task's error is one a second attempt can plausibly clear.
+///
+/// Legacy fallback for errors that were already stringified before they
+/// reached the orchestrator (tool output, anyhow messages with no typed
+/// payload). Typed errors never reach this function: [`note_failed_attempts`]
+/// classifies those with [`RetryClass`] first (see `classify_retry`), and
+/// only falls back here when the error carries no retry signal at all.
+///
+/// Retrying is not free: another attempt spends budget and sends more traffic
+/// at the target. This therefore retries only *transient* conditions and
+/// deliberately excludes the ones that are permanent by construction.
+fn retry_is_safe(error: &str) -> bool {
+    let lower = error.to_ascii_lowercase();
+    // Permanent by construction: retrying replays the same mistake.
+    const PERMANENT: &[&str] = &[
+        "no inputs hydrated",
+        "prerequisite phase first",
+        "indeterminate outcome",
+        "could not start",
+        "failed to run",
+        "not found",
+        "not installed",
+        "permission denied",
+        "unknown task",
+        "scope",
+    ];
+    if PERMANENT.iter().any(|marker| lower.contains(marker)) {
+        return false;
+    }
+    // Transient: the tool started but the environment, network or a peer was
+    // momentarily unavailable.
+    const TRANSIENT: &[&str] = &[
+        "timed out",
+        "timeout",
+        "connection reset",
+        "connection refused",
+        "temporarily unavailable",
+        "resource temporarily unavailable",
+        "too many open files",
+        "would block",
+        "broken pipe",
+        "unexpected eof",
+        // A bare `"dns"` marker was wrong: it classified a permanent
+        // misconfiguration ("dns name does not exist", "invalid dns record")
+        // as transient. Only the resolver's retryable conditions belong here.
+        "temporary failure in name resolution",
+        "could not resolve host",
+        "dns lookup failed",
+    ];
+    TRANSIENT.iter().any(|marker| lower.contains(marker))
+}
+
+/// Collapse per-attempt results to one entry per task, keeping only the
+/// last attempt for each id.
+///
+/// A task that fails transiently, is retried and then succeeds produces
+/// two entries in wave order — the first `Err` and the final `Ok`.
+/// Counting both makes a phase that ultimately succeeded report a
+/// failure, so callers that tally outcomes (notably
+/// `run_parallel_workflow`) must see only the final result per task.
+/// The position of the first entry is kept; only its value is replaced.
+fn final_results_by_task(results: Vec<(String, Result<String>)>) -> Vec<(String, Result<String>)> {
+    let mut final_results: Vec<(String, Result<String>)> = Vec::new();
+    for (id, result) in results {
+        if let Some(existing) = final_results
+            .iter_mut()
+            .find(|(existing_id, _)| *existing_id == id)
+        {
+            existing.1 = result;
+        } else {
+            final_results.push((id, result));
+        }
+    }
+    final_results
+}
+
+/// Why the orchestrator stopped working.
+///
+/// The whole point of this enum is that "it stopped" is never an acceptable
+/// answer on its own. Every exit path names a cause, so a short run can be
+/// distinguished from a *finished* one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StopReason {
+    /// Every task has run and there is nothing left to execute.
+    SurfaceExhausted,
+    /// The generated queue ended, but a recorded attempt still has gaps.
+    CoverageIncomplete,
+    /// Tasks remain, but all of them are waiting on prerequisites that can
+    /// never complete (a failed dependency).
+    Blocked,
+    /// The last stretch of work produced no new signal, so continuing would
+    /// just burn budget re-confirming what is already known.
+    NoNewSignal,
+    /// Still working.
+    Continue,
+}
+
+impl StopReason {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::SurfaceExhausted => "surface_exhausted",
+            Self::CoverageIncomplete => "coverage_incomplete",
+            Self::Blocked => "blocked",
+            Self::NoNewSignal => "no_new_signal",
+            Self::Continue => "continue",
+        }
+    }
+
+    /// Whether this reason means the hunt is over.
+    pub fn is_terminal(&self) -> bool {
+        !matches!(self, Self::Continue)
+    }
+}
+
+/// An evidence-verified finding: a claim that survived the proof gate.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VerifiedFinding {
+    pub id: String,
+    pub proof: ProofObject,
+    /// What the proof established, for the report.
+    pub observations: Vec<String>,
+}
+
+/// The bug bounty orchestrator — manages the complete workflow.
+#[derive(Debug, Clone)]
+pub struct BugBountyOrchestrator {
+    /// Shared asset, evidence and hypothesis state, retained across resume.
+    pub intelligence:
+        Arc<RwLock<crate::r3v_code_security_core::investigation::InvestigationIntelligence>>,
+    /// The target domain or URL
+    pub target: String,
+    /// Current phase
+    pub current_phase: Arc<RwLock<BountyPhase>>,
+    /// All tasks in the workflow
+    pub tasks: Arc<RwLock<HashMap<String, BountyTask>>>,
+    /// Discovered subdomains
+    pub subdomains: Arc<RwLock<HashSet<String>>>,
+    /// Discovered URLs
+    pub urls: Arc<RwLock<HashSet<String>>>,
+    /// Unverified candidates harvested from scanner output.
+    ///
+    /// These are keyword matches on tool stdout. They are *not* findings: no
+    /// request was necessarily sent and no response was necessarily seen. A
+    /// candidate becomes a finding only by passing through
+    /// [`BugBountyOrchestrator::record_verified_finding`].
+    pub vulnerabilities: Arc<RwLock<HashMap<String, String>>>,
+    /// Persistent hypothesis lifecycle, mirrored from the effort
+    /// planner's per-wave hypotheses: inserted when a gap is planned,
+    /// fed evidence as task outcomes land, marked insufficient when a
+    /// measurement proves invalid, and consulted for promotion before
+    /// follow-up tasks are generated. The planner's own hypotheses stay
+    /// ephemeral; this set is the memory across waves.
+    pub hypothesis_set: Arc<RwLock<HypothesisSet>>,
+    /// Findings whose structured proof verified against observed exchanges.
+    pub verified_findings: Arc<RwLock<HashMap<String, VerifiedFinding>>>,
+    /// HTTP exchanges actually observed, used to cross-check proofs.
+    pub observed_exchanges: Arc<RwLock<Vec<HttpExchange>>>,
+    /// Discovered ports
+    pub ports: Arc<RwLock<HashSet<u16>>>,
+    /// Discovered services
+    pub services: Arc<RwLock<HashMap<String, String>>>,
+    /// Each attempt is retained, including failed and interrupted fan-out.
+    pub execution_coverage: Arc<RwLock<Vec<TaskCoverage>>>,
+    /// Cache for tool resolution results to avoid repeated `which` calls.
+    pub tool_resolution_cache: Arc<RwLock<HashMap<String, String>>>,
+    /// Verdicts on security controls that were exercised.
+    ///
+    /// A control proven to work is recorded here and stops consuming budget.
+    /// This is what prevents re-characterising a rate limiter that already
+    /// throttled correctly: once `ControlWorks`, the planner is told to move on.
+    pub control_ledger: Arc<RwLock<ControlLedger>>,
+    /// The (surface × vulnerability-class) matrix.
+    ///
+    /// Its empty cells *are* the coverage-gap list. Building it during the
+    /// engagement is what makes the wrap-up audit derive from data instead of
+    /// recollection.
+    pub gap_audit: Arc<RwLock<GapAudit>>,
+    /// Per-tool outcome history, recorded as execution waves complete.
+    /// This is the feedback signal the scheduler was missing: until now
+    /// the learning engine's outcome stats existed but no live code fed
+    /// them, so task order never changed in response to what a hunt
+    /// actually found. `adapt_pending_priorities` consumes this map.
+    pub tool_outcomes:
+        Arc<RwLock<HashMap<String, crate::r3v_code_security_core::ActionOutcomeStats>>>,
+    /// The adaptive decision cycle: fed by `record_task_outcomes` with
+    /// every wave's per-task outcome, so its action ranking, stopping
+    /// judgement and trajectory reflect what the hunt actually did —
+    /// not an empty history. The cycle is in-memory only and is NOT
+    /// persisted on `--resume` (the same pre-existing gap as
+    /// `tool_outcomes`): a resumed run rebuilds it from an empty
+    /// history. `cycle_snapshot` exposes its state for reports.
+    pub cycle: Arc<RwLock<crate::r3v_code_security_core::AdaptiveCycle>>,
+    /// The priority each task had when first observed, captured before
+    /// any adaptation. Adaptations are always recomputed from this base
+    /// so repeated waves cannot compound drift.
+    base_priorities: Arc<RwLock<HashMap<String, u32>>>,
+    task_pool: Arc<crate::r3v_code_security_core::probe_runtime::ProbePool>,
+}
+
+/// Lifecycle mirror rows for the hypothesis set: (class, surface, blocker)
+/// for every planned gap, consumed by `HypothesisSet::mirror`.
+type HypothesisMirrorRows = Vec<(String, String, Option<String>)>;
+
+/// Classes whose latest measurement came back Invalid: (class, blocker).
+type InvalidHypothesisRows = Vec<(String, Option<String>)>;
+
+impl BugBountyOrchestrator {
+    /// Create a new orchestrator for the given target.
+    pub fn new(target: impl Into<String>) -> Self {
+        let target: String = target.into();
+        Self {
+            target: target.clone(),
+            intelligence: Arc::new(RwLock::new(Default::default())),
+            current_phase: Arc::new(RwLock::new(BountyPhase::Reconnaissance)),
+            tasks: Arc::new(RwLock::new(HashMap::new())),
+            subdomains: Arc::new(RwLock::new(HashSet::new())),
+            urls: Arc::new(RwLock::new(HashSet::new())),
+            vulnerabilities: Arc::new(RwLock::new(HashMap::new())),
+            hypothesis_set: Arc::new(RwLock::new(HypothesisSet::new())),
+            verified_findings: Arc::new(RwLock::new(HashMap::new())),
+            observed_exchanges: Arc::new(RwLock::new(Vec::new())),
+            ports: Arc::new(RwLock::new(HashSet::new())),
+            services: Arc::new(RwLock::new(HashMap::new())),
+            execution_coverage: Arc::new(RwLock::new(Vec::new())),
+            tool_resolution_cache: Arc::new(RwLock::new(HashMap::new())),
+            control_ledger: Arc::new(RwLock::new(ControlLedger::new())),
+            gap_audit: Arc::new(RwLock::new(GapAudit::new())),
+            tool_outcomes: Arc::new(RwLock::new(HashMap::new())),
+            base_priorities: Arc::new(RwLock::new(HashMap::new())),
+            task_pool: Arc::new(
+                crate::r3v_code_security_core::probe_runtime::ProbePool::new(6)
+                    .expect("positive concurrency"),
+            ),
+            cycle: Arc::new(RwLock::new(
+                crate::r3v_code_security_core::AdaptiveCycle::new(target),
+            )),
+        }
+    }
+
+    /// Record the verdict on one exercised security control.
+    ///
+    /// Returns the stored record. Recording `ControlWorks` permanently closes
+    /// that (surface, class) question for planning purposes; recording
+    /// `ControlBypassed`/`Finding` makes it a candidate that still needs an
+    /// impact gate. `Invalid` keeps the question open and is never read as a
+    /// negative result.
+    pub async fn classify_control(
+        &self,
+        surface: impl Into<String>,
+        control_class: impl Into<String>,
+        outcome: ControlOutcome,
+        reason: impl Into<String>,
+    ) -> ControlRecord {
+        let surface = surface.into();
+        let control_class = control_class.into();
+        let mut ledger = self.control_ledger.write().await;
+        let record = ledger
+            .classify(surface.as_str(), control_class.as_str(), outcome, reason)
+            .clone();
+
+        // Keep the coverage matrix consistent with the verdict, so the two
+        // views cannot disagree at report time.
+        let mut audit = self.gap_audit.write().await;
+        let state = match record.outcome {
+            ControlOutcome::ControlWorks => CellState::TestedHolds,
+            ControlOutcome::ControlBypassed | ControlOutcome::Finding => CellState::TestedFails,
+            ControlOutcome::Invalid => CellState::Invalid,
+            ControlOutcome::Observation => CellState::Inspected,
+        };
+        if let Some(cell) = audit.get_mut(&surface, &control_class) {
+            // The transition rules `GapAudit::insert` enforces, applied
+            // at this caller because `get_mut` hands out the raw cell:
+            // an observed failure is sticky, and a non-test verdict
+            // (invalid / observation) can never downgrade a cell that
+            // was actually exercised, in either direction.
+            let erases_failure =
+                cell.state == CellState::TestedFails && state != CellState::TestedFails;
+            let downgrades_coverage =
+                cell.state.counts_as_coverage() && !state.counts_as_coverage();
+            if !erases_failure && !downgrades_coverage {
+                cell.state = state;
+                cell.evidence = record.reason.clone();
+            }
+        }
+        record
+    }
+
+    /// Register a surface/class cell that must be covered, without yet testing it.
+    ///
+    /// Called when attack surface is mapped, so unexercised cells exist (and can
+    /// be reported as gaps) from the start rather than being noticed at wrap-up.
+    pub async fn plan_coverage_cell(&self, cell: AuditCell) {
+        self.gap_audit.write().await.insert(cell);
+    }
+
+    /// Should further budget be spent on this (surface, class) question?
+    ///
+    /// `false` once the control is proven to work or the fact has been recorded.
+    pub async fn should_probe(&self, surface: &str, control_class: &str) -> bool {
+        self.control_ledger
+            .read()
+            .await
+            .should_continue(surface, control_class)
+    }
+
+    /// Rank hypotheses by expected value, so deep high-impact work is scheduled
+    /// before cheap stateless work that teaches nothing.
+    pub fn plan_effort(&self, hypotheses: Vec<EvidencedHypothesis>) -> EffortPlan {
+        effort_planner::plan(hypotheses)
+    }
+
+    /// Rank the live gap audit with the effort planner and pull pending
+    /// tasks that test the highest-value classes earlier in their phase.
+    ///
+    /// `plan_effort` existed since the planner was written but had no
+    /// production caller: the task graph ran on hand-set priorities and
+    /// the hypothesis layer never influenced scheduling. The gap audit is
+    /// the orchestrator's hypothesis source — every unclosed cell becomes
+    /// an evidenced hypothesis carrying its impact, depth and oracle (one
+    /// per class, keeping the strongest surface) — so the plan is
+    /// recomputed from live state. Boosts are applied relative to
+    /// `base_priorities`, exactly like `adapt_pending_priorities`, so the
+    /// two adjustments cannot compound across waves; this pass only ever
+    /// pulls a task earlier, never pushes one later.
+    pub async fn replan_from_gaps(&self) -> EffortPlan {
+        let (hypotheses, mirror, invalid): (
+            Vec<EvidencedHypothesis>,
+            HypothesisMirrorRows,
+            InvalidHypothesisRows,
+        ) = {
+            let audit = self.gap_audit.read().await;
+            let mut best_by_class: HashMap<String, AuditCell> = HashMap::new();
+            for cell in audit
+                .planned_cells()
+                .into_iter()
+                .filter(|cell| cell.state.is_gap())
+            {
+                let score = cell.impact.base() * cell.oracle.factor().max(0.0);
+                let dominated = best_by_class.get(&cell.class).is_some_and(|existing| {
+                    existing.impact.base() * existing.oracle.factor().max(0.0) >= score
+                });
+                if !dominated {
+                    best_by_class.insert(cell.class.clone(), cell);
+                }
+            }
+            // Lifecycle mirror data: (class, surface, blocker) for every
+            // planned gap, plus the classes whose measurement came back
+            // Invalid in this audit.
+            let mirror: HypothesisMirrorRows = best_by_class
+                .values()
+                .map(|cell| {
+                    (
+                        cell.class.clone(),
+                        cell.surface.clone(),
+                        cell.blocker.clone(),
+                    )
+                })
+                .collect();
+            let invalid: InvalidHypothesisRows = audit
+                .planned_cells()
+                .into_iter()
+                .filter(|cell| cell.state == CellState::Invalid)
+                .map(|cell| (cell.class.clone(), cell.blocker.clone()))
+                .collect();
+            let hypotheses = best_by_class
+                .into_values()
+                .map(|cell| {
+                    let mut hypothesis = EvidencedHypothesis::new(
+                        cell.class.clone(),
+                        format!("Test {} on {}", cell.class, cell.surface),
+                        cell.impact,
+                        cell.depth,
+                        cell.oracle,
+                    );
+                    hypothesis.blocker = cell.blocker.clone();
+                    hypothesis
+                })
+                .collect();
+            (hypotheses, mirror, invalid)
+        };
+        // Drive the persistent hypothesis lifecycle from the same audit:
+        // new gaps enter the set (existing entries keep their accumulated
+        // evidence), and classes whose measurement proved Invalid are
+        // marked insufficient with the blocker as the missing piece.
+        {
+            let mut set = self.hypothesis_set.write().await;
+            for (class, surface, blocker) in &mirror {
+                if set.get(class).is_none()
+                    && let Some(vuln_class) = vulnerability_class_for_slug(class)
+                {
+                    let mut hypothesis = Hypothesis::new(
+                        class.clone(),
+                        format!("Test {class} on {surface}"),
+                        vuln_class,
+                        surface.clone(),
+                        "gap audit: class is an open coverage gap on this surface".to_string(),
+                    );
+                    hypothesis.blocker = blocker.clone();
+                    set.insert(hypothesis);
+                }
+            }
+            for (class, blocker) in &invalid {
+                set.mark_insufficient(
+                    class,
+                    vec![
+                        blocker
+                            .clone()
+                            .unwrap_or_else(|| "measurement invalid".to_string()),
+                    ],
+                );
+            }
+        }
+        let plan = self.plan_effort(hypotheses);
+        if plan.ordered.is_empty() {
+            return plan;
+        }
+        // Rank of each class in the plan, best first. A pending task
+        // testing a top-10 class is pulled earlier by up to 10 bands,
+        // scaled by rank.
+        let mut ranks: HashMap<String, i64> = HashMap::new();
+        for (rank, planned) in plan.ordered.iter().enumerate() {
+            ranks.entry(planned.id.clone()).or_insert(rank as i64);
+        }
+        let mut bases = self.base_priorities.write().await;
+        let mut tasks = self.tasks.write().await;
+        for task in tasks.values_mut() {
+            if task.completed {
+                continue;
+            }
+            let Some(class) = vuln_class_for_task(&task.id) else {
+                continue;
+            };
+            let Some(rank) = ranks.get(&class) else {
+                continue;
+            };
+            if *rank >= 10 {
+                continue;
+            }
+            let base = *bases.entry(task.id.clone()).or_insert(task.priority);
+            let boost = 10 - rank;
+            task.priority = (i64::from(base) - boost).clamp(0, i64::from(base)) as u32;
+        }
+        plan
+    }
+
+    /// Run a probe block under a canary.
+    ///
+    /// `canary` is called twice (before and after) and must return `true` when a
+    /// known-good request succeeded. If either call fails, every row is recorded
+    /// `Invalid` — a dead session can never be mistaken for a clean negative.
+    pub async fn probe_block<F, Fut, P, PFut>(
+        &self,
+        surface: &str,
+        control_class: &str,
+        canary: F,
+        probe: P,
+    ) -> CanaryVerdict
+    where
+        F: Fn() -> Fut,
+        Fut: std::future::Future<Output = bool>,
+        P: FnOnce() -> PFut,
+        PFut: std::future::Future<Output = Vec<(String, ControlOutcome, String)>>,
+    {
+        if !self.should_probe(surface, control_class).await {
+            return CanaryVerdict::NotIssued;
+        }
+        let before = canary().await;
+        if !before {
+            self.classify_control(
+                surface,
+                control_class,
+                ControlOutcome::Invalid,
+                "pre-probe canary failed; no probe dispatched",
+            )
+            .await;
+            return CanaryVerdict::Invalid;
+        }
+        let rows = probe().await;
+        let after = canary().await;
+        let gate = {
+            let mut gate = CanaryGate::new(surface);
+            gate.record_before(before).record_after(after);
+            gate
+        };
+        let verdict = gate.verdict();
+        let mut ledger = self.control_ledger.write().await;
+        let surfaces: Vec<String> = rows.iter().map(|row| row.0.clone()).collect();
+        for row_surface in &surfaces {
+            ledger.charge_attempt(row_surface, control_class);
+        }
+        gate.apply(&mut ledger, control_class, rows);
+        let mut audit = self.gap_audit.write().await;
+        for row_surface in surfaces {
+            if let Some(cell) = audit.get(&row_surface, control_class).cloned() {
+                audit.ingest_control(&ledger, cell);
+            }
+        }
+        verdict
+    }
+
+    /// Coverage gaps, highest expected value first. Used for the report's
+    /// limitations section and for the next pass's work queue.
+    pub async fn coverage_gaps(&self) -> Vec<Gap> {
+        self.gap_audit.read().await.gaps()
+    }
+
+    /// The limitations paragraph for the report, derived from the matrix.
+    ///
+    /// A report that claims full coverage while this paragraph lists gaps is
+    /// inaccurate; callers should print it rather than writing coverage prose
+    /// by hand.
+    pub async fn coverage_limitations(&self) -> String {
+        self.gap_audit.read().await.limitations_paragraph()
+    }
+
+    /// Cross-check the coverage matrix against the control ledger.
+    ///
+    /// Non-empty means the two records disagree — a broken measurement was
+    /// absorbed as a clean result, or a candidate finding was recorded as a
+    /// negative. Either is a defect in the evidence trail.
+    pub async fn evidence_contradictions(&self) -> Vec<String> {
+        let ledger = self.control_ledger.read().await;
+        self.gap_audit.read().await.contradictions(&ledger)
+    }
+
+    /// Record an HTTP exchange that was actually observed.
+    ///
+    /// This is the ground truth proofs are checked against, so a finding whose
+    /// exchange was never recorded here cannot be verified.
+    pub async fn record_exchange(&self, exchange: HttpExchange) -> bool {
+        let mut exchanges = self.observed_exchanges.write().await;
+        if exchanges.iter().any(|e| e.matches_observed(&exchange)) {
+            return false;
+        }
+        exchanges.push(exchange);
+        true
+    }
+
+    /// Verify and record a finding's proof.
+    ///
+    /// Fail-closed: a proof that does not verify against the observed
+    /// exchanges is **not** recorded, and the verdict is returned so the
+    /// caller can report why. Nothing here can promote a candidate that
+    /// pattern-matching produced.
+    pub async fn record_verified_finding(
+        &self,
+        id: impl Into<String>,
+        proof: ProofObject,
+    ) -> ProofVerdict {
+        let id = id.into();
+        let verdict = {
+            let exchanges = self.observed_exchanges.read().await;
+            proof.verify_report_evidence(Some(&exchanges))
+        };
+        // Feed the verdict into the learning stats. Round 1 gave
+        // `ActionOutcomeStats` a `record_verification` counter that no
+        // code path ever called, so verification success rates were
+        // structurally always zero; the gate is the one place a
+        // verification outcome truly exists. Keyed separately from tool
+        // names so priority adaptation (which looks stats up by tool)
+        // is unaffected.
+        {
+            let mut outcomes = self.tool_outcomes.write().await;
+            outcomes
+                .entry("proof_verification".to_string())
+                .or_default()
+                .record_verification(verdict.verified);
+        }
+        if verdict.verified {
+            self.verified_findings.write().await.insert(
+                id.clone(),
+                VerifiedFinding {
+                    id,
+                    observations: verdict.observations.clone(),
+                    proof,
+                },
+            );
+        }
+        verdict
+    }
+
+    /// Number of findings that survived the evidence gate.
+    pub async fn verified_finding_count(&self) -> usize {
+        self.verified_findings.read().await.len()
+    }
+
+    /// Check if a tool is available and provide alternatives if not.
+    ///
+    /// Returns the tool to use (either the original or an alternative).
+    /// This function probes the toolchain via the bug bounty doctor to find
+    /// working alternatives when the preferred tool is missing.
+    /// Results are cached to avoid repeated `which` calls.
+    pub async fn resolve_tool(&self, tool: &str) -> String {
+        use crate::r3v_code_app_core::bugbounty_doctor::ToolStatus;
+        use crate::r3v_code_app_core::bugbounty_doctor::which;
+
+        // Check cache first
+        {
+            let cache = self.tool_resolution_cache.read().await;
+            if let Some(cached) = cache.get(tool) {
+                tracing::debug!("Tool '{}' resolved from cache: {}", tool, cached);
+                return cached.clone();
+            }
+        }
+
+        let is_present = |name: &str| matches!(which(name), ToolStatus::Present { .. });
+        let resolved = resolve_tool_with_availability(tool, is_present);
+
+        if resolved != tool {
+            tracing::info!(
+                "Tool '{}' not found, using alternative '{}'",
+                tool,
+                resolved
+            );
+        } else if !is_present(tool) {
+            // No alternative anywhere on the chain: return the original name
+            // and let the caller handle the failure gracefully.
+            tracing::warn!(
+                "Tool '{}' not found and no suitable alternative available",
+                tool
+            );
+        }
+
+        // Cache the result (even failure) to avoid repeated probing.
+        // `ensure_tools_installed` clears the cache after a successful
+        // install, so a newly installed preferred tool is picked up instead
+        // of the stale fallback.
+        self.tool_resolution_cache
+            .write()
+            .await
+            .insert(tool.to_string(), resolved.clone());
+        resolved
+    }
+
+    /// Ensure all required tools are installed, auto-installing if possible.
+    ///
+    /// Goes through [`bugbounty_install::install_all`] rather than calling
+    /// `plan_for` + `install_one` directly. The direct form bypassed the
+    /// install module's stated safety contract — "callers must pass an explicit
+    /// allow-list" — and would shell out to `go install` / `pipx install` for
+    /// any name a task happened to carry, without checking it was a known tool.
+    /// `install_all` constrains resolution to `TOOL_SPECS` and reports anything
+    /// unrecognised as [`InstallOutcome::Skipped`] rather than dropping it.
+    pub async fn ensure_tools_installed(&self) {
+        use crate::r3v_code_app_core::bugbounty_install::install_all;
+
+        // Get list of tools used by tasks
+        let tools: HashSet<String> = {
+            let tasks = self.tasks.read().await;
+            tasks.values().map(|t| t.tool.clone()).collect()
+        };
+
+        // Deterministic order: a HashSet iterates in randomized order per
+        // process, which makes the install log unreproducible between runs.
+        let mut requested: Vec<String> = tools.into_iter().collect();
+        requested.sort();
+
+        let mut any_installed = false;
+        for (tool, outcome) in install_all(&requested).await {
+            match outcome {
+                    crate::r3v_code_app_core::bugbounty_install::InstallOutcome::AlreadyPresent { .. } => {}
+                    crate::r3v_code_app_core::bugbounty_install::InstallOutcome::Installed { .. } => {
+                        tracing::info!("Auto-installed tool: {}", tool);
+                        any_installed = true;
+                    }
+                    crate::r3v_code_app_core::bugbounty_install::InstallOutcome::InstalledButNotOnPath { hint, .. } => {
+                        tracing::warn!("Tool {} installed but not on PATH: {}", tool, hint);
+                    }
+                    crate::r3v_code_app_core::bugbounty_install::InstallOutcome::Failed { output } => {
+                        tracing::warn!("Failed to install tool {}: {}", tool, output);
+                    }
+                    crate::r3v_code_app_core::bugbounty_install::InstallOutcome::MissingPrerequisite { needed, hint } => {
+                        tracing::warn!("Cannot install tool {}: missing prerequisite {}, {}", tool, needed, hint);
+                    }
+                    crate::r3v_code_app_core::bugbounty_install::InstallOutcome::Skipped { reason } => {
+                        tracing::debug!("Skipped installing tool {}: {}", tool, reason);
+                    }
+                    crate::r3v_code_app_core::bugbounty_install::InstallOutcome::TimedOut => {
+                        tracing::warn!("Timed out installing tool: {}", tool);
+                    }
+            }
+        }
+        if any_installed {
+            // Resolutions cached before the install may point at a fallback
+            // even though the preferred tool is now available; drop them so
+            // the next `resolve_tool` call re-probes.
+            self.tool_resolution_cache.write().await.clear();
+        }
+    }
+
+    /// Initialize the orchestrator with default tasks for the target.
+    pub async fn initialize(&self) -> Result<()> {
+        self.gap_audit.write().await.plan_surface(&self.target);
+        let target = self.target.clone();
+        let mut tasks = self.tasks.write().await;
+
+        // Phase 1: Reconnaissance
+        tasks.insert(
+            "recon_subfinder".to_string(),
+            BountyTask {
+                id: "recon_subfinder".to_string(),
+                name: "Subdomain Enumeration (subfinder)".to_string(),
+                description: "Passive subdomain enumeration using subfinder".to_string(),
+                tool: "subfinder".to_string(),
+                params: serde_json::json!({"domain": target, "all": true}),
+                phase: BountyPhase::Reconnaissance,
+                completed: false,
+                result: None,
+                dependencies: vec![],
+                priority: 1,
+                estimated_duration: 120,
+                retry_count: 0,
+                max_retries: 3,
+            },
+        );
+
+        tasks.insert(
+            "recon_amass".to_string(),
+            BountyTask {
+                id: "recon_amass".to_string(),
+                name: "Subdomain Enumeration (amass)".to_string(),
+                description: "In-depth subdomain enumeration using amass".to_string(),
+                tool: "amass".to_string(),
+                params: serde_json::json!({"domain": target, "passive": true}),
+                phase: BountyPhase::Reconnaissance,
+                completed: false,
+                result: None,
+                dependencies: vec![],
+                priority: 2,
+                estimated_duration: 300,
+                retry_count: 0,
+                max_retries: 3,
+            },
+        );
+
+        tasks.insert(
+            "recon_assetfinder".to_string(),
+            BountyTask {
+                id: "recon_assetfinder".to_string(),
+                name: "Asset Discovery (assetfinder)".to_string(),
+                description: "Find related domains and subdomains".to_string(),
+                tool: "assetfinder".to_string(),
+                params: serde_json::json!({"domain": target}),
+                phase: BountyPhase::Reconnaissance,
+                completed: false,
+                result: None,
+                dependencies: vec![],
+                priority: 3,
+                estimated_duration: 60,
+                retry_count: 0,
+                max_retries: 3,
+            },
+        );
+
+        tasks.insert(
+            "recon_dnsx".to_string(),
+            BountyTask {
+                id: "recon_dnsx".to_string(),
+                name: "DNS Enumeration (dnsx)".to_string(),
+                description: "DNS record enumeration and resolution".to_string(),
+                tool: "dnsx".to_string(),
+                params: serde_json::json!({"domain": target}),
+                phase: BountyPhase::Reconnaissance,
+                completed: false,
+                result: None,
+                dependencies: vec![],
+                priority: 4,
+                estimated_duration: 60,
+                retry_count: 0,
+                max_retries: 3,
+            },
+        );
+
+        let mut dns_watch = tasks["recon_dnsx"].clone();
+        dns_watch.id = "surface_dns_watch".into();
+        dns_watch.name = "DNS watch over discovered in-scope hosts".into();
+        dns_watch.phase = BountyPhase::AttackSurfaceMapping;
+        dns_watch.dependencies = vec!["recon_subfinder".into(), "recon_amass".into()];
+        tasks.insert(dns_watch.id.clone(), dns_watch);
+
+        // Phase 2: Attack Surface Mapping
+        tasks.insert(
+            "surface_httpx".to_string(),
+            BountyTask {
+                id: "surface_httpx".to_string(),
+                name: "HTTP Probing (httpx)".to_string(),
+                description: "Probe discovered subdomains for live HTTP services".to_string(),
+                tool: "httpx".to_string(),
+                params: serde_json::json!({"targets": [], "title": true, "tech_detect": true, "status_codes": true}),
+                phase: BountyPhase::AttackSurfaceMapping,
+                completed: false,
+                result: None,
+                dependencies: vec!["recon_subfinder".to_string(), "recon_amass".to_string()],
+                priority: 1,
+                estimated_duration: 120,
+                retry_count: 0,
+                max_retries: 3,
+            },
+        );
+
+        tasks.insert(
+            "surface_katana".to_string(),
+            BountyTask {
+                id: "surface_katana".to_string(),
+                name: "Web Crawling (katana)".to_string(),
+                description: "Crawl live hosts to discover URLs and endpoints".to_string(),
+                tool: "katana".to_string(),
+                params: serde_json::json!({"url": [], "depth": 3, "js_crawl": true}),
+                phase: BountyPhase::AttackSurfaceMapping,
+                completed: false,
+                result: None,
+                dependencies: vec!["surface_httpx".to_string()],
+                priority: 2,
+                estimated_duration: 300,
+                retry_count: 0,
+                max_retries: 3,
+            },
+        );
+
+        tasks.insert(
+            "surface_gau".to_string(),
+            BountyTask {
+                id: "surface_gau".to_string(),
+                name: "URL Discovery (gau)".to_string(),
+                description: "Get all URLs from Wayback Machine, Common Crawl, OTX".to_string(),
+                tool: "gau".to_string(),
+                params: serde_json::json!({"domain": target}),
+                phase: BountyPhase::AttackSurfaceMapping,
+                completed: false,
+                result: None,
+                dependencies: vec![],
+                priority: 3,
+                estimated_duration: 120,
+                retry_count: 0,
+                max_retries: 3,
+            },
+        );
+
+        tasks.insert(
+            "surface_waybackurls".to_string(),
+            BountyTask {
+                id: "surface_waybackurls".to_string(),
+                name: "Wayback URLs (waybackurls)".to_string(),
+                description: "Pull URLs from Wayback Machine".to_string(),
+                tool: "waybackurls".to_string(),
+                params: serde_json::json!({"domain": target}),
+                phase: BountyPhase::AttackSurfaceMapping,
+                completed: false,
+                result: None,
+                dependencies: vec![],
+                priority: 4,
+                estimated_duration: 60,
+                retry_count: 0,
+                max_retries: 3,
+            },
+        );
+
+        tasks.insert(
+            "surface_feroxbuster".to_string(),
+            BountyTask {
+                id: "surface_feroxbuster".to_string(),
+                name: "Content Discovery (feroxbuster)".to_string(),
+                description: "Discover hidden directories and files".to_string(),
+                tool: "feroxbuster".to_string(),
+                params: serde_json::json!({"url": [], "recursive": true, "depth": 3}),
+                phase: BountyPhase::AttackSurfaceMapping,
+                completed: false,
+                result: None,
+                dependencies: vec!["surface_httpx".to_string()],
+                priority: 5,
+                estimated_duration: 300,
+                retry_count: 0,
+                max_retries: 3,
+            },
+        );
+
+        // Phase 3: Vulnerability Discovery
+        tasks.insert(
+            "vuln_nuclei".to_string(),
+            BountyTask {
+                id: "vuln_nuclei".to_string(),
+                name: "Template Scanning (nuclei)".to_string(),
+                description: "Scan for known vulnerabilities using nuclei templates".to_string(),
+                tool: "nuclei".to_string(),
+                params: serde_json::json!({"target": [], "severity": "critical,high,medium"}),
+                phase: BountyPhase::VulnerabilityDiscovery,
+                completed: false,
+                result: None,
+                dependencies: vec!["surface_httpx".to_string()],
+                priority: 1,
+                estimated_duration: 300,
+                retry_count: 0,
+                max_retries: 3,
+            },
+        );
+
+        tasks.insert(
+            "vuln_nikto".to_string(),
+            BountyTask {
+                id: "vuln_nikto".to_string(),
+                name: "Web Server Scanning (nikto)".to_string(),
+                description: "Scan for known web server vulnerabilities".to_string(),
+                tool: "nikto".to_string(),
+                params: serde_json::json!({"url": []}),
+                phase: BountyPhase::VulnerabilityDiscovery,
+                completed: false,
+                result: None,
+                dependencies: vec!["surface_httpx".to_string()],
+                priority: 2,
+                estimated_duration: 300,
+                retry_count: 0,
+                max_retries: 3,
+            },
+        );
+
+        tasks.insert(
+            "vuln_dalfox".to_string(),
+            BountyTask {
+                id: "vuln_dalfox".to_string(),
+                name: "XSS Scanning (dalfox)".to_string(),
+                description: "Scan for XSS vulnerabilities".to_string(),
+                tool: "dalfox".to_string(),
+                params: serde_json::json!({"url": []}),
+                phase: BountyPhase::VulnerabilityDiscovery,
+                completed: false,
+                result: None,
+                dependencies: vec!["surface_katana".to_string()],
+                priority: 3,
+                estimated_duration: 300,
+                retry_count: 0,
+                max_retries: 3,
+            },
+        );
+
+        tasks.insert(
+            "vuln_corsy".to_string(),
+            BountyTask {
+                id: "vuln_corsy".to_string(),
+                name: "CORS Scanning (corsy)".to_string(),
+                description: "Scan for CORS misconfigurations".to_string(),
+                tool: "corsy".to_string(),
+                params: serde_json::json!({"url": []}),
+                phase: BountyPhase::VulnerabilityDiscovery,
+                completed: false,
+                result: None,
+                dependencies: vec!["surface_httpx".to_string()],
+                priority: 4,
+                estimated_duration: 120,
+                retry_count: 0,
+                max_retries: 3,
+            },
+        );
+
+        tasks.insert(
+            "vuln_crlfuzz".to_string(),
+            BountyTask {
+                id: "vuln_crlfuzz".to_string(),
+                name: "CRLF Scanning (crlfuzz)".to_string(),
+                description: "Scan for CRLF injection vulnerabilities".to_string(),
+                tool: "crlfuzz".to_string(),
+                params: serde_json::json!({"url": []}),
+                phase: BountyPhase::VulnerabilityDiscovery,
+                completed: false,
+                result: None,
+                dependencies: vec!["surface_httpx".to_string()],
+                priority: 5,
+                estimated_duration: 120,
+                retry_count: 0,
+                max_retries: 3,
+            },
+        );
+
+        // Phase 4: Exploitation
+        tasks.insert(
+            "exploit_sqlmap".to_string(),
+            BountyTask {
+                id: "exploit_sqlmap".to_string(),
+                name: "SQL Injection (sqlmap)".to_string(),
+                description: "Test for SQL injection vulnerabilities".to_string(),
+                tool: "sqlmap".to_string(),
+                params: serde_json::json!({"url": [], "batch": true, "level": 2, "risk": 2}),
+                phase: BountyPhase::Exploitation,
+                completed: false,
+                result: None,
+                dependencies: vec!["surface_katana".to_string()],
+                priority: 1,
+                estimated_duration: 600,
+                retry_count: 0,
+                max_retries: 3,
+            },
+        );
+
+        tasks.insert(
+            "exploit_gobuster".to_string(),
+            BountyTask {
+                id: "exploit_gobuster".to_string(),
+                name: "Directory Bruteforce (gobuster)".to_string(),
+                description: "Brute force directories and files".to_string(),
+                tool: "gobuster".to_string(),
+                params: serde_json::json!({"url": [], "mode": "dir"}),
+                phase: BountyPhase::Exploitation,
+                completed: false,
+                result: None,
+                dependencies: vec!["surface_httpx".to_string()],
+                priority: 2,
+                estimated_duration: 300,
+                retry_count: 0,
+                max_retries: 3,
+            },
+        );
+
+        // --- coverage expansion -------------------------------------------
+        //
+        // Breadth is only safe once findings have to survive the evidence
+        // gate: a wider sweep now produces verifiable results or nothing,
+        // rather than multiplying unverifiable speculation. These tasks widen
+        // *evidence* coverage — more endpoints, more parameters, and the
+        // auth-state matrix that the baseline differential depends on.
+
+        tasks.insert(
+            "surface_ffuf_params".to_string(),
+            BountyTask {
+                id: "surface_ffuf_params".to_string(),
+                name: "Parameter Discovery (ffuf)".to_string(),
+                description: "Enumerate query parameters on discovered endpoints"
+                    .to_string(),
+                tool: "ffuf".to_string(),
+                params: serde_json::json!({"url": [], "matcher": {"status": [200, 301, 302, 403, 500]}}),
+                phase: BountyPhase::AttackSurfaceMapping,
+                completed: false,
+                result: None,
+                dependencies: vec!["surface_katana".to_string()],
+                priority: 6,
+                estimated_duration: 600,
+                retry_count: 0,
+                max_retries: 2,
+            },
+        );
+
+        tasks.insert(
+            "exploit_ffuf_fuzz".to_string(),
+            BountyTask {
+                id: "exploit_ffuf_fuzz".to_string(),
+                name: "Parameter Fuzzing (ffuf)".to_string(),
+                description: "Fuzz discovered parameters for injection and traversal"
+                    .to_string(),
+                tool: "ffuf".to_string(),
+                params: serde_json::json!({"url": [], "matcher": {"status": [200, 500]}, "sizes": true}),
+                phase: BountyPhase::Exploitation,
+                completed: false,
+                result: None,
+                dependencies: vec!["surface_ffuf_params".to_string()],
+                priority: 3,
+                estimated_duration: 900,
+                retry_count: 0,
+                max_retries: 2,
+            },
+        );
+
+        tasks.insert(
+            "matrix_auth_states".to_string(),
+            BountyTask {
+                id: "matrix_auth_states".to_string(),
+                name: "Auth-state Baseline Matrix".to_string(),
+                description: "Capture each sensitive endpoint unauthenticated, \
+                              as a low-privilege user, and as an administrator, \
+                              to establish the baseline the differential check needs"
+                    .to_string(),
+                tool: "httpx".to_string(),
+                params: serde_json::json!({"url": [], "status_codes": true, "auth_matrix": true}),
+                phase: BountyPhase::VulnerabilityDiscovery,
+                completed: false,
+                result: None,
+                dependencies: vec!["surface_httpx".to_string()],
+                priority: 6,
+                estimated_duration: 180,
+                retry_count: 0,
+                max_retries: 2,
+            },
+        );
+
+        tasks.insert(
+            "surface_gospider".to_string(),
+            BountyTask {
+                id: "surface_gospider".to_string(),
+                name: "Crawling with JS endpoints (gospider)".to_string(),
+                description: "Crawl for endpoints missed by static crawling".to_string(),
+                tool: "gospider".to_string(),
+                params: serde_json::json!({"url": [], "js": true, "sitemap": true}),
+                phase: BountyPhase::AttackSurfaceMapping,
+                completed: false,
+                result: None,
+                dependencies: vec!["surface_httpx".to_string()],
+                priority: 7,
+                estimated_duration: 300,
+                retry_count: 0,
+                max_retries: 2,
+            },
+        );
+
+        Ok(())
+    }
+
+    /// Get all tasks for a specific phase.
+    pub async fn get_tasks_for_phase(&self, phase: BountyPhase) -> Vec<BountyTask> {
+        let tasks = self.tasks.read().await;
+        let mut phase_tasks: Vec<_> = tasks
+            .values()
+            .filter(|t| t.phase == phase)
+            .cloned()
+            .collect();
+        phase_tasks.sort_by(|a, b| a.priority.cmp(&b.priority).then_with(|| a.id.cmp(&b.id)));
+        phase_tasks
+    }
+
+    /// Get all pending tasks.
+    pub async fn get_pending_tasks(&self) -> Vec<BountyTask> {
+        let tasks = self.tasks.read().await;
+        tasks.values().filter(|t| !t.completed).cloned().collect()
+    }
+
+    /// Get all completed tasks.
+    pub async fn get_completed_tasks(&self) -> Vec<BountyTask> {
+        let tasks = self.tasks.read().await;
+        tasks.values().filter(|t| t.completed).cloned().collect()
+    }
+
+    // ---------------------------------------------------------------------
+    // Result accumulation
+    //
+    // `get_summary` reports counts from these five collections, but nothing
+    // ever wrote to them: they were constructed empty and only ever read, so
+    // every summary reported 0 subdomains / 0 URLs / 0 findings no matter how
+    // much recon had actually run. The collectors below are fed from
+    // `complete_task`, which is the single point where a successful task
+    // result lands.
+    // ---------------------------------------------------------------------
+
+    /// Record one discovered subdomain. Returns `true` if it was new.
+    pub async fn record_subdomain(&self, subdomain: impl Into<String>) -> bool {
+        let subdomain = subdomain.into().trim().to_ascii_lowercase();
+        if subdomain.is_empty() {
+            return false;
+        }
+        self.intelligence
+            .write()
+            .await
+            .discover(&subdomain, "inventory");
+        self.subdomains.write().await.insert(subdomain)
+    }
+
+    /// Record one discovered URL. Returns `true` if it was new.
+    pub async fn record_url(&self, url: impl Into<String>) -> bool {
+        let url = url.into().trim().to_string();
+        if url.is_empty() {
+            return false;
+        }
+        self.intelligence.write().await.discover(&url, "inventory");
+        self.urls.write().await.insert(url)
+    }
+
+    /// Record an open port. Returns `true` if it was new.
+    pub async fn record_port(&self, port: u16) -> bool {
+        self.ports.write().await.insert(port)
+    }
+
+    /// Record a service, e.g. `("example.com:443", "nginx")`. Returns `true` if new.
+    pub async fn record_service(
+        &self,
+        host: impl Into<String>,
+        service: impl Into<String>,
+    ) -> bool {
+        // `HashMap::insert` returns the *previous* value, so `is_none()` is
+        // what "this was new" means.
+        self.services
+            .write()
+            .await
+            .insert(host.into(), service.into())
+            .is_none()
+    }
+
+    /// Record a vulnerability keyed by its identifier. Returns `true` if new.
+    pub async fn record_vulnerability(
+        &self,
+        id: impl Into<String>,
+        detail: impl Into<String>,
+    ) -> bool {
+        self.vulnerabilities
+            .write()
+            .await
+            .insert(id.into(), detail.into())
+            .is_none()
+    }
+
+    /// Parse a finished tool's stdout into the accumulators.
+    ///
+    /// The recon tools all emit newline-delimited results, so this is a
+    /// line-oriented ingest rather than a structured parse. Unrecognised and
+    /// non-parseable lines are ignored: a summary that under-reports is better
+    /// than one that fills up with usage banners and error text.
+    pub async fn ingest_tool_output(&self, tool: &str, output: &str) {
+        let tool = tool.to_ascii_lowercase();
+        for raw in output.lines() {
+            let line = raw.trim();
+            if line.is_empty() || line.starts_with("[coverage]") {
+                continue;
+            }
+            // Skip anything that is obviously not a result.
+            if line.starts_with('[') && line.contains("INF]") {
+                continue;
+            }
+            let candidate = line.split_whitespace().next().unwrap_or_default();
+            if is_hostname(candidate)
+                || candidate.starts_with("http://")
+                || candidate.starts_with("https://")
+            {
+                self.intelligence.write().await.discover(candidate, &tool);
+            }
+            match tool.as_str() {
+                "subfinder" => {
+                    if is_hostname(line) {
+                        self.record_subdomain(line).await;
+                    }
+                }
+                "assetfinder" => {
+                    if is_hostname(line) {
+                        self.record_subdomain(line).await;
+                    }
+                }
+                "amass" => {
+                    // amass emits indented subdomains under section headers.
+                    if is_hostname(line) {
+                        self.record_subdomain(line).await;
+                    }
+                }
+                "gau" | "waybackurls" | "katana" | "hakrawler" | "gospider" | "gospiderx"
+                | "urls" => {
+                    if line.starts_with("http://") || line.starts_with("https://") {
+                        self.record_url(line).await;
+                    }
+                }
+                "httpx" | "httprobe" | "unfurl" => {
+                    // httpx emits real URLs; a bare `host:port` line still
+                    // yields the port and service, but must not be recorded in
+                    // `urls`, which is meant to hold URLs.
+                    if line.starts_with("http://") || line.starts_with("https://") {
+                        self.record_url(line).await;
+                    }
+                    if let Some((host, port)) = split_host_port(line) {
+                        self.record_port(port).await;
+                        self.record_service(host, "http").await;
+                    } else if is_hostname(line) {
+                        self.record_subdomain(line).await;
+                    }
+                }
+                "naabu" | "nmap" => {
+                    if let Some(port) = parse_port(line) {
+                        self.record_port(port).await;
+                    }
+                }
+                "nuclei" | "nikto" | "sqlmap" | "dalfox" | "corsy" | "crlfuzz" => {
+                    if is_vulnerability_line(line) {
+                        use sha2::{Digest, Sha256};
+                        // Content identity is stable across retries and parallel
+                        // completions; a collection length is neither.
+                        let digest = format!("{:x}", Sha256::digest(line.as_bytes()));
+                        // Scanner signals become discovered leads, never validated findings.
+                        if let Some(target) = line.split_whitespace().find(|part| {
+                            part.starts_with("https://") || part.starts_with("http://")
+                        }) {
+                            let mut intelligence = self.intelligence.write().await;
+                            if let Some(asset) = intelligence.discover(target, &tool) {
+                                let _ = intelligence.propose(
+                                    &asset,
+                                    "scanner_signal",
+                                    &format!(
+                                        "Independent verification required for {tool}:{digest}"
+                                    ),
+                                );
+                            }
+                        }
+                        self.record_vulnerability(
+                            format!("{tool}:{digest}"),
+                            crate::r3v_code_core::util::truncate_str(line, 300).to_string(),
+                        )
+                        .await;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Record one executor attempt, superseding any earlier attempt of the same
+    /// task on the same target.
+    ///
+    /// A retry produces a fresh audit for an existing `(target, task_id)` pair.
+    /// Keeping the older record alongside it would report the hunt as
+    /// `CoverageIncomplete` forever, because [`TaskCoverage::is_partial`] scans
+    /// every historical attempt: `stop_decision` and the dashboard would both
+    /// keep surfacing a gap that the successful retry had already closed. Only
+    /// the latest attempt describes the current coverage state, so the older
+    /// ones are replaced rather than accumulated.
+    pub async fn record_attempt(&self, coverage: TaskCoverage) {
+        let mut attempts = self.execution_coverage.write().await;
+        let superseded: Vec<usize> = attempts
+            .iter()
+            .enumerate()
+            .filter(|(_, prior)| {
+                prior.target == coverage.target && prior.task_id == coverage.task_id
+            })
+            .map(|(index, _)| index)
+            .collect();
+        for index in superseded.into_iter().rev() {
+            attempts.remove(index);
+        }
+        attempts.push(coverage);
+    }
+
+    /// Mark a task as completed and fold its output into the accumulators.
+    pub async fn complete_task(&self, task_id: &str, result: String) -> Result<()> {
+        // The `write` guard is released before ingesting: `ingest_tool_output`
+        // takes read locks on the accumulators, and holding this one across
+        // those awaits would serialise every completion behind the slowest
+        // parse.
+        // Validate the id and set both fields under a single write guard, then
+        // release it before ingesting: `ingest_tool_output` takes read locks on
+        // the accumulators, and holding the tasks lock across those awaits would
+        // serialise every completion behind the slowest parse. `result` is
+        // cloned for storage so the original stays owned here.
+        let tool = {
+            let mut tasks = self.tasks.write().await;
+            let task = tasks.get_mut(task_id).ok_or_else(|| {
+                anyhow::Error::new(BountyError::prerequisite_not_met(
+                    task_id,
+                    "unknown task: it was never registered or has been removed",
+                ))
+            })?;
+            task.completed = true;
+            task.result = Some(result.clone());
+            // A task that eventually succeeded has no outstanding retry debt.
+            // Leaving the counter at the limit would make the run report an
+            // exhausted budget it did not actually spend.
+            task.retry_count = 0;
+            task.tool.clone()
+        };
+        self.ingest_tool_output(&tool, &result).await;
+        Ok(())
+    }
+
+    /// Record the output of a task whose coverage is *incomplete*.
+    ///
+    /// The observations are ingested exactly like a completion (dependents
+    /// and later phases still learn from the calls that did run), but the
+    /// task is deliberately NOT marked completed: it must not satisfy
+    /// dependencies, and a resumed run re-executes it so the deferred and
+    /// failed inputs are actually attempted. Before this existed, a task
+    /// with any successful call completed unconditionally, so a fan-out
+    /// that tested 3 of 40 inputs unlocked its dependents and was skipped
+    /// forever on resume.
+    pub async fn record_partial_task(&self, task_id: &str, result: String) -> Result<()> {
+        let tool = {
+            let mut tasks = self.tasks.write().await;
+            let task = tasks.get_mut(task_id).ok_or_else(|| {
+                anyhow::Error::new(BountyError::prerequisite_not_met(
+                    task_id,
+                    "unknown task: it was never registered or has been removed",
+                ))
+            })?;
+            task.result = Some(result.clone());
+            task.tool.clone()
+        };
+        self.ingest_tool_output(&tool, &result).await;
+        Ok(())
+    }
+
+    /// Re-queue the tasks whose coverage journals are incomplete, so a
+    /// resumed run actually re-runs them instead of reporting the same
+    /// gap forever.
+    ///
+    /// Candidates are the tasks whose latest journaled attempt
+    /// [`TaskCoverage::is_partial`] — interrupted, failed or deferred
+    /// inputs, omitted lines, truncated output. A candidate that is
+    /// already incomplete stays incomplete; a candidate that completed
+    /// despite a partial journal is reset (`completed = false`, result
+    /// and retry budget cleared) so the phase loop re-runs it whole:
+    /// per-input resume is not possible — the executor hydrates the
+    /// full input set — so whole-task retest is the unit. A fresh
+    /// attempt supersedes the partial journal via `record_attempt`.
+    ///
+    /// A candidate is skipped when a follow-up task already covers it:
+    /// an existing `followup_*` task that lists the candidate as a
+    /// dependency, or whose `derived_from` finding names the
+    /// candidate's vuln class. Cross-actor authorization gaps are NOT
+    /// retest candidates here — `plan_followup_tasks` already spawns
+    /// the peer-actor retest for those.
+    ///
+    /// Returns the ids that were (re-)queued.
+    pub async fn retest_incomplete_tasks(&self) -> Vec<String> {
+        let partial_tasks: std::collections::HashSet<String> = {
+            let coverage = self.execution_coverage.read().await;
+            coverage
+                .iter()
+                .filter(|attempt| attempt.is_partial())
+                .map(|attempt| attempt.task_id.clone())
+                .collect()
+        };
+        if partial_tasks.is_empty() {
+            return Vec::new();
+        }
+        // Snapshot the follow-ups before taking the tasks write lock:
+        // (dependencies, derived_from finding id) per follow-up task.
+        let followups: Vec<(Vec<String>, Option<String>)> = {
+            let tasks = self.tasks.read().await;
+            tasks
+                .values()
+                .filter(|task| task.id.starts_with("followup_"))
+                .map(|task| {
+                    (
+                        task.dependencies.clone(),
+                        task.params
+                            .get("derived_from")
+                            .and_then(serde_json::Value::as_str)
+                            .map(str::to_string),
+                    )
+                })
+                .collect()
+        };
+        let vulns = self.vulnerabilities.read().await;
+        let mut tasks = self.tasks.write().await;
+        let mut requeued = Vec::new();
+        for task_id in &partial_tasks {
+            let Some(task) = tasks.get_mut(task_id) else {
+                continue;
+            };
+            let class = vuln_class_for_task(task_id);
+            let covered = followups.iter().any(|(dependencies, derived_from)| {
+                dependencies.iter().any(|dep| dep == task_id)
+                    || derived_from.as_ref().is_some_and(|derived| {
+                        class.as_ref().is_some_and(|class| {
+                            let haystack = vulns
+                                .get(derived)
+                                .cloned()
+                                .unwrap_or_else(|| derived.clone());
+                            haystack.to_lowercase().contains(class.as_str())
+                        })
+                    })
+            });
+            if covered {
+                continue;
+            }
+            task.completed = false;
+            task.result = None;
+            task.retry_count = 0;
+            requeued.push(task_id.clone());
+        }
+        requeued.sort();
+        requeued
+    }
+
+    /// Get the current phase.
+    pub async fn get_current_phase(&self) -> BountyPhase {
+        *self.current_phase.read().await
+    }
+
+    /// Advance to the next phase.
+    pub async fn advance_phase(&self) -> Result<()> {
+        let mut phase = self.current_phase.write().await;
+        if let Some(next) = phase.next() {
+            *phase = next;
+        }
+        Ok(())
+    }
+
+    /// Get a summary of the orchestrator state.
+    ///
+    /// Takes all six read locks concurrently via `tokio::join!` rather than
+    /// awaiting them one at a time; a sequential chain would hold each
+    /// guard across the wait for the next.
+    pub async fn get_summary(&self) -> OrchestratorSummary {
+        let (
+            tasks,
+            subdomains,
+            urls,
+            vulnerabilities,
+            verified,
+            ports,
+            services,
+            current_phase,
+            exchanges,
+        ) = tokio::join!(
+            self.tasks.read(),
+            self.subdomains.read(),
+            self.urls.read(),
+            self.vulnerabilities.read(),
+            self.verified_findings.read(),
+            self.ports.read(),
+            self.services.read(),
+            self.current_phase.read(),
+            self.observed_exchanges.read(),
+        );
+        let current_phase = *current_phase;
+        let coverage = self.execution_coverage.read().await;
+        let partial_task_attempts = coverage
+            .iter()
+            .filter(|attempt| attempt.is_partial())
+            .count();
+        let deferred_tool_calls = coverage
+            .iter()
+            .map(|attempt| attempt.deferred_input_indices.len())
+            .sum();
+
+        let total_tasks = tasks.len();
+        let completed_tasks = tasks.values().filter(|t| t.completed).count();
+        let pending_tasks = total_tasks - completed_tasks;
+
+        OrchestratorSummary {
+            target: self.target.clone(),
+            current_phase,
+            total_tasks,
+            completed_tasks,
+            pending_tasks,
+            subdomains_found: subdomains.len(),
+            urls_found: urls.len(),
+            vulnerabilities_found: vulnerabilities.len(),
+            verified_findings_found: verified.len(),
+            exchanges_observed: exchanges.len(),
+            ports_found: ports.len(),
+            services_found: services.len(),
+            partial_task_attempts,
+            deferred_tool_calls,
+        }
+    }
+
+    /// Decide whether the hunt should continue, and say why.
+    ///
+    /// This replaces stopping on a timer. The decision comes from state, not
+    /// elapsed time:
+    ///
+    /// * runnable surface remains -> `Continue`
+    /// * tasks remain but none can run -> `Blocked`
+    /// * nothing remains and the last stretch yielded nothing new ->
+    ///   `NoNewSignal`
+    /// * nothing remains -> `SurfaceExhausted`
+    ///
+    /// `dried_up_turns` counts consecutive completed turns that produced no
+    /// new subdomains, URLs, exchanges or candidates.
+    ///
+    /// Note the ordering: `NoNewSignal` is only reachable once the surface is
+    /// actually gone. An early dry patch while work is still runnable reports
+    /// `Continue`, so "no new signal" can never be used to give up early — which
+    /// is the failure mode this is meant to replace.
+    pub async fn stop_decision(&self, dried_up_turns: u32) -> StopReason {
+        let pending = {
+            let tasks = self.tasks.read().await;
+            tasks.values().filter(|t| !t.completed).count()
+        };
+        if pending == 0 {
+            // An exhausted scanner queue cannot silently close unresolved
+            // investigations. Preserve an explicit disposition for the operator.
+            {
+                use crate::r3v_code_security_core::investigation::InvestigationStatus;
+                let intelligence = self.intelligence.read().await;
+                let mut has_blocked = false;
+                for lead in intelligence.leads().values() {
+                    match lead.status {
+                        InvestigationStatus::Discovered
+                        | InvestigationStatus::Hypothesized
+                        | InvestigationStatus::Investigating
+                        | InvestigationStatus::Supported
+                        | InvestigationStatus::Inconclusive => {
+                            return StopReason::CoverageIncomplete;
+                        }
+                        InvestigationStatus::Blocked | InvestigationStatus::Paused => {
+                            has_blocked = true;
+                        }
+                        InvestigationStatus::Validated | InvestigationStatus::Rejected => {}
+                    }
+                }
+                if has_blocked {
+                    return StopReason::Blocked;
+                }
+            }
+            if self
+                .execution_coverage
+                .read()
+                .await
+                .iter()
+                .any(TaskCoverage::is_partial)
+            {
+                return StopReason::CoverageIncomplete;
+            }
+            return if dried_up_turns >= NO_SIGNAL_TURN_LIMIT {
+                StopReason::NoNewSignal
+            } else {
+                StopReason::SurfaceExhausted
+            };
+        }
+
+        if self.get_ready_tasks().await.is_empty() {
+            return StopReason::Blocked;
+        }
+        // There is runnable surface: keep going while it exists.
+        StopReason::Continue
+    }
+
+    /// A coverage dashboard for the operator.
+    ///
+    /// This is the single place "untested" is distinguished from "secure".
+    /// The task graph bounds *execution*; it does not establish that every
+    /// discovered surface was exercised. Surfaces that were never reached are
+    /// reported as gaps, never as a clean result.
+    ///
+    /// Generate follow-up tasks from what the hunt has already found.
+    ///
+    /// Until now the task graph was fixed at `initialize()` time: a
+    /// confirmed IDOR changed nothing about what ran next. This closes
+    /// that loop with an explicit, auditable rule table — a finding whose
+    /// id/detail names a class spawns the sibling-class probe that class
+    /// implies (IDOR -> cross-actor authz retest as the *peer* actor,
+    /// which also feeds per-actor coverage; XSS -> deep dalfox pass;
+    /// SQLi -> sqlmap; SSRF -> nuclei SSRF templates). Rules are
+    /// keyword-matched against the recorded id+detail, generated ids are
+    /// deterministic, and existing ids are never duplicated, so calling
+    /// this after every discovery wave is safe.
+    pub async fn plan_followup_tasks(&self) -> Vec<BountyTask> {
+        const RULES: &[(&[&str], &str, &str, &str)] = &[
+            (
+                &["idor", "bola", "broken access"],
+                "authz_cross_actor",
+                "httpx",
+                "Cross-actor authorization retest (BFLA/tenant sibling of an object-level finding)",
+            ),
+            (
+                &["xss", "cross-site scripting"],
+                "xss_deep",
+                "dalfox",
+                "Deep XSS pass on the surface that produced a scripting finding",
+            ),
+            (
+                &["sqli", "sql injection"],
+                "sqli_deep",
+                "sqlmap",
+                "Deep SQL injection pass on the surface that produced an injection finding",
+            ),
+            (
+                &["ssrf", "server-side request"],
+                "ssrf_templates",
+                "nuclei",
+                "SSRF template sweep after a server-side request finding",
+            ),
+        ];
+        let vulns = self.vulnerabilities.read().await;
+        // Follow-up sources: recorded findings, plus hypotheses the
+        // lifecycle has promoted (supported, confirmed, verification
+        // complete) whose class no finding covers yet — a promoted
+        // hypothesis earns the same deep-pass follow-ups a finding
+        // would, with its lineage pointing at the hypothesis.
+        let promoted: Vec<(String, String)> = {
+            let set = self.hypothesis_set.read().await;
+            set.promotion_candidates()
+                .iter()
+                .map(|h| (format!("hypothesis_{}", h.id), h.description.clone()))
+                .collect()
+        };
+        let mut sources: Vec<(String, String)> = vulns
+            .iter()
+            .map(|(id, detail)| (id.clone(), detail.clone()))
+            .collect();
+        for (id, detail) in promoted {
+            let class = id.trim_start_matches("hypothesis_").to_lowercase();
+            if !sources
+                .iter()
+                .any(|(existing, _)| existing.to_lowercase().contains(&class))
+            {
+                sources.push((id, detail));
+            }
+        }
+        if sources.is_empty() {
+            return Vec::new();
+        }
+        drop(vulns);
+        let mut tasks = self.tasks.write().await;
+        let mut created = Vec::new();
+        for (vuln_id, detail) in sources.iter() {
+            let haystack = format!("{vuln_id} {detail}").to_lowercase();
+            for (keywords, rule_id, tool, rationale) in RULES {
+                if !keywords.iter().any(|k| haystack.contains(k)) {
+                    continue;
+                }
+                let slug: String = vuln_id
+                    .chars()
+                    .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+                    .collect();
+                let id = format!("followup_{rule_id}_{slug}");
+                if tasks.contains_key(&id) {
+                    continue;
+                }
+                let dependency = tasks
+                    .keys()
+                    .find(|existing| {
+                        existing.as_str() != id
+                            && keywords.iter().any(|k| existing.to_lowercase().contains(k))
+                    })
+                    .cloned();
+                // Structured lineage: every generated task names the
+                // finding and rule that spawned it, so the exploration
+                // graph can be walked backwards from any follow-up to
+                // the evidence that justified it.
+                let params = if *rule_id == "authz_cross_actor" {
+                    serde_json::json!({
+                        "url": [],
+                        "auth_matrix": true,
+                        "actor": "peer",
+                        "derived_from": vuln_id,
+                        "rule_id": rule_id,
+                    })
+                } else {
+                    serde_json::json!({
+                        "url": [],
+                        "derived_from": vuln_id,
+                        "rule_id": rule_id,
+                    })
+                };
+                let task = BountyTask {
+                    id: id.clone(),
+                    name: format!("Follow-up: {rationale}"),
+                    description: format!(
+                        "Generated by plan_followup_tasks from finding '{vuln_id}': {rationale}."
+                    ),
+                    tool: tool.to_string(),
+                    params,
+                    phase: BountyPhase::Exploitation,
+                    completed: false,
+                    result: None,
+                    dependencies: dependency.into_iter().collect(),
+                    priority: 45,
+                    estimated_duration: 120,
+                    retry_count: 0,
+                    max_retries: 1,
+                };
+                tasks.insert(id, task.clone());
+                created.push(task);
+            }
+        }
+        created
+    }
+
+    /// Record one wave of outcomes into the per-tool learning stats.
+    ///
+    /// An outcome is *useful evidence* when the task's coverage audit shows
+    /// at least one successful, non-partial call; for executors that do not
+    /// record coverage, a non-empty successful result counts instead. Cost
+    /// is the task's estimated duration, so the stats reflect effort spent.
+    pub async fn record_task_outcomes(&self, results: &[(String, Result<String>)]) {
+        if results.is_empty() {
+            return;
+        }
+        let tasks = self.tasks.read().await;
+        let coverage = self.execution_coverage.read().await;
+        let mut outcomes = self.tool_outcomes.write().await;
+        let mut hypothesis_updates: Vec<(String, bool, String)> = Vec::new();
+        let mut cycle_feed: Vec<(String, String, bool, bool, f32, String)> = Vec::new();
+        for (id, result) in results {
+            let Some(task) = tasks.get(id) else { continue };
+            let audited = coverage.iter().rev().find(|a| &a.task_id == id);
+            let useful_evidence = match audited {
+                Some(audit) => audit.successful_calls > 0 && !audit.is_partial(),
+                None => result.as_ref().is_ok_and(|out| !out.trim().is_empty()),
+            };
+            outcomes.entry(task.tool.clone()).or_default().record(
+                result.is_ok(),
+                useful_evidence,
+                task.estimated_duration,
+                if useful_evidence { 1.0 } else { 0.1 },
+            );
+            // The adaptive cycle eats the same outcome: one observation
+            // (tool output truncated to 512 chars — the cycle hashes
+            // content, so unbounded output would bloat its evidence
+            // graph) plus the per-task outcome record, with the same
+            // useful-evidence/info-gain convention as the learning
+            // stats. Collected here and fed after the guards drop so
+            // the cycle lock never nests inside the task/coverage
+            // locks.
+            let outcome_text: String = match result {
+                Ok(out) => out.chars().take(512).collect(),
+                Err(err) => format!("{err}").chars().take(512).collect(),
+            };
+            cycle_feed.push((
+                id.clone(),
+                task.tool.clone(),
+                result.is_ok(),
+                useful_evidence,
+                if useful_evidence { 1.0 } else { 0.1 },
+                outcome_text,
+            ));
+            if let Some(class) = vuln_class_for_task(id) {
+                hypothesis_updates.push((class, useful_evidence, task.tool.clone()));
+            }
+        }
+        drop(outcomes);
+        drop(coverage);
+        drop(tasks);
+        if !cycle_feed.is_empty() {
+            let mut cycle = self.cycle.write().await;
+            for (id, tool, success, useful_evidence, info_gain, text) in cycle_feed {
+                cycle.observe(tool, text.clone(), None);
+                cycle.record_outcome(id, success, useful_evidence, info_gain, text);
+            }
+        }
+        // Feed the same outcomes into the hypothesis lifecycle: useful
+        // evidence supports the class hypothesis; an outcome without it
+        // is a recorded negative on the tool's dimension, so repeated
+        // empty passes accumulate toward the hypothesis's own kill and
+        // insufficiency rules instead of evaporating with the wave.
+        if !hypothesis_updates.is_empty() {
+            let mut set = self.hypothesis_set.write().await;
+            for (class, useful_evidence, tool) in hypothesis_updates {
+                let Some(hypothesis) = set.get_mut(&class) else {
+                    continue;
+                };
+                if useful_evidence {
+                    hypothesis.add_evidence(HypothesisEvidence {
+                        id: format!("{class}-evidence-{}", hypothesis.evidence.len()),
+                        description: format!("Task outcome produced useful evidence via {tool}"),
+                        evidence_type: EvidenceType::ToolOutput,
+                        data: String::new(),
+                        supports_hypothesis: Some(true),
+                        collected_by: Some(tool),
+                        timestamp: chrono::Utc::now().to_rfc3339(),
+                    });
+                } else {
+                    let _ =
+                        hypothesis.record_negative("task completed without useful evidence", &tool);
+                }
+            }
+        }
+    }
+
+    /// Recompute pending task priorities from per-tool outcome history.
+    ///
+    /// The adjustment is deliberately small and bounded (at most 2 bands)
+    /// so the hand-set phase order stays recognisable: a tool that keeps
+    /// producing evidence pulls its pending tasks earlier; a tool whose
+    /// calls mostly fail pushes its tasks later instead of burning the
+    /// same budget every wave. Tasks need at least two recorded outcomes
+    /// for their tool before they move — one lucky or unlucky run is not
+    /// a trend. Recomputed from `base_priorities` every call, so waves
+    /// cannot compound the adjustment.
+    pub async fn adapt_pending_priorities(&self) {
+        let outcomes = self.tool_outcomes.read().await;
+        if outcomes.is_empty() {
+            return;
+        }
+        let mut bases = self.base_priorities.write().await;
+        let mut tasks = self.tasks.write().await;
+        for task in tasks.values_mut() {
+            let base = *bases.entry(task.id.clone()).or_insert(task.priority);
+            if task.completed {
+                continue;
+            }
+            let Some(stats) = outcomes.get(&task.tool) else {
+                continue;
+            };
+            if stats.executions < 2 {
+                continue;
+            }
+            let adjustment: i64 = if stats.evidence_rate() >= 0.5 {
+                -2
+            } else if stats.success_rate() < 0.34 {
+                2
+            } else if stats.success_rate() >= 0.75 {
+                -1
+            } else {
+                0
+            };
+            task.priority = (i64::from(base) + adjustment).clamp(0, i64::from(base) + 4) as u32;
+        }
+    }
+
+    /// Snapshot of per-tool outcome stats (for reports and tests).
+    pub async fn tool_outcomes_snapshot(
+        &self,
+    ) -> HashMap<String, crate::r3v_code_security_core::ActionOutcomeStats> {
+        self.tool_outcomes.read().await.clone()
+    }
+
+    /// Snapshot of the adaptive cycle's live state: evidence ingested,
+    /// trajectory steps recorded and the last action the cycle recorded
+    /// an outcome for. The cycle is fed by `record_task_outcomes`
+    /// every wave; this is how its ranking and stopping judgement
+    /// become observable instead of running on an empty history.
+    pub async fn cycle_snapshot(&self) -> crate::r3v_code_security_core::AdaptiveSnapshot {
+        self.cycle.read().await.snapshot()
+    }
+
+    /// The universe of vuln classes is the *planned task graph*, not the set of
+    /// attempts that happened to run. Deriving it from `execution_coverage` made
+    /// `untested_classes` vacuous by construction: a task that never ran has no
+    /// attempt, so it never entered the universe, so it could never be reported
+    /// as untested. A phase whose tools were all missing therefore produced a
+    /// dashboard reading "nothing untested" — the exact silent-clean-target
+    /// result the module docstring promises to prevent. `tasks` is the right
+    /// source because it is populated by `initialize()` (or restored on resume)
+    /// and contains work that was planned and never executed.
+    pub async fn coverage_dashboard(&self) -> CoverageDashboard {
+        let (subdomains, urls, tasks, services) = tokio::join!(
+            self.subdomains.read(),
+            self.urls.read(),
+            self.tasks.read(),
+            self.services.read(),
+        );
+        let attempts = self.execution_coverage.read().await;
+
+        let mut tracker = CoverageTracker::new();
+        tracker.set_discovered_endpoints(subdomains.len() + urls.len());
+
+        // One record per (call, endpoint) the attempt actually made. This
+        // loop used to emit a single record per attempt with the hunt
+        // target as the "endpoint", the tool name as the "method", and
+        // the task id as the "vuln class" — bookkeeping wearing the
+        // clothes of coverage, so per-endpoint and per-class questions
+        // were unanswerable. Attempts now carry their hydrated endpoints
+        // (`input_endpoints`), the class is mapped from the task, the
+        // timestamp is the attempt's real finish time, and confidence is
+        // per call: a failed call proves nothing (0.0), a call inside a
+        // partial attempt is weaker than a clean full pass.
+        for attempt in attempts.iter() {
+            let vuln_class =
+                vuln_class_for_task(&attempt.task_id).unwrap_or_else(|| attempt.task_id.clone());
+            let skill_used = tasks
+                .get(&attempt.task_id)
+                .and_then(|t| t.params.get("skill"))
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string);
+            let notes = attempt.is_partial().then(|| {
+                format!(
+                    "stop_reason={}; deferred={}; failed={}",
+                    attempt.stop_reason,
+                    attempt.deferred_input_indices.len(),
+                    attempt.failed_input_indices.len()
+                )
+            });
+            // Legacy attempts (recorded before endpoints were journaled)
+            // still produce one record against the aggregate target.
+            let calls: Vec<Vec<String>> = if attempt.input_endpoints.is_empty() {
+                vec![vec![attempt.target.clone()]]
+            } else {
+                attempt.input_endpoints.clone()
+            };
+            for (call_idx, endpoints) in calls.iter().enumerate() {
+                if call_idx >= attempt.inputs_attempted {
+                    break;
+                }
+                let failed = attempt.failed_input_indices.contains(&call_idx)
+                    || attempt.in_flight_input_index == Some(call_idx);
+                let result = if failed {
+                    coverage::TestResult::Error
+                } else {
+                    coverage::TestResult::NoVulnerability
+                };
+                let confidence = if failed {
+                    0.0
+                } else if attempt.is_partial() {
+                    0.4
+                } else {
+                    0.8
+                };
+                for endpoint in endpoints {
+                    let method =
+                        if endpoint.starts_with("http://") || endpoint.starts_with("https://") {
+                            if attempt.tool == "sqlmap" {
+                                "GET/POST"
+                            } else {
+                                "GET"
+                            }
+                        } else {
+                            "n/a"
+                        };
+                    tracker.record_test(coverage::TestRecord {
+                        endpoint: endpoint.clone(),
+                        method: method.to_string(),
+                        vuln_class: vuln_class.clone(),
+                        result: result.clone(),
+                        confidence,
+                        agent: None,
+                        actor: attempt.actor.clone(),
+                        skill_used: skill_used.clone(),
+                        timestamp: attempt.finished_at.clone().unwrap_or_default(),
+                        notes: notes.clone(),
+                    });
+                }
+            }
+        }
+
+        // Technology coverage: for each discovered service, the classes
+        // actually attempted against hosts running it (matched by the
+        // attempt's target containing the service's host). TechCoverage
+        // had no writer before this; it is derived only from attempts
+        // that really ran, never from the plan alone.
+        {
+            let planned: Vec<String> = tasks
+                .values()
+                .filter_map(|t| vuln_class_for_task(&t.id))
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect();
+            for (host, service) in services.iter() {
+                for attempt in attempts.iter() {
+                    if attempt.target.contains(host.as_str()) {
+                        let class = vuln_class_for_task(&attempt.task_id)
+                            .unwrap_or_else(|| attempt.task_id.clone());
+                        tracker.record_tech_attempt(service, &class, &planned);
+                    }
+                }
+            }
+        }
+
+        // The planned universe is the set of vulnerability *classes* the
+        // task graph tests, mapped from task ids — not the raw task ids
+        // themselves, which made "untested classes" a list of bookkeeping
+        // names. `BTreeSet` keeps the dashboard deterministic so two runs
+        // over the same task graph report gaps in the same order.
+        let all_classes: Vec<String> = tasks
+            .values()
+            .filter_map(|t| vuln_class_for_task(&t.id))
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        CoverageDashboard::from_tracker(&tracker, &all_classes)
+    }
+
+    /// Get all tasks that are ready to execute (all dependencies completed).
+    pub async fn get_ready_tasks(&self) -> Vec<BountyTask> {
+        let tasks = self.tasks.read().await;
+        let mut ready: Vec<_> = tasks
+            .values()
+            .filter(|t| {
+                !t.completed
+                    && t.dependencies
+                        .iter()
+                        .all(|dep| tasks.get(dep).is_some_and(|d| d.completed))
+            })
+            .cloned()
+            .collect();
+        // Priority (the hand-set phase order) stays primary. Within a
+        // band, shortest estimated duration first: more tasks complete
+        // per wave, so state-producing results land sooner for the tasks
+        // that depend on them, and a long task cannot head-of-line block
+        // a band of quick wins. Id is the final deterministic tiebreak.
+        ready.sort_by(|a, b| {
+            a.priority
+                .cmp(&b.priority)
+                .then_with(|| a.estimated_duration.cmp(&b.estimated_duration))
+                .then_with(|| a.id.cmp(&b.id))
+        });
+        ready
+    }
+
+    /// Execute all ready tasks in parallel, respecting dependencies.
+    ///
+    /// This is the core performance improvement: independent tasks run
+    /// concurrently instead of sequentially. Tasks with dependencies wait
+    /// for their prerequisites to complete.
+    pub async fn execute_ready_tasks<F, Fut>(&self, executor: F) -> Vec<(String, Result<String>)>
+    where
+        F: Fn(&BountyTask) -> Fut,
+        Fut: std::future::Future<Output = Result<String>>,
+    {
+        use futures::stream::{self, StreamExt};
+
+        let ready = self.get_ready_tasks().await;
+        if ready.is_empty() {
+            return Vec::new();
+        }
+
+        let results: Vec<(String, Result<String>)> = stream::iter(ready)
+            .map(|task| {
+                let executor = &executor;
+                async move {
+                    let result = executor(&task).await;
+                    (task.id.clone(), result)
+                }
+            })
+            .buffer_unordered(8) // Max 8 concurrent tasks
+            .collect()
+            .await;
+
+        // Mark completed tasks
+        for (id, result) in &results {
+            if result.is_ok() {
+                let _ = self
+                    .complete_task(id, result.as_ref().unwrap().clone())
+                    .await;
+            }
+        }
+
+        // Feedback loop: what this wave produced reorders what is left.
+        self.record_task_outcomes(&results).await;
+        self.adapt_pending_priorities().await;
+
+        results
+    }
+
+    /// Execute all tasks for a phase in parallel, honouring declared
+    /// dependencies.
+    ///
+    /// Tasks are run in dependency *waves*: everything whose prerequisites are
+    /// already complete runs concurrently, then the wave is committed and the
+    /// next one is computed. This used to run every task in the phase at once
+    /// regardless of `dependencies`, so e.g. `surface_katana` and
+    /// `surface_feroxbuster` — both declared as depending on `surface_httpx` —
+    /// were launched before their prerequisite had produced any output.
+    ///
+    /// A task whose dependency failed can never become ready, so if a wave
+    /// completes nothing new the remainder is reported as blocked rather than
+    /// spun on.
+    pub async fn execute_phase_tasks<F, Fut>(
+        &self,
+        phase: BountyPhase,
+        executor: F,
+    ) -> Vec<(String, Result<String>)>
+    where
+        F: Fn(&BountyTask) -> Fut,
+        Fut: std::future::Future<Output = Result<String>>,
+    {
+        use futures::stream::{self, StreamExt};
+
+        let mut all_results: Vec<(String, Result<String>)> = Vec::new();
+        // `get_tasks_for_phase` returns completed tasks too, which would make
+        // every wave empty on a resumed run and report already-finished work
+        // as blocked. Seed only what is still outstanding.
+        // Seed this phase's order from the effort plan before the first
+        // wave is selected: hypothesis evidence, not only the hand-set
+        // template priorities, decides what runs first.
+        self.replan_from_gaps().await;
+        let mut remaining: Vec<String> = self
+            .get_tasks_for_phase(phase)
+            .await
+            .into_iter()
+            .filter(|t| !t.completed)
+            .map(|t| t.id)
+            .collect();
+
+        while !remaining.is_empty() {
+            let ready_ids = self.ready_subset(&remaining).await;
+            if ready_ids.is_empty() {
+                // Nothing in this phase can proceed; every remaining task is
+                // waiting on a prerequisite that will never complete.
+                tracing::warn!(
+                    "Phase {:?}: {} tasks blocked by unmet dependencies: {:?}",
+                    phase,
+                    remaining.len(),
+                    remaining
+                );
+                for id in remaining {
+                    let err = anyhow::Error::new(BountyError::prerequisite_not_met(
+                        id.clone(),
+                        "blocked by unmet task dependencies",
+                    ));
+                    all_results.push((id, Err(err)));
+                }
+                break;
+            }
+
+            let tasks: Vec<BountyTask> = {
+                let all = self.tasks.read().await;
+                ready_ids
+                    .iter()
+                    .filter_map(|id| all.get(id).cloned())
+                    .collect()
+            };
+
+            let wave: Vec<(String, Result<String>)> = stream::iter(tasks)
+                .map(|task| {
+                    let executor = &executor;
+                    async move {
+                        let resource = (!task.replay_safe()).then_some(self.target.as_str());
+                        let result = match self.task_pool.acquire(resource).await {
+                            Ok(_permit) => executor(&task).await,
+                            Err(error) => Err(anyhow::Error::new(BountyError::internal(
+                                "probe pool acquire",
+                                error,
+                            ))),
+                        };
+                        (task.id.clone(), result)
+                    }
+                })
+                .buffer_unordered(6) // Max 6 concurrent tasks per wave
+                .collect()
+                .await;
+
+            // Record every successful execution. Two honesty rules live
+            // here: a result carrying the partial-coverage marker is
+            // ingested but NOT completed (see `record_partial_task`), and
+            // a recording failure replaces the wave's Ok with an Err
+            // instead of being discarded with `let _ =` while the wave
+            // reports success for work that was never registered.
+            let mut wave = wave;
+            for (id, result) in &mut wave {
+                let Ok(text) = result else { continue };
+                let text = text.clone();
+                let recording = if text.contains(PARTIAL_COVERAGE_MARKER) {
+                    self.record_partial_task(id, text).await
+                } else {
+                    self.complete_task(id, text).await
+                };
+                if let Err(err) = recording {
+                    *result = Err(anyhow::Error::new(BountyError::state_persistence(
+                        "record",
+                        format!("task result could not be recorded: {err}"),
+                        None,
+                    )));
+                }
+            }
+
+            // A failed task is not a finished one.
+            //
+            // This used to retain nothing: every id in the wave was removed
+            // from `remaining` regardless of outcome, so a task that failed
+            // transiently (a tool that timed out, a scanner that raced its own
+            // prerequisite) was dropped after a single attempt. The declared
+            // `max_retries` on every task was dead config — nothing ever
+            // incremented `retry_count` — and the phase then reported success
+            // for work that never produced output. Retry only errors that a
+            // second attempt can actually clear.
+            // Feedback loop, per wave: outcomes recorded, pending
+            // priorities recomputed before the next wave is selected.
+            self.record_task_outcomes(&wave).await;
+            self.adapt_pending_priorities().await;
+            // The wave's evidence also feeds the effort plan: new gaps
+            // and closed cells re-rank what the next wave should chase.
+            self.replan_from_gaps().await;
+            let retry_ids = self.note_failed_attempts(&wave).await;
+            // A task stays queued only while an attempt remains; everything
+            // else is finished (succeeded, or out of retries).
+            let finished: Vec<&String> = wave.iter().map(|(id, _)| id).collect();
+            remaining.retain(|id| !finished.contains(&id) || retry_ids.contains(id));
+            all_results.extend(wave);
+        }
+
+        // Findings change the graph itself: sibling-class follow-ups are
+        // planned before the phase is reported complete. This used to run
+        // only after VulnerabilityDiscovery, so a scanner signal produced
+        // during Exploitation never spawned its deep-pass sibling.
+        // Follow-ups are Exploitation-phase tasks and deduplicate by id,
+        // so calling this after every phase is cheap; follow-ups created
+        // by the Exploitation phase itself run on resume.
+        self.plan_followup_tasks().await;
+
+        // Only the final attempt per task is reported: an earlier `Err`
+        // from an attempt that was retried and later succeeded must not
+        // survive alongside the success (see `final_results_by_task`).
+        final_results_by_task(all_results)
+    }
+
+    /// Record one failed attempt per retryable task and return the ids that
+    /// still have an attempt left.
+    ///
+    /// `max_retries` was declared on every task but never consumed, so the
+    /// graph promised retries the engine never performed. Only failures a
+    /// second attempt can plausibly clear are retried. The decision is
+    /// typed first: an error carrying a [`BountyError`] (or an
+    /// [`std::io::Error`]) is classified from its variant/kind via
+    /// [`classify_retry`]; only an error with no typed payload falls back
+    /// to the legacy string markers in [`retry_is_safe`].
+    async fn note_failed_attempts(&self, wave: &[(String, Result<String>)]) -> HashSet<String> {
+        let mut retry_ids = HashSet::new();
+        let mut tasks = self.tasks.write().await;
+        for (id, result) in wave {
+            let Err(err) = result else { continue };
+            let retryable = match classify_retry(err) {
+                RetryClass::Transient => true,
+                RetryClass::Permanent => false,
+                RetryClass::Unknown => retry_is_safe(&err.to_string()),
+            };
+            if !retryable {
+                continue;
+            }
+            let Some(task) = tasks.get_mut(id) else {
+                continue;
+            };
+            if !task.replay_safe() || task.retry_count >= task.max_retries {
+                continue;
+            }
+            task.retry_count += 1;
+            tracing::warn!(
+                "Task {} failed (attempt {}/{}); retrying: {err}",
+                id,
+                task.retry_count,
+                task.max_retries,
+            );
+            retry_ids.insert(id.clone());
+        }
+        retry_ids
+    }
+
+    /// Subset of `candidate_ids` whose dependencies are all complete.
+    async fn ready_subset(&self, candidate_ids: &[String]) -> Vec<String> {
+        let tasks = self.tasks.read().await;
+        candidate_ids
+            .iter()
+            .filter(|id| {
+                tasks.get(*id).is_some_and(|task| {
+                    !task.completed
+                        && task
+                            .dependencies
+                            .iter()
+                            .all(|dep| tasks.get(dep).is_some_and(|d| d.completed))
+                })
+            })
+            .cloned()
+            .collect()
+    }
+
+    /// Run the complete workflow with parallel execution.
+    ///
+    /// This is the main entry point for automated bug bounty assessments.
+    /// It processes all phases in order, running independent tasks in parallel.
+    pub async fn run_parallel_workflow<F, Fut>(&self, executor: F) -> Result<()>
+    where
+        F: Fn(&BountyTask) -> Fut,
+        Fut: std::future::Future<Output = Result<String>>,
+    {
+        let phases = [
+            BountyPhase::Reconnaissance,
+            BountyPhase::AttackSurfaceMapping,
+            BountyPhase::VulnerabilityDiscovery,
+            BountyPhase::Exploitation,
+            BountyPhase::Reporting,
+        ];
+
+        for phase in &phases {
+            tracing::info!("Starting phase: {:?}", phase);
+            // `execute_phase_tasks` already collapses to the final result
+            // per task; apply the same collapse here so the tally can
+            // never count a superseded first `Err` from a task that
+            // retried and succeeded.
+            let results = final_results_by_task(self.execute_phase_tasks(*phase, &executor).await);
+            let success = results.iter().filter(|(_, r)| r.is_ok()).count();
+            let failed = results.len() - success;
+            tracing::info!(
+                "Phase {:?} complete: {} succeeded, {} failed",
+                phase,
+                success,
+                failed
+            );
+            if failed > 0 {
+                return Err(anyhow::Error::new(BountyError::internal(
+                    format!("phase {phase:?}"),
+                    format!(
+                        "{failed} failed, blocked, or exhausted task(s); inspect task and coverage state before continuing"
+                    ),
+                )));
+            }
+            self.advance_phase().await?;
+        }
+
+        Ok(())
+    }
+}
+
+/// Summary of the orchestrator state.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OrchestratorSummary {
+    /// The target domain or URL
+    pub target: String,
+    /// Current phase
+    pub current_phase: BountyPhase,
+    /// Total number of tasks
+    pub total_tasks: usize,
+    /// Number of completed tasks
+    pub completed_tasks: usize,
+    /// Number of pending tasks
+    pub pending_tasks: usize,
+    /// Number of subdomains found
+    pub subdomains_found: usize,
+    /// Number of URLs found
+    pub urls_found: usize,
+    /// Number of unverified candidates harvested from scanner output
+    pub vulnerabilities_found: usize,
+    /// Number of findings whose structured proof verified against observed
+    /// exchanges. This is the number that may be reported.
+    pub verified_findings_found: usize,
+    /// Number of HTTP exchanges actually observed.
+    pub exchanges_observed: usize,
+    /// Number of ports found
+    pub ports_found: usize,
+    /// Number of services found
+    pub services_found: usize,
+    #[serde(default)]
+    pub partial_task_attempts: usize,
+    #[serde(default)]
+    pub deferred_tool_calls: usize,
+}
+
+impl std::fmt::Display for OrchestratorSummary {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        writeln!(f, "Bug Bounty Orchestrator Summary")?;
+        writeln!(f, "===============================")?;
+        writeln!(f, "Target: {}", self.target)?;
+        writeln!(f, "Phase: {:?}", self.current_phase)?;
+        writeln!(
+            f,
+            "Tasks: {}/{} completed",
+            self.completed_tasks, self.total_tasks
+        )?;
+        writeln!(f, "Subdomains: {}", self.subdomains_found)?;
+        writeln!(f, "URLs: {}", self.urls_found)?;
+        writeln!(f, "Candidates (unverified): {}", self.vulnerabilities_found)?;
+        writeln!(f, "Verified findings: {}", self.verified_findings_found)?;
+        writeln!(f, "Exchanges observed: {}", self.exchanges_observed)?;
+        writeln!(f, "Ports: {}", self.ports_found)?;
+        writeln!(f, "Services: {}", self.services_found)?;
+        writeln!(
+            f,
+            "Partial task attempts: {} · Deferred hydrated calls: {}",
+            self.partial_task_attempts, self.deferred_tool_calls
+        )?;
+        writeln!(f, "Task completion is not exhaustive assessment coverage.")?;
+        Ok(())
+    }
+}
+
+/// The single-hop fallback table: the tool to try when `tool` itself is not
+/// installed. Kept separate from [`resolve_tool_with_availability`] so the
+/// chain-walking logic and the table can be tested independently.
+fn fallback_alternative(tool: &str) -> Option<&'static str> {
+    Some(match tool {
+        // ProjectDiscovery toolkit alternates
+        "gau" => "waybackurls",
+        "waybackurls" => "gau",
+        "katana" => "gau", // fall back to URL collector
+        "subfinder" => "assetfinder",
+        "amass" => "subfinder",
+        "assetfinder" => "subfinder",
+        "dnsx" => "subfinder",
+        "httpx" => "curl",
+        "nuclei" => "httpx",
+        // Active probing tools
+        "dalfox" => "gf", // fallback to pattern matching
+        "corsy" => "gf",
+        "crlfuzz" => "gf",
+        "hakrawler" => "gospider",
+        "ffuf" => "gobuster",
+        // Additional tool alternatives
+        "feroxbuster" => "gobuster",
+        "gobuster" => "feroxbuster",
+        "nikto" => "nuclei",     // template scanner as fallback
+        "sqlmap" => "nuclei",    // template scanner as fallback
+        "naabu" => "nmap",       // port scanner fallback
+        "kxss" => "gf",          // XSS pattern matching fallback
+        "meg" => "httpx",        // HTTP probe fallback
+        "anew" => "sort",        // deduplication fallback
+        "qsreplace" => "gf",     // query param manipulation fallback
+        "unfurl" => "gf",        // URL analysis fallback
+        "cariddi" => "katana",   // crawler fallback
+        "puredns" => "dnsx",     // DNS resolver fallback
+        "shuffledns" => "dnsx",  // DNS resolver fallback
+        "alterx" => "subfinder", // subdomain permutation fallback
+        _ => return None,
+    })
+}
+
+/// Walk the fallback chain from `tool` until `is_present` finds an installed
+/// binary, following multi-hop paths (e.g. `katana` -> `gau` ->
+/// `waybackurls`). The previous single-hop lookup gave up whenever the first
+/// alternative was missing too, returning a tool that did not exist. The
+/// visited set makes cycles in the table (`gau` <-> `waybackurls`) terminate.
+/// Returns the original `tool` when the entire chain is missing.
+fn resolve_tool_with_availability(tool: &str, mut is_present: impl FnMut(&str) -> bool) -> String {
+    if is_present(tool) {
+        return tool.to_string();
+    }
+    let mut visited: HashSet<&str> = [tool].into_iter().collect();
+    let mut current = tool;
+    while let Some(alternative) = fallback_alternative(current) {
+        // Reaching an already-probed name means every tool on the loop is
+        // missing; stop instead of probing forever.
+        if !visited.insert(alternative) {
+            break;
+        }
+        if is_present(alternative) {
+            return alternative.to_string();
+        }
+        current = alternative;
+    }
+    tool.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fallback_chain_follows_multiple_hops() {
+        // katana -> gau -> waybackurls: with katana and gau both missing, the
+        // walk must reach waybackurls instead of giving up after one hop.
+        let resolved = resolve_tool_with_availability("katana", |name| name == "waybackurls");
+        assert_eq!(resolved, "waybackurls");
+    }
+
+    #[test]
+    fn fallback_chain_cycles_terminate() {
+        // gau <-> waybackurls form a cycle; with both missing the walk must
+        // stop and return the original tool instead of looping forever.
+        let resolved = resolve_tool_with_availability("gau", |_| false);
+        assert_eq!(resolved, "gau");
+    }
+
+    #[test]
+    fn fallback_prefers_the_requested_tool_when_present() {
+        let resolved = resolve_tool_with_availability("nuclei", |_| true);
+        assert_eq!(resolved, "nuclei");
+    }
+
+    #[test]
+    fn vuln_class_mapping_uses_classes_not_task_ids() {
+        assert_eq!(
+            vuln_class_for_task("scan_sqli_all").as_deref(),
+            Some("sqli")
+        );
+        assert_eq!(
+            vuln_class_for_task("followup_authz_cross_actor_idor_1").as_deref(),
+            Some("authorization")
+        );
+        assert_eq!(
+            vuln_class_for_task("followup_xss_deep_x").as_deref(),
+            Some("xss")
+        );
+        assert_eq!(
+            vuln_class_for_task("matrix_auth_states").as_deref(),
+            Some("authorization")
+        );
+        // Recon and bookkeeping tasks test no single class.
+        assert_eq!(vuln_class_for_task("recon_subfinder"), None);
+        assert_eq!(vuln_class_for_task("surface_dns_watch"), None);
+    }
+
+    #[tokio::test]
+    async fn partial_task_is_ingested_but_not_completed() {
+        let orch = BugBountyOrchestrator::new("owned.example");
+        orch.initialize().await.unwrap();
+        orch.record_partial_task("recon_subfinder", "https://owned.example/a".to_string())
+            .await
+            .unwrap();
+        {
+            let tasks = orch.tasks.read().await;
+            let task = tasks.get("recon_subfinder").unwrap();
+            assert!(!task.completed, "partial coverage must not complete a task");
+            assert!(task.result.is_some(), "partial output is still ingested");
+        }
+        orch.complete_task("recon_amass", "done".to_string())
+            .await
+            .unwrap();
+        let tasks = orch.tasks.read().await;
+        assert!(tasks.get("recon_amass").unwrap().completed);
+    }
+
+    #[tokio::test]
+    async fn replan_from_gaps_pulls_matching_task_earlier() {
+        use crate::r3v_code_security_core::effort_planner::{
+            ImpactTier, OracleStrength, StateDepth,
+        };
+        let orch = BugBountyOrchestrator::new("owned.example");
+        orch.initialize().await.unwrap();
+        orch.gap_audit.write().await.insert(AuditCell::new(
+            "owned.example",
+            "sqli",
+            CellState::Unreached,
+            ImpactTier::Severe,
+            StateDepth::Stateless,
+            OracleStrength::Direct,
+        ));
+        {
+            let mut tasks = orch.tasks.write().await;
+            tasks.insert(
+                "scan_sqli_deep".to_string(),
+                BountyTask {
+                    id: "scan_sqli_deep".to_string(),
+                    name: "Deep SQLi pass".to_string(),
+                    description: String::new(),
+                    tool: "sqlmap".to_string(),
+                    params: serde_json::json!({}),
+                    phase: BountyPhase::VulnerabilityDiscovery,
+                    completed: false,
+                    result: None,
+                    dependencies: vec![],
+                    priority: 90,
+                    estimated_duration: 120,
+                    retry_count: 0,
+                    max_retries: 1,
+                },
+            );
+        }
+        let plan = orch.replan_from_gaps().await;
+        assert!(
+            plan.ordered.iter().any(|p| p.id == "sqli"),
+            "effort plan must rank the open sqli gap"
+        );
+        let after = orch
+            .tasks
+            .read()
+            .await
+            .get("scan_sqli_deep")
+            .unwrap()
+            .priority;
+        assert!(
+            after < 90,
+            "effort plan must pull the sqli task earlier, got priority {after}"
+        );
+    }
+
+    #[test]
+    fn fallback_walks_deep_chains_and_returns_original_when_all_missing() {
+        // sqlmap -> nuclei -> httpx -> curl: with the whole chain missing the
+        // original tool name comes back so the caller can report it.
+        let resolved = resolve_tool_with_availability("sqlmap", |_| false);
+        assert_eq!(resolved, "sqlmap");
+        // And with only the last hop installed, the walk reaches it.
+        let resolved = resolve_tool_with_availability("sqlmap", |name| name == "curl");
+        assert_eq!(resolved, "curl");
+    }
+
+    #[tokio::test]
+    async fn state_changing_tasks_serialize_and_do_not_retry() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let orch = BugBountyOrchestrator::new("owned.example");
+        orch.initialize().await.unwrap();
+        let mut selected = orch.get_tasks_for_phase(BountyPhase::Reconnaissance).await;
+        selected.truncate(2);
+        {
+            let mut tasks = orch.tasks.write().await;
+            tasks.clear();
+            for mut task in selected {
+                task.tool = "custom_mutation".into();
+                tasks.insert(task.id.clone(), task);
+            }
+        }
+        let active = AtomicUsize::new(0);
+        let peak = AtomicUsize::new(0);
+        let calls = AtomicUsize::new(0);
+        let results = orch
+            .execute_phase_tasks(BountyPhase::Reconnaissance, |_| async {
+                calls.fetch_add(1, Ordering::SeqCst);
+                let count = active.fetch_add(1, Ordering::SeqCst) + 1;
+                peak.fetch_max(count, Ordering::SeqCst);
+                tokio::task::yield_now().await;
+                active.fetch_sub(1, Ordering::SeqCst);
+                Err(anyhow::anyhow!("connection reset by peer"))
+            })
+            .await;
+        assert_eq!(results.len(), 2);
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        assert_eq!(peak.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn canaries_surround_the_actual_probe_execution() {
+        let orchestrator = BugBountyOrchestrator::new("owned.example");
+        let order = std::sync::Mutex::new(Vec::new());
+        let verdict = orchestrator
+            .probe_block(
+                "s",
+                "c",
+                || async {
+                    order.lock().unwrap().push("canary");
+                    true
+                },
+                || async {
+                    order.lock().unwrap().push("probe");
+                    vec![(
+                        "s".into(),
+                        ControlOutcome::ControlWorks,
+                        "control held".into(),
+                    )]
+                },
+            )
+            .await;
+        assert_eq!(verdict, CanaryVerdict::Valid);
+        assert_eq!(*order.lock().unwrap(), vec!["canary", "probe", "canary"]);
+    }
+
+    #[tokio::test]
+    async fn failed_pre_canary_prevents_probe_dispatch() {
+        let orchestrator = BugBountyOrchestrator::new("owned.example");
+        let verdict = orchestrator
+            .probe_block(
+                "s",
+                "c",
+                || async { false },
+                || async {
+                    panic!("probe must not run with invalid fixtures");
+                },
+            )
+            .await;
+        assert_eq!(verdict, CanaryVerdict::Invalid);
+    }
+
+    #[tokio::test]
+    async fn test_orchestrator_creation() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        assert_eq!(orchestrator.target, "example.com");
+    }
+
+    #[tokio::test]
+    async fn test_orchestrator_initialize() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        orchestrator.initialize().await.unwrap();
+        let tasks = orchestrator.get_pending_tasks().await;
+        assert!(!tasks.is_empty());
+    }
+
+    #[tokio::test]
+    async fn test_phase_advancement() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        let phase = orchestrator.get_current_phase().await;
+        assert_eq!(phase, BountyPhase::Reconnaissance);
+        orchestrator.advance_phase().await.unwrap();
+        let phase = orchestrator.get_current_phase().await;
+        assert_eq!(phase, BountyPhase::AttackSurfaceMapping);
+    }
+
+    #[tokio::test]
+    async fn test_task_completion() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        orchestrator.initialize().await.unwrap();
+        orchestrator
+            .complete_task("recon_subfinder", "Found 10 subdomains".to_string())
+            .await
+            .unwrap();
+        let completed = orchestrator.get_completed_tasks().await;
+        assert_eq!(completed.len(), 1);
+    }
+
+    /// A typo'd or stale task id used to return `Ok(())`, which is
+    /// indistinguishable from success — the CLI `?`s on this and cannot tell.
+    #[tokio::test]
+    async fn completing_an_unknown_task_is_an_error() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        orchestrator.initialize().await.unwrap();
+        let err = orchestrator
+            .complete_task("recon_subfindr", "typo'd id".to_string())
+            .await
+            .expect_err("unknown task must not report success");
+        assert!(err.to_string().contains("unknown task"), "{err}");
+        assert!(
+            orchestrator.get_completed_tasks().await.is_empty(),
+            "a failed completion must not mark anything done"
+        );
+    }
+
+    fn task(id: &str, phase: BountyPhase, deps: &[&str]) -> BountyTask {
+        BountyTask {
+            id: id.to_string(),
+            name: id.to_string(),
+            description: String::new(),
+            tool: "noop".to_string(),
+            params: serde_json::json!({}),
+            phase,
+            completed: false,
+            result: None,
+            dependencies: deps.iter().map(|d| (*d).to_string()).collect(),
+            priority: 1,
+            estimated_duration: 0,
+            retry_count: 0,
+            max_retries: 0,
+        }
+    }
+
+    /// `execute_phase_tasks` used to run every task in the phase at once,
+    /// ignoring `dependencies`. This pins that a dependent task does not start
+    /// before its prerequisite has completed.
+    #[tokio::test]
+    async fn phase_tasks_respect_declared_dependencies() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        let phase = BountyPhase::AttackSurfaceMapping;
+        {
+            let mut tasks = orchestrator.tasks.write().await;
+            tasks.insert("root".into(), task("root", phase, &[]));
+            tasks.insert("child".into(), task("child", phase, &["root"]));
+        }
+
+        // `root` yields for long enough that an unordered scheduler would
+        // certainly start `child` first, so the flag distinguishes the two
+        // behaviours deterministically rather than by luck.
+        let root_finished = Arc::new(AtomicBool::new(false));
+        let child_saw_root_done = Arc::new(AtomicUsize::new(0));
+        let (finished, observed) = (Arc::clone(&root_finished), Arc::clone(&child_saw_root_done));
+
+        let results = orchestrator
+            .execute_phase_tasks(phase, move |t: &BountyTask| {
+                let finished = Arc::clone(&finished);
+                let observed = Arc::clone(&observed);
+                let id = t.id.clone();
+                async move {
+                    if id == "root" {
+                        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                        finished.store(true, Ordering::SeqCst);
+                    } else {
+                        // Record the flag as observed, so 1 means "root was
+                        // already finished" and 0 means "child ran too early".
+                        observed.store(
+                            usize::from(finished.load(Ordering::SeqCst)),
+                            Ordering::SeqCst,
+                        );
+                    }
+                    Ok::<String, anyhow::Error>(format!("ran {id}"))
+                }
+            })
+            .await;
+
+        assert_eq!(results.len(), 2, "both tasks should have run: {results:?}");
+        assert_eq!(
+            child_saw_root_done.load(Ordering::SeqCst),
+            1,
+            "`child` must not start until `root` has completed"
+        );
+        assert_eq!(orchestrator.get_completed_tasks().await.len(), 2);
+    }
+
+    /// A task whose dependency fails can never become ready. The wave loop must
+    /// report it rather than spinning forever.
+    #[tokio::test]
+    async fn tasks_with_failed_prerequisites_are_reported_as_blocked() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        let phase = BountyPhase::VulnerabilityDiscovery;
+        {
+            let mut tasks = orchestrator.tasks.write().await;
+            tasks.insert("parent".into(), task("parent", phase, &[]));
+            tasks.insert("child".into(), task("child", phase, &["parent"]));
+        }
+
+        let results = orchestrator
+            .execute_phase_tasks(phase, |t: &BountyTask| {
+                // The task reference must not escape into the returned future:
+                // `Fut` is a single concrete type, so an `async move` block that
+                // captured `t` would tie the future to the caller's borrow
+                // lifetime. Copy the id out first.
+                let id = t.id.clone();
+                async move {
+                    if id == "parent" {
+                        Err(anyhow::anyhow!("deliberate failure"))
+                    } else {
+                        Ok::<String, anyhow::Error>("unreachable".to_string())
+                    }
+                }
+            })
+            .await;
+
+        assert_eq!(
+            results.len(),
+            2,
+            "blocked task must still be reported: {results:?}"
+        );
+        let child = results.iter().find(|(id, _)| id == "child").expect("child");
+        assert!(
+            child.1.is_err(),
+            "a task whose prerequisite failed must be reported as an error, not run"
+        );
+    }
+
+    /// Re-running a phase must not report already-completed tasks as blocked.
+    #[tokio::test]
+    async fn a_resumed_phase_does_not_reflag_completed_tasks() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        let phase = BountyPhase::Reconnaissance;
+        {
+            let mut tasks = orchestrator.tasks.write().await;
+            tasks.insert("already".into(), task("already", phase, &[]));
+        }
+        orchestrator
+            .complete_task("already", "done earlier".to_string())
+            .await
+            .expect("task is registered");
+
+        let results = orchestrator
+            .execute_phase_tasks(phase, |_t: &BountyTask| async move {
+                Ok::<String, anyhow::Error>("ok".to_string())
+            })
+            .await;
+
+        assert!(
+            results.is_empty(),
+            "nothing was pending, so nothing should be reported: {results:?}"
+        );
+    }
+
+    /// A failed phase used to be logged and silently treated as successful,
+    /// allowing the driver to advance into dependent testing/reporting phases.
+    #[tokio::test]
+    async fn workflow_stops_on_failed_or_blocked_phase_tasks() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        {
+            let mut tasks = orchestrator.tasks.write().await;
+            tasks.insert(
+                "first".into(),
+                task("first", BountyPhase::Reconnaissance, &[]),
+            );
+            tasks.insert(
+                "later".into(),
+                task("later", BountyPhase::AttackSurfaceMapping, &[]),
+            );
+        }
+        let later_ran = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let observed = std::sync::Arc::clone(&later_ran);
+        let result = orchestrator
+            .run_parallel_workflow(move |task: &BountyTask| {
+                let observed = std::sync::Arc::clone(&observed);
+                let id = task.id.clone();
+                async move {
+                    if id == "first" {
+                        Err(anyhow::anyhow!("transient network error not retryable"))
+                    } else {
+                        observed.store(true, std::sync::atomic::Ordering::SeqCst);
+                        Ok("unexpected later phase".to_string())
+                    }
+                }
+            })
+            .await;
+
+        let error = result.expect_err("failed phase must not report a successful workflow");
+        assert!(error.to_string().contains("failed, blocked"), "{error}");
+        assert!(!later_ran.load(std::sync::atomic::Ordering::SeqCst));
+        assert_eq!(
+            orchestrator.get_current_phase().await,
+            BountyPhase::Reconnaissance,
+            "phase must not advance while coverage is unresolved"
+        );
+    }
+
+    #[test]
+    fn final_results_by_task_keeps_only_the_last_attempt() {
+        let collapsed = final_results_by_task(vec![
+            (
+                "flaky".to_string(),
+                Err(anyhow::anyhow!("connection reset")),
+            ),
+            ("other".to_string(), Ok("done".to_string())),
+            ("flaky".to_string(), Ok("recovered".to_string())),
+        ]);
+        assert_eq!(collapsed.len(), 2, "one entry per task: {collapsed:?}");
+        let flaky = collapsed
+            .iter()
+            .find(|(id, _)| id == "flaky")
+            .expect("flaky task");
+        assert!(
+            matches!(&flaky.1, Ok(text) if text == "recovered"),
+            "the final (successful) attempt must supersede the first Err: {flaky:?}"
+        );
+    }
+
+    /// Regression: a task that fails, retries and succeeds used to keep
+    /// its first `Err` in the phase results, so `run_parallel_workflow`
+    /// counted it as failed and aborted the workflow.
+    #[tokio::test]
+    async fn a_task_that_retries_and_succeeds_reports_only_its_final_success() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicU32, Ordering};
+
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        {
+            let mut tasks = orchestrator.tasks.write().await;
+            let mut flaky = task("flaky", BountyPhase::Reconnaissance, &[]);
+            // Only replay-safe tools are retried; subfinder is one.
+            flaky.tool = "subfinder".to_string();
+            flaky.max_retries = 2;
+            tasks.insert("flaky".into(), flaky);
+        }
+
+        let attempts = Arc::new(AtomicU32::new(0));
+        let results = orchestrator
+            .execute_phase_tasks(BountyPhase::Reconnaissance, {
+                let attempts = Arc::clone(&attempts);
+                move |_task: &BountyTask| {
+                    let attempts = Arc::clone(&attempts);
+                    async move {
+                        if attempts.fetch_add(1, Ordering::SeqCst) == 0 {
+                            Err(anyhow::anyhow!("connection reset by peer"))
+                        } else {
+                            Ok("recovered".to_string())
+                        }
+                    }
+                }
+            })
+            .await;
+
+        assert_eq!(attempts.load(Ordering::SeqCst), 2, "one retry must run");
+        assert_eq!(
+            results.len(),
+            1,
+            "only the final result per task counts: {results:?}"
+        );
+        assert!(
+            results[0].1.is_ok(),
+            "the surviving result must be the successful retry: {results:?}"
+        );
+    }
+
+    /// Same regression at the workflow level: the phase tally in
+    /// `run_parallel_workflow` must not abort on the superseded `Err`.
+    #[tokio::test]
+    async fn workflow_succeeds_when_a_task_retries_and_succeeds() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicU32, Ordering};
+
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        {
+            let mut tasks = orchestrator.tasks.write().await;
+            let mut flaky = task("flaky", BountyPhase::Reconnaissance, &[]);
+            flaky.tool = "subfinder".to_string();
+            flaky.max_retries = 2;
+            tasks.insert("flaky".into(), flaky);
+        }
+
+        let attempts = Arc::new(AtomicU32::new(0));
+        let result = orchestrator
+            .run_parallel_workflow({
+                let attempts = Arc::clone(&attempts);
+                move |task: &BountyTask| {
+                    let attempts = Arc::clone(&attempts);
+                    let id = task.id.clone();
+                    async move {
+                        if id == "flaky" && attempts.fetch_add(1, Ordering::SeqCst) == 0 {
+                            Err(anyhow::anyhow!("connection reset by peer"))
+                        } else {
+                            Ok(format!("ran {id}"))
+                        }
+                    }
+                }
+            })
+            .await;
+
+        assert!(
+            result.is_ok(),
+            "a task that retried and succeeded must not fail the workflow: {result:?}"
+        );
+        assert_eq!(attempts.load(Ordering::SeqCst), 2, "one retry must run");
+    }
+
+    /// `get_summary` read five accumulators that nothing ever wrote, so every
+    /// summary reported zeros regardless of what recon found.
+    #[tokio::test]
+    async fn completing_a_task_populates_the_summary() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        {
+            let mut tasks = orchestrator.tasks.write().await;
+            let mut t = task("recon", BountyPhase::Reconnaissance, &[]);
+            t.tool = "subfinder".into();
+            tasks.insert("recon".into(), t);
+        }
+
+        orchestrator
+            .complete_task(
+                "recon",
+                "api.example.com\nadmin.example.com\nnot a hostname!!\n".to_string(),
+            )
+            .await
+            .expect("registered");
+
+        let summary = orchestrator.get_summary().await;
+        assert_eq!(
+            summary.subdomains_found, 2,
+            "valid subdomains should be counted and the junk line dropped: {summary:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn summary_counts_each_discovery_kind() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        orchestrator
+            .ingest_tool_output("naabu", "example.com:80\n443/tcp open https\nnotaport\n")
+            .await;
+        orchestrator
+            .ingest_tool_output("httpx", "https://example.com:8443\n")
+            .await;
+        orchestrator
+            .ingest_tool_output("gau", "https://example.com/a\nftp://example.com/b\n")
+            .await;
+        orchestrator
+            .ingest_tool_output(
+                "nuclei",
+                "[high] id: exposed-admin-panel\nplain text line\n",
+            )
+            .await;
+
+        let summary = orchestrator.get_summary().await;
+        // naabu contributes 80 and 443 (the "443/tcp open https" form), httpx
+        // contributes 8443.
+        assert_eq!(summary.ports_found, 3, "80, 443 and 8443: {summary:?}");
+        assert_eq!(
+            summary.urls_found, 2,
+            "the httpx URL and the gau URL: {summary:?}"
+        );
+        assert_eq!(
+            summary.vulnerabilities_found, 1,
+            "one marker line: {summary:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn host_and_port_parsing_handles_the_awkward_forms() {
+        assert_eq!(
+            split_host_port("https://example.com:8443/path?q=1"),
+            Some(("example.com".to_string(), 8443))
+        );
+        assert_eq!(
+            split_host_port("[::1]:8080"),
+            Some(("[::1]".to_string(), 8080))
+        );
+        assert_eq!(split_host_port("example.com"), None);
+
+        assert_eq!(parse_port("443/tcp open https"), Some(443));
+        assert_eq!(parse_port("example.com:22"), Some(22));
+        assert_eq!(parse_port("no ports here"), None);
+        assert_eq!(parse_port("0"), None);
+
+        assert!(is_hostname("api.example.com"));
+        assert!(!is_hostname("not a hostname"));
+        assert!(!is_hostname("localhost"));
+        assert!(!is_hostname("http://example.com/x"));
+    }
+
+    // --- evidence gate + stopping -----------------------------------------
+
+    use crate::r3v_code_security_core::proof::{BaselineComparison, ProofStep};
+
+    fn exchange(method: &str, url: &str, status: u16, body: &str) -> HttpExchange {
+        HttpExchange {
+            method: method.to_string(),
+            url: url.to_string(),
+            request_body: None,
+            status,
+            response_headers: Vec::new(),
+            response_body: Some(body.to_string()),
+            request_header_names: Vec::new(),
+            source_tool: "httpflow".to_string(),
+        }
+    }
+
+    fn proof_for(exchange: HttpExchange, baseline: HttpExchange) -> ProofObject {
+        ProofObject {
+            finding_id: "f1".into(),
+            test_exchange: Some(exchange.clone()),
+            reproduction: vec![ProofStep {
+                action: "GET /api/search?q=1".into(),
+                expected_observation: "a SQL error".into(),
+                tool: Some("httpflow".into()),
+            }],
+            expected_behavior: "400 bad request".into(),
+            observed_behavior: "500 with a SQL syntax error".into(),
+            effect: Some(
+                crate::r3v_code_security_core::proof::ProofEffect::BodyMarker {
+                    marker: "SQL syntax error".into(),
+                },
+            ),
+            baseline: Some(BaselineComparison::new(
+                "unauthenticated",
+                baseline,
+                exchange,
+            )),
+        }
+    }
+
+    /// A scanner keyword match is a candidate, not a finding. Nothing is
+    /// promoted without a proof that verifies against observed exchanges.
+    #[tokio::test]
+    async fn scanner_output_produces_candidates_not_findings() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        orchestrator
+            .ingest_tool_output("nuclei", "[high] id: exposed-admin-panel\n")
+            .await;
+
+        let summary = orchestrator.get_summary().await;
+        assert_eq!(summary.vulnerabilities_found, 1, "{summary:?}");
+        assert_eq!(
+            summary.verified_findings_found, 0,
+            "a keyword match on scanner output must not become a verified finding"
+        );
+    }
+
+    /// A proof citing a request that was never observed is rejected.
+    #[tokio::test]
+    async fn an_unobserved_proof_is_not_recorded_as_a_finding() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        let treatment = exchange(
+            "GET",
+            "https://example.com/api/search?q=1",
+            500,
+            "SQL syntax error",
+        );
+        let baseline = exchange("GET", "https://example.com/api/search", 403, "forbidden");
+
+        let verdict = orchestrator
+            .record_verified_finding("f1", proof_for(treatment, baseline))
+            .await;
+        assert!(!verdict.verified, "{verdict:?}");
+        assert_eq!(orchestrator.verified_finding_count().await, 0);
+    }
+
+    /// A proof backed by a genuinely observed exchange is recorded.
+    #[tokio::test]
+    async fn an_observed_proof_is_recorded_as_a_finding() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        let treatment = exchange(
+            "GET",
+            "https://example.com/api/search?q=1",
+            500,
+            "SQL syntax error",
+        );
+        let baseline = exchange("GET", "https://example.com/api/search", 403, "forbidden");
+        assert!(orchestrator.record_exchange(treatment.clone()).await);
+        assert!(orchestrator.record_exchange(baseline.clone()).await);
+
+        let verdict = orchestrator
+            .record_verified_finding("f1", proof_for(treatment, baseline))
+            .await;
+        assert!(verdict.verified, "{verdict:?}");
+        assert_eq!(orchestrator.verified_finding_count().await, 1);
+    }
+
+    /// Recording the same exchange twice must not double-count; the store is
+    /// the dedupe point for what was actually observed.
+    #[tokio::test]
+    async fn duplicate_exchanges_are_not_recorded_twice() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        let e = exchange("GET", "https://example.com/a", 403, "x");
+        assert!(orchestrator.record_exchange(e.clone()).await);
+        assert!(!orchestrator.record_exchange(e).await);
+        assert_eq!(orchestrator.get_summary().await.exchanges_observed, 1);
+    }
+
+    #[tokio::test]
+    async fn stopping_reports_why_it_stopped() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+
+        // Nothing registered: the surface is exhausted.
+        assert_eq!(
+            orchestrator.stop_decision(0).await,
+            StopReason::SurfaceExhausted
+        );
+
+        // Pending work whose prerequisite can never run: blocked. The dependency is
+        // absent from the task map entirely, which is the end state after a
+        // prerequisite is removed or a resumed run references a task that no
+        // longer exists — `child` can never become ready.
+        {
+            let mut tasks = orchestrator.tasks.write().await;
+            tasks.insert(
+                "child".into(),
+                task("child", BountyPhase::Reconnaissance, &["prereq"]),
+            );
+        }
+        assert_eq!(orchestrator.stop_decision(0).await, StopReason::Blocked);
+
+        // And once that unreachable work is cleared, the surface is genuinely
+        // exhausted rather than merely blocked.
+        orchestrator
+            .complete_task("child", "done".to_string())
+            .await
+            .expect("registered");
+        assert_eq!(
+            orchestrator.stop_decision(0).await,
+            StopReason::SurfaceExhausted
+        );
+    }
+
+    /// Runnable surface means "keep going", regardless of how long the run has
+    /// already been going — stopping is not on a timer.
+    #[tokio::test]
+    async fn runnable_surface_means_continue() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        {
+            let mut tasks = orchestrator.tasks.write().await;
+            tasks.insert("a".into(), task("a", BountyPhase::Reconnaissance, &[]));
+        }
+        assert_eq!(
+            orchestrator.stop_decision(0).await,
+            StopReason::Continue,
+            "with a runnable task there is productive surface left"
+        );
+        assert_eq!(orchestrator.stop_decision(99).await, StopReason::Continue);
+    }
+
+    /// No-new-signal only takes effect once the surface is actually gone, so
+    /// an early dry patch cannot end a hunt that still has work to do.
+    #[tokio::test]
+    async fn no_new_signal_requires_the_surface_to_be_gone() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        {
+            let mut tasks = orchestrator.tasks.write().await;
+            tasks.insert("a".into(), task("a", BountyPhase::Reconnaissance, &[]));
+        }
+        assert_eq!(
+            orchestrator.stop_decision(5).await,
+            StopReason::Continue,
+            "dried up while work remains must not stop the hunt"
+        );
+
+        // Surface now exhausted and the run has dried up: report the cause.
+        orchestrator
+            .complete_task("a", "done".to_string())
+            .await
+            .expect("registered");
+        assert_eq!(
+            orchestrator.stop_decision(5).await,
+            StopReason::SurfaceExhausted
+        );
+    }
+
+    /// The adaptive cycle is fed by every recorded wave: one evidence
+    /// item per task outcome and one trajectory step naming the task.
+    /// Before this wiring the cycle was constructed but never fed, so
+    /// its ranking and stopping judgement ran on an empty history.
+    #[tokio::test]
+    async fn adaptive_cycle_is_fed_by_recorded_outcomes() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        {
+            let mut tasks = orchestrator.tasks.write().await;
+            tasks.insert(
+                "scan".into(),
+                task("scan", BountyPhase::Reconnaissance, &[]),
+            );
+        }
+        orchestrator
+            .record_task_outcomes(&[("scan".to_string(), Ok("200 OK".to_string()))])
+            .await;
+        let snapshot = orchestrator.cycle_snapshot().await;
+        assert_eq!(snapshot.evidence_items, 1);
+        assert_eq!(snapshot.trajectory_steps, 1);
+        assert_eq!(snapshot.selected_action.as_deref(), Some("scan"));
+        assert_eq!(snapshot.active_hypotheses, Vec::<String>::new());
+    }
+
+    fn partial_attempt(task_id: &str, planned: usize, successful: usize) -> TaskCoverage {
+        TaskCoverage {
+            target: "example.com".to_string(),
+            task_id: task_id.to_string(),
+            tool: "noop".to_string(),
+            inputs_planned: planned,
+            inputs_attempted: successful,
+            successful_calls: successful,
+            in_flight_input_index: None,
+            failed_input_indices: Vec::new(),
+            deferred_input_indices: Vec::new(),
+            omitted_observation_lines: 0,
+            aggregate_output_truncated: false,
+            stop_reason: "test".to_string(),
+            input_manifest: "coverage/test.inputs.json".to_string(),
+            raw_artifacts: Vec::new(),
+            actor: None,
+            input_endpoints: Vec::new(),
+            finished_at: None,
+        }
+    }
+
+    /// A task completed despite a partial journal is re-queued whole on
+    /// resume: the phase loop re-runs it and the fresh attempt
+    /// supersedes the partial journal.
+    #[tokio::test]
+    async fn retest_requeues_completed_but_partial_tasks() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        {
+            let mut tasks = orchestrator.tasks.write().await;
+            let mut scan = task("scan_idor", BountyPhase::Reconnaissance, &[]);
+            scan.completed = true;
+            scan.result = Some("old".to_string());
+            tasks.insert("scan_idor".into(), scan);
+        }
+        orchestrator
+            .record_attempt(partial_attempt("scan_idor", 3, 1))
+            .await;
+        assert_eq!(
+            orchestrator.retest_incomplete_tasks().await,
+            vec!["scan_idor".to_string()]
+        );
+        let tasks = orchestrator.tasks.read().await;
+        let scan = &tasks["scan_idor"];
+        assert!(!scan.completed);
+        assert_eq!(scan.result, None);
+        assert_eq!(scan.retry_count, 0);
+    }
+
+    /// A partial task is NOT re-queued when a follow-up already covers
+    /// it — here the follow-up's `derived_from` finding names the
+    /// candidate's class — while an uncovered partial task still is.
+    #[tokio::test]
+    async fn retest_skips_tasks_covered_by_followups() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        orchestrator.vulnerabilities.write().await.insert(
+            "httpx:abc".to_string(),
+            "possible idor in /api/users".to_string(),
+        );
+        {
+            let mut tasks = orchestrator.tasks.write().await;
+            let mut scan_idor = task("scan_idor", BountyPhase::Reconnaissance, &[]);
+            scan_idor.completed = true;
+            tasks.insert("scan_idor".into(), scan_idor);
+            let mut scan_xss = task("scan_xss", BountyPhase::Reconnaissance, &[]);
+            scan_xss.completed = true;
+            tasks.insert("scan_xss".into(), scan_xss);
+            let mut followup = task(
+                "followup_authz_cross_actor_httpx_abc",
+                BountyPhase::Exploitation,
+                &[],
+            );
+            followup.params = serde_json::json!({"derived_from": "httpx:abc"});
+            tasks.insert("followup_authz_cross_actor_httpx_abc".into(), followup);
+        }
+        orchestrator
+            .record_attempt(partial_attempt("scan_idor", 3, 1))
+            .await;
+        orchestrator
+            .record_attempt(partial_attempt("scan_xss", 2, 1))
+            .await;
+        assert_eq!(
+            orchestrator.retest_incomplete_tasks().await,
+            vec!["scan_xss".to_string()]
+        );
+        let tasks = orchestrator.tasks.read().await;
+        assert!(tasks["scan_idor"].completed);
+        assert!(!tasks["scan_xss"].completed);
+    }
+
+    /// Coverage expansion landed only after the evidence gate.
+    #[tokio::test]
+    async fn coverage_tasks_are_registered() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        orchestrator.initialize().await.unwrap();
+        let ids: Vec<String> = {
+            let tasks = orchestrator.tasks.read().await;
+            tasks.keys().cloned().collect()
+        };
+        for expected in [
+            "surface_ffuf_params",
+            "exploit_ffuf_fuzz",
+            "matrix_auth_states",
+            "surface_gospider",
+        ] {
+            assert!(
+                ids.iter().any(|id| id == expected),
+                "coverage task {expected} should be registered: {ids:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn stop_reasons_render() {
+        assert_eq!(StopReason::SurfaceExhausted.as_str(), "surface_exhausted");
+        assert!(StopReason::Blocked.is_terminal());
+        assert!(!StopReason::Continue.is_terminal());
+    }
+
+    /// The dashboard must never report a surface that was never reached as
+    /// "secure". A partial attempt stays incomplete; an unreached endpoint is
+    /// a gap. This is the assertion that keeps "untested" distinct from
+    /// "clean".
+    #[tokio::test]
+    async fn coverage_dashboard_distinguishes_untested_from_refuted() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        orchestrator.record_subdomain("a.example.com").await;
+        orchestrator.record_subdomain("b.example.com").await;
+        {
+            let mut tasks = orchestrator.tasks.write().await;
+            for id in ["check_headers", "check_cors"] {
+                tasks.insert(id.into(), task(id, BountyPhase::AttackSurfaceMapping, &[]));
+            }
+        }
+
+        // One completed attempt and one partial attempt.
+        orchestrator
+            .execution_coverage
+            .write()
+            .await
+            .push(TaskCoverage {
+                target: "a.example.com".to_string(),
+                task_id: "check_headers".to_string(),
+                tool: "noop".to_string(),
+                inputs_planned: 1,
+                inputs_attempted: 1,
+                successful_calls: 1,
+                in_flight_input_index: None,
+                failed_input_indices: Vec::new(),
+                deferred_input_indices: Vec::new(),
+                omitted_observation_lines: 0,
+                aggregate_output_truncated: false,
+                stop_reason: StopReason::SurfaceExhausted.as_str().to_string(),
+                input_manifest: String::new(),
+                raw_artifacts: Vec::new(),
+                actor: None,
+                input_endpoints: Vec::new(),
+                finished_at: None,
+            });
+        orchestrator
+            .execution_coverage
+            .write()
+            .await
+            .push(TaskCoverage {
+                target: "b.example.com".to_string(),
+                task_id: "check_cors".to_string(),
+                tool: "noop".to_string(),
+                inputs_planned: 2,
+                inputs_attempted: 1,
+                successful_calls: 0,
+                in_flight_input_index: Some(0),
+                failed_input_indices: Vec::new(),
+                deferred_input_indices: Vec::new(),
+                omitted_observation_lines: 0,
+                aggregate_output_truncated: false,
+                stop_reason: "incomplete".to_string(),
+                input_manifest: String::new(),
+                raw_artifacts: Vec::new(),
+                actor: None,
+                input_endpoints: Vec::new(),
+                finished_at: None,
+            });
+
+        let dashboard = orchestrator.coverage_dashboard().await;
+
+        // Two discovered endpoints, one exercised.
+        assert_eq!(dashboard.stats.total_endpoints_discovered, 2);
+        assert_eq!(dashboard.stats.endpoints_tested, 1);
+        assert!(!dashboard.is_exhaustive());
+        assert_eq!(dashboard.incomplete_tests.len(), 1);
+        assert_eq!(dashboard.incomplete_tests[0].vuln_class, "cors");
+        assert_eq!(dashboard.refuted_classes, ["security-headers"]);
+        assert_eq!(dashboard.untested_classes, ["cors"]);
+    }
+    /// Every mapped class in the plan remains untested until a test completes.
+    #[tokio::test]
+    async fn dashboard_reports_unrun_planned_classes_as_untested() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        {
+            let mut tasks = orchestrator.tasks.write().await;
+            for id in ["inventory", "check_headers", "check_cors_a", "check_cors_b"] {
+                tasks.insert(id.into(), task(id, BountyPhase::AttackSurfaceMapping, &[]));
+            }
+        }
+        let dashboard = orchestrator.coverage_dashboard().await;
+        assert_eq!(dashboard.untested_classes, ["cors", "security-headers"]);
+        assert!(dashboard.tested_endpoints.is_empty());
+        // The task graph, not the attempt log, defines the universe.
+        assert!(!dashboard.is_exhaustive());
+    }
+
+    #[tokio::test]
+    async fn a_failed_task_is_retried_only_when_the_error_is_transient() {
+        for (error, expected) in [
+            ("httpx timed out after 60s", true),
+            ("connection reset by peer", true),
+            (
+                "no httpx inputs hydrated — run the prerequisite phase first",
+                false,
+            ),
+            ("tool could not start", false),
+            ("prior input 3 has an indeterminate outcome", false),
+            ("scope policy denied the target", false),
+        ] {
+            assert_eq!(retry_is_safe(error), expected, "{error}");
+        }
+    }
+
+    #[tokio::test]
+    async fn typed_errors_decide_retries_without_string_matching() {
+        use crate::r3v_code_app_core::bugbounty_error::BountyError;
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        orchestrator.initialize().await.unwrap();
+        let task_id = {
+            let mut tasks = orchestrator.tasks.write().await;
+            let task = tasks
+                .values_mut()
+                .find(|t| t.replay_safe())
+                .expect("a passive task");
+            task.max_retries = 2;
+            task.id.clone()
+        };
+        // Typed transient with no transient marker words in its message:
+        // the legacy string fallback would refuse this retry.
+        let wave = vec![(
+            task_id.clone(),
+            Err::<String, anyhow::Error>(anyhow::Error::new(BountyError::network_error(
+                "fetch",
+                "peer went away",
+                true,
+            ))),
+        )];
+        assert!(
+            orchestrator
+                .note_failed_attempts(&wave)
+                .await
+                .contains(&task_id)
+        );
+        // Typed permanent whose message contains a transient marker:
+        // the legacy string fallback would wrongly retry this.
+        let wave = vec![(
+            task_id.clone(),
+            Err::<String, anyhow::Error>(anyhow::Error::new(BountyError::network_error(
+                "fetch",
+                "connection reset by peer",
+                false,
+            ))),
+        )];
+        assert!(
+            !orchestrator
+                .note_failed_attempts(&wave)
+                .await
+                .contains(&task_id)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_transient_failure_stays_queued_until_retries_are_exhausted() {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        orchestrator.initialize().await.unwrap();
+        {
+            let mut tasks = orchestrator.tasks.write().await;
+            for task in tasks.values_mut() {
+                task.max_retries = 2;
+            }
+        }
+        let attempts = AtomicU32::new(0);
+        let results = orchestrator
+            .execute_phase_tasks(BountyPhase::Reconnaissance, |_task: &BountyTask| {
+                let attempts = &attempts;
+                async move {
+                    attempts.fetch_add(1, Ordering::SeqCst);
+                    Err::<String, anyhow::Error>(anyhow::anyhow!("connection reset by peer"))
+                }
+            })
+            .await;
+        // Four recon tasks, each given one initial attempt plus two retries.
+        assert_eq!(attempts.load(Ordering::SeqCst), 12);
+        // Only the final result per task is reported, not one per attempt.
+        assert_eq!(results.len(), 4);
+        assert!(results.iter().all(|(_, r)| r.is_err()));
+        // Only the phase that ran has consumed its attempts; every other phase
+        // is untouched, so scope the assertion to the executed phase.
+        let tasks = orchestrator.tasks.read().await;
+        let recon: Vec<&BountyTask> = tasks
+            .values()
+            .filter(|task| task.phase == BountyPhase::Reconnaissance)
+            .collect();
+        assert_eq!(recon.len(), 4, "recon phase task count changed");
+        assert!(
+            recon
+                .iter()
+                .all(|task| task.retry_count == task.max_retries),
+            "every attempted task should have exhausted its declared retries"
+        );
+        assert!(
+            tasks
+                .values()
+                .filter(|task| task.phase != BountyPhase::Reconnaissance)
+                .all(|task| task.retry_count == 0),
+            "tasks outside the executed phase must not be charged an attempt"
+        );
+    }
+
+    /// A successful retry must supersede the partial attempt it replaced.
+    ///
+    /// `TaskCoverage::is_partial` scans *every* recorded attempt, so keeping the
+    /// earlier partial record after a retry succeeds makes `stop_decision`
+    /// report `CoverageIncomplete` forever and the dashboard surface a gap that
+    /// no longer exists. This drives the production [`record_attempt`], not a
+    /// local re-implementation.
+    #[tokio::test]
+    async fn a_successful_retry_supersedes_the_partial_attempt_it_replaced() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        orchestrator.initialize().await.unwrap();
+        let attempt = |successful: usize, partial: bool| TaskCoverage {
+            target: "example.com".to_string(),
+            task_id: "recon_subfinder".to_string(),
+            tool: "subfinder".to_string(),
+            inputs_planned: 2,
+            inputs_attempted: if partial { 1 } else { 2 },
+            successful_calls: successful,
+            in_flight_input_index: partial.then_some(1),
+            failed_input_indices: Vec::new(),
+            deferred_input_indices: Vec::new(),
+            omitted_observation_lines: 0,
+            aggregate_output_truncated: false,
+            stop_reason: if partial { "interrupted" } else { "complete" }.to_string(),
+            input_manifest: String::new(),
+            raw_artifacts: Vec::new(),
+            actor: None,
+            input_endpoints: Vec::new(),
+            finished_at: None,
+        };
+
+        orchestrator.record_attempt(attempt(1, true)).await;
+        assert!(
+            orchestrator
+                .execution_coverage
+                .read()
+                .await
+                .iter()
+                .any(TaskCoverage::is_partial),
+            "a partial attempt is a real gap before the retry"
+        );
+
+        orchestrator.record_attempt(attempt(2, false)).await;
+        let attempts = orchestrator.execution_coverage.read().await;
+        assert_eq!(attempts.len(), 1, "the retry must replace, not accumulate");
+        assert!(
+            !attempts.iter().any(TaskCoverage::is_partial),
+            "a successful retry leaves no outstanding gap"
+        );
+        drop(attempts);
+        assert_ne!(
+            orchestrator.stop_decision(0).await,
+            StopReason::CoverageIncomplete,
+            "the hunt must not stay stuck in CoverageIncomplete after a clean retry"
+        );
+    }
+
+    /// A *different* task on the same target must not be superseded: the
+    /// replacement is scoped to one task, or a run would keep only its final
+    /// task's audit.
+    #[tokio::test]
+    async fn recording_an_attempt_does_not_discard_other_tasks_audits() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        orchestrator.initialize().await.unwrap();
+        let attempt = |task: &str| TaskCoverage {
+            target: "example.com".to_string(),
+            task_id: task.to_string(),
+            tool: "subfinder".to_string(),
+            inputs_planned: 1,
+            inputs_attempted: 1,
+            successful_calls: 1,
+            in_flight_input_index: None,
+            failed_input_indices: Vec::new(),
+            deferred_input_indices: Vec::new(),
+            omitted_observation_lines: 0,
+            aggregate_output_truncated: false,
+            stop_reason: "complete".to_string(),
+            input_manifest: String::new(),
+            raw_artifacts: Vec::new(),
+            actor: None,
+            input_endpoints: Vec::new(),
+            finished_at: None,
+        };
+        orchestrator
+            .record_attempt(attempt("recon_subfinder"))
+            .await;
+        orchestrator.record_attempt(attempt("recon_amass")).await;
+        assert_eq!(orchestrator.execution_coverage.read().await.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn adaptive_priorities_promote_evidence_tools_and_demote_failing_tools() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        orchestrator.initialize().await.unwrap();
+        // Two pending tasks on different tools, same base priority band.
+        let (good_id, bad_id) = {
+            let tasks = orchestrator.tasks.read().await;
+            let mut by_tool: Vec<(String, String, u32)> = tasks
+                .values()
+                .filter(|t| !t.completed)
+                .map(|t| (t.id.clone(), t.tool.clone(), t.priority))
+                .collect();
+            by_tool.sort();
+            // Pick two tasks in the same priority band with different tools.
+            let first = by_tool.first().expect("tasks exist").clone();
+            let second = by_tool
+                .iter()
+                .find(|(_, tool, prio)| *tool != first.1 && *prio == first.2)
+                .expect("a second tool in the same band")
+                .clone();
+            (first.0, second.0)
+        };
+        let (good_tool, bad_tool, base) = {
+            let tasks = orchestrator.tasks.read().await;
+            (
+                tasks[&good_id].tool.clone(),
+                tasks[&bad_id].tool.clone(),
+                tasks[&good_id].priority,
+            )
+        };
+        let _ = good_tool;
+        let _ = bad_tool;
+        // Feed two successful, evidence-producing outcomes for good_id's
+        // tool and two failures for bad_id's tool — via synthetic results
+        // keyed to OTHER completed tasks of those tools is complex; instead
+        // record outcomes directly against the two pending tasks' ids by
+        // marking them as result carriers is wrong (they are pending), so
+        // use dedicated completed carrier tasks sharing the tools.
+        let mk = |id: &str, tool: &str| BountyTask {
+            id: id.to_string(),
+            name: id.to_string(),
+            description: String::new(),
+            tool: tool.to_string(),
+            params: serde_json::json!({}),
+            phase: BountyPhase::Reconnaissance,
+            completed: true,
+            result: None,
+            dependencies: Vec::new(),
+            priority: 99,
+            estimated_duration: 10,
+            retry_count: 0,
+            max_retries: 0,
+        };
+        {
+            let mut tasks = orchestrator.tasks.write().await;
+            let gt = tasks[&good_id].tool.clone();
+            let bt = tasks[&bad_id].tool.clone();
+            tasks.insert("carrier_good_1".into(), mk("carrier_good_1", &gt));
+            tasks.insert("carrier_good_2".into(), mk("carrier_good_2", &gt));
+            tasks.insert("carrier_bad_1".into(), mk("carrier_bad_1", &bt));
+            tasks.insert("carrier_bad_2".into(), mk("carrier_bad_2", &bt));
+        }
+        orchestrator
+            .record_task_outcomes(&[
+                ("carrier_good_1".into(), Ok("hosts found".to_string())),
+                ("carrier_good_2".into(), Ok("more hosts".to_string())),
+                ("carrier_bad_1".into(), Err(anyhow::anyhow!("tool missing"))),
+                ("carrier_bad_2".into(), Err(anyhow::anyhow!("tool missing"))),
+            ])
+            .await;
+        orchestrator.adapt_pending_priorities().await;
+        let tasks = orchestrator.tasks.read().await;
+        assert!(
+            tasks[&good_id].priority < base,
+            "evidence-producing tool promoted: {} !< {base}",
+            tasks[&good_id].priority
+        );
+        assert!(
+            tasks[&bad_id].priority > base,
+            "failing tool demoted: {} !> {base}",
+            tasks[&bad_id].priority
+        );
+        // Idempotent: a second adaptation recomputes from base, no drift.
+        drop(tasks);
+        orchestrator.adapt_pending_priorities().await;
+        let tasks = orchestrator.tasks.read().await;
+        assert_eq!(tasks[&good_id].priority, base - 2);
+        assert_eq!(tasks[&bad_id].priority, base + 2);
+    }
+
+    #[tokio::test]
+    async fn verification_verdicts_feed_learning_stats() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        // A proof with no observed exchanges cannot verify: the gate is
+        // fail-closed, and the failed verdict still counts as an outcome.
+        let proof = crate::r3v_code_security_core::ProofObject::new("f1");
+        let verdict = orchestrator.record_verified_finding("f1", proof).await;
+        assert!(!verdict.verified);
+        assert_eq!(orchestrator.verified_finding_count().await, 0);
+        let snapshot = orchestrator.tool_outcomes_snapshot().await;
+        let stats = snapshot.get("proof_verification").expect("stats recorded");
+        assert_eq!(stats.verification_attempts, 1);
+        assert_eq!(stats.verification_successes, 0);
+        assert_eq!(stats.executions, 0);
+    }
+
+    #[tokio::test]
+    async fn followup_tasks_are_generated_from_findings_once() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        orchestrator.initialize().await.unwrap();
+        orchestrator
+            .record_vulnerability("idor_orders", "IDOR in order details")
+            .await;
+        let created = orchestrator.plan_followup_tasks().await;
+        assert_eq!(created.len(), 1);
+        let task = &created[0];
+        assert_eq!(task.tool, "httpx");
+        assert_eq!(task.phase, BountyPhase::Exploitation);
+        assert_eq!(task.params["actor"], "peer");
+        assert_eq!(task.params["auth_matrix"], true);
+        // Idempotent: planning again creates nothing new.
+        assert!(orchestrator.plan_followup_tasks().await.is_empty());
+        // Unrelated findings generate nothing.
+        let orch2 = BugBountyOrchestrator::new("example.com");
+        orch2.initialize().await.unwrap();
+        orch2
+            .record_vulnerability("tls_old", "TLS 1.0 enabled")
+            .await;
+        assert!(orch2.plan_followup_tasks().await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn completing_a_task_clears_its_retry_debt() {
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        orchestrator.initialize().await.unwrap();
+        {
+            let mut tasks = orchestrator.tasks.write().await;
+            let task = tasks.get_mut("recon_subfinder").unwrap();
+            task.retry_count = task.max_retries;
+        }
+        orchestrator
+            .complete_task("recon_subfinder", "a.example.com".to_string())
+            .await
+            .unwrap();
+        let tasks = orchestrator.tasks.read().await;
+        let task = tasks.get("recon_subfinder").unwrap();
+        assert!(task.completed);
+        assert_eq!(
+            task.retry_count, 0,
+            "a completed task has no outstanding retry debt"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_permanent_failure_is_not_retried() {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        let orchestrator = BugBountyOrchestrator::new("example.com");
+        orchestrator.initialize().await.unwrap();
+        let attempts = AtomicU32::new(0);
+        let results = orchestrator
+            .execute_phase_tasks(BountyPhase::Reconnaissance, |_task: &BountyTask| {
+                let attempts = &attempts;
+                async move {
+                    attempts.fetch_add(1, Ordering::SeqCst);
+                    Err::<String, anyhow::Error>(anyhow::anyhow!(
+                        "no dnsx inputs hydrated — run the prerequisite phase first"
+                    ))
+                }
+            })
+            .await;
+        let recon_tasks = orchestrator
+            .tasks
+            .read()
+            .await
+            .values()
+            .filter(|t| t.phase == BountyPhase::Reconnaissance)
+            .count();
+        assert_eq!(attempts.load(Ordering::SeqCst) as usize, recon_tasks);
+        assert_eq!(results.len(), recon_tasks);
+    }
+
+    #[tokio::test]
+    async fn unresolved_investigation_prevents_claiming_surface_exhaustion() {
+        let orchestrator = BugBountyOrchestrator::new("lab.example");
+        orchestrator
+            .ingest_tool_output(
+                "nuclei",
+                "[medium] https://lab.example/api/object vulnerability",
+            )
+            .await;
+        assert_eq!(
+            orchestrator.stop_decision(0).await,
+            StopReason::CoverageIncomplete
+        );
+        assert_eq!(
+            orchestrator.stop_decision(100).await,
+            StopReason::CoverageIncomplete
+        );
+        assert_eq!(orchestrator.verified_finding_count().await, 0);
+    }
+}

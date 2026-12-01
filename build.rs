@@ -6,17 +6,17 @@ use std::{
 
 const UNKNOWN: &str = "unknown";
 
-const ENV_RELEASE: &str = "ALPHACODE_RELEASE_BUILD";
-const ENV_SEMVER: &str = "ALPHACODE_BUILD_SEMVER";
-const ENV_GIT_HASH: &str = "ALPHACODE_BUILD_GIT_HASH";
-const ENV_GIT_DATE: &str = "ALPHACODE_BUILD_GIT_DATE";
-const ENV_GIT_DIRTY: &str = "ALPHACODE_BUILD_GIT_DIRTY";
-const ENV_GIT_TAG: &str = "ALPHACODE_BUILD_GIT_TAG";
-const ENV_CHANGELOG: &str = "ALPHACODE_BUILD_CHANGELOG_RAW";
-const ENV_METADATA: &str = "ALPHACODE_BUILD_METADATA_FILE";
+const ENV_RELEASE: &str = "R3V_CODE_RELEASE_BUILD";
+const ENV_SEMVER: &str = "R3V_CODE_BUILD_SEMVER";
+const ENV_GIT_HASH: &str = "R3V_CODE_BUILD_GIT_HASH";
+const ENV_GIT_DATE: &str = "R3V_CODE_BUILD_GIT_DATE";
+const ENV_GIT_DIRTY: &str = "R3V_CODE_BUILD_GIT_DIRTY";
+const ENV_GIT_TAG: &str = "R3V_CODE_BUILD_GIT_TAG";
+const ENV_CHANGELOG: &str = "R3V_CODE_BUILD_CHANGELOG_RAW";
+const ENV_METADATA: &str = "R3V_CODE_BUILD_METADATA_FILE";
 
-const ENV_MMDR_DISABLE: &str = "ALPHACODE_MMDR_SIZE_API_DISABLE";
-const ENV_MMDR_AVAILABLE: &str = "ALPHACODE_MMDR_SIZE_API_AVAILABLE";
+const ENV_MMDR_DISABLE: &str = "R3V_CODE_MMDR_SIZE_API_DISABLE";
+const ENV_MMDR_AVAILABLE: &str = "R3V_CODE_MMDR_SIZE_API_AVAILABLE";
 
 const CFG_MMDR_SIZE_API: &str = "mmdr_size_api_available";
 
@@ -181,7 +181,7 @@ fn resolve_build_version(base: Version, repo_root: &Path) -> String {
     base.with_patch_offset(commits).as_string()
 }
 
-/// When `ALPHACODE_RELEASE_BUILD` is set, try to extract the version from the
+/// When `R3V_CODE_RELEASE_BUILD` is set, try to extract the version from the
 /// current git tag. Looks for tags matching `v*.*.*` at HEAD and returns the
 /// version string (without the `v` prefix).
 fn extract_version_from_release_tag(repo_root: &Path) -> Option<String> {
@@ -453,25 +453,25 @@ fn emit_build_environment(info: &BuildInfo) {
     // The update-comparison semver must reflect the *actual* code the user
     // is running, not just the package base tag. For release builds we use
     // the build_version (which now comes from the git tag via
-    // extract_version_from_release_tag, or from ALPHACODE_BUILD_SEMVER in CI)
+    // extract_version_from_release_tag, or from R3V_CODE_BUILD_SEMVER in CI)
     // so v1.0.27 correctly identifies v1.0.28 as newer. For dev builds, the
     // binary already contains commits past the latest tagged release, so we
     // use build_version (base + commit count) and avoid the "already up to
     // date" bug.
     let update_semver = info.build_version.clone();
 
-    emit_env("ALPHACODE_GIT_HASH", &info.git_hash);
-    emit_env("ALPHACODE_GIT_DATE", &info.git_date);
-    emit_env("ALPHACODE_VERSION", &version);
-    emit_env("ALPHACODE_SEMVER", &info.build_version);
-    emit_env("ALPHACODE_BASE_SEMVER", &base_semver);
-    emit_env("ALPHACODE_UPDATE_SEMVER", &update_semver);
-    emit_env("ALPHACODE_GIT_TAG", &info.git_tag);
-    emit_env("ALPHACODE_CHANGELOG", &info.changelog);
-    emit_env("ALPHACODE_PKG_VERSION", &info.package_version);
+    emit_env("R3V_CODE_GIT_HASH", &info.git_hash);
+    emit_env("R3V_CODE_GIT_DATE", &info.git_date);
+    emit_env("R3V_CODE_VERSION", &version);
+    emit_env("R3V_CODE_SEMVER", &info.build_version);
+    emit_env("R3V_CODE_BASE_SEMVER", &base_semver);
+    emit_env("R3V_CODE_UPDATE_SEMVER", &update_semver);
+    emit_env("R3V_CODE_GIT_TAG", &info.git_tag);
+    emit_env("R3V_CODE_CHANGELOG", &info.changelog);
+    emit_env("R3V_CODE_PKG_VERSION", &info.package_version);
 
     if info.release {
-        emit_env("ALPHACODE_RELEASE_BUILD", "1");
+        emit_env("R3V_CODE_RELEASE_BUILD", "1");
     }
 }
 
@@ -485,7 +485,7 @@ fn emit_env(name: &str, value: &str) {
 
 /// Compress the bundled skill corpus into a single deflated blob.
 ///
-/// The manifest is read from `src/alphacode_base/bundled_skills.rs`, packed by
+/// The manifest is read from `src/r3v_code_base/bundled_skills.rs`, packed by
 /// `scripts/bundled_skills_manifest.py`, then deflated here and emitted as one
 /// `include_bytes!` target. This replaces ~290 `include_str!` calls whose
 /// contents were several megabytes of *plaintext documentation* inside the
@@ -504,7 +504,7 @@ fn configure_bundled_skills(root: &Path) {
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
     let manifest = root
         .join("src")
-        .join("alphacode_base")
+        .join("r3v_code_base")
         .join("bundled_skills.json");
     let packer = root.join("scripts").join("bundled_skills_manifest.py");
 
@@ -513,7 +513,7 @@ fn configure_bundled_skills(root: &Path) {
     println!(
         "cargo:rerun-if-changed={}",
         root.join("src")
-            .join("alphacode_base")
+            .join("r3v_code_base")
             .join("bundled_skills")
             .display()
     );
@@ -535,7 +535,7 @@ fn configure_bundled_skills(root: &Path) {
     // The packer already deflates the body data, so write its output as-is.
     fs::write(&target, packed).expect("write compressed bundled skills");
     println!(
-        "cargo:rustc-env=ALPHACODE_BUNDLED_SKILLS_BYTES={}",
+        "cargo:rustc-env=R3V_CODE_BUNDLED_SKILLS_BYTES={}",
         target.display()
     );
 }
@@ -592,13 +592,13 @@ fn configure_mmdr() {
 // GUI static assets
 // -----------------------------------------------------------------------------
 
-const ENV_REQUIRE_GUI_ASSETS: &str = "ALPHACODE_REQUIRE_GUI_ASSETS";
+const ENV_REQUIRE_GUI_ASSETS: &str = "R3V_CODE_REQUIRE_GUI_ASSETS";
 
 /// Compress built frontend assets (`src/cli/gui/ui/dist`) with deterministic
 /// gzip and generate `OUT_DIR/gui_embedded_assets.rs`.
 ///
-/// On release builds (`ALPHACODE_RELEASE_BUILD=1`) or when
-/// `ALPHACODE_REQUIRE_GUI_ASSETS=1` is set, missing or incomplete frontend
+/// On release builds (`R3V_CODE_RELEASE_BUILD=1`) or when
+/// `R3V_CODE_REQUIRE_GUI_ASSETS=1` is set, missing or incomplete frontend
 /// assets are a hard build error so a release can never ship an empty GUI.
 /// Local developer builds without `ui/dist` still compile cleanly with an
 /// empty asset table.
@@ -754,11 +754,11 @@ fn configure_windows_desktop(root: &Path, info: &BuildInfo) {
         return;
     }
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
-    let icon = root.join("assets").join("app-icons").join("alphacode.ico");
+    let icon = root.join("assets").join("app-icons").join("r3v_code.ico");
     let manifest = root
         .join("assets")
         .join("app-icons")
-        .join("alphacode.manifest");
+        .join("r3v_code.manifest");
     let host_source = root.join("src").join("cli").join("gui").join("GuiHost.cs");
     for path in [&icon, &manifest, &host_source] {
         println!("cargo:rerun-if-changed={}", path.display());
@@ -769,19 +769,19 @@ fn configure_windows_desktop(root: &Path, info: &BuildInfo) {
             .join("Framework64")
             .join("v4.0.30319")
             .join("csc.exe");
-        let host = out.join("AlphaCode.Desktop.exe");
+        let host = out.join("R3v-code.Desktop.exe");
         compile_windows_gui_host(&compiler, &host, &icon, &manifest, &host_source, info);
         // OUT_DIR is <profile>/build/<package>/out.
         if let Some(profile_dir) = out.ancestors().nth(3) {
-            let sibling = profile_dir.join("AlphaCode.Desktop.exe");
+            let sibling = profile_dir.join("R3v-code.Desktop.exe");
             if fs::read(&sibling).ok() != fs::read(&host).ok() {
                 fs::copy(&host, &sibling).expect("stage Windows desktop launcher");
             }
         }
     }
     if target.contains("msvc") {
-        let source = out.join("alphacode-icon.rc");
-        let resource = out.join("alphacode-icon.res");
+        let source = out.join("r3v_code-icon.rc");
+        let resource = out.join("r3v_code-icon.res");
         let icon_path = icon.to_string_lossy().replace('\\', "\\\\");
         // Ship the version resource too, not just the icon. Without a
         // VERSIONINFO block Windows reports FileVersion 0.0.0.0 and empty
@@ -802,15 +802,15 @@ fn configure_windows_desktop(root: &Path, info: &BuildInfo) {
         rc.push_str(&format!("PRODUCTVERSION {version_csv}\n"));
         rc.push_str("FILEOS 0x40004\nFILETYPE 1\nBEGIN\n");
         rc.push_str("BLOCK \"StringFileInfo\"\nBEGIN\nBLOCK \"040904b0\"\nBEGIN\n");
-        rc.push_str("VALUE \"FileDescription\", \"AlphaCode - Terminal coding agent\\0\"\n");
-        rc.push_str("VALUE \"ProductName\", \"AlphaCode\\0\"\n");
-        rc.push_str("VALUE \"CompanyName\", \"AlphaCode\\0\"\n");
+        rc.push_str("VALUE \"FileDescription\", \"R3v-code - Terminal coding agent\\0\"\n");
+        rc.push_str("VALUE \"ProductName\", \"R3v-code\\0\"\n");
+        rc.push_str("VALUE \"CompanyName\", \"R3v-code\\0\"\n");
         // Empty LegalCopyright is itself an "unattributed binary" signal, and it
         // leaves Explorer's Properties dialog incomplete for anyone verifying a
         // downloaded release. scripts/verify-pe-metadata.py fails the build if a
         // shipped PE is missing it.
         rc.push_str("VALUE \"LegalCopyright\", \"Copyright (c) Ali Essam\\0\"\n");
-        rc.push_str("VALUE \"OriginalFilename\", \"alphacode.exe\\0\"\n");
+        rc.push_str("VALUE \"OriginalFilename\", \"r3v_code.exe\\0\"\n");
         rc.push_str(&format!("VALUE \"FileVersion\", \"{version_dotted}\\0\"\n"));
         rc.push_str(&format!(
             "VALUE \"ProductVersion\", \"{version_dotted}\\0\"\n"
@@ -825,7 +825,7 @@ fn configure_windows_desktop(root: &Path, info: &BuildInfo) {
             .output();
         match result {
             Ok(result) if result.status.success() => {
-                println!("cargo:rustc-link-arg-bin=alphacode={}", resource.display())
+                println!("cargo:rustc-link-arg-bin=r3v_code={}", resource.display())
             }
             Ok(result) => panic!(
                 "icon resource build failed: {}",
@@ -861,9 +861,9 @@ fn compile_windows_gui_host(
     fs::write(
         &metadata_source,
         format!(
-            "[assembly: System.Reflection.AssemblyTitle(\"AlphaCode Desktop\")]\n\
-             [assembly: System.Reflection.AssemblyProduct(\"AlphaCode\")]\n\
-             [assembly: System.Reflection.AssemblyCompany(\"AlphaCode\")]\n\
+            "[assembly: System.Reflection.AssemblyTitle(\"R3v-code Desktop\")]\n\
+             [assembly: System.Reflection.AssemblyProduct(\"R3v-code\")]\n\
+             [assembly: System.Reflection.AssemblyCompany(\"R3v-code\")]\n\
              [assembly: System.Reflection.AssemblyCopyright(\"Copyright (c) Ali Essam\")]\n\
              [assembly: System.Reflection.AssemblyFileVersion(\"{major}.{minor}.{patch}.0\")]\n\
              [assembly: System.Reflection.AssemblyVersion(\"{major}.{minor}.{patch}.0\")]\n\
@@ -884,7 +884,7 @@ fn compile_windows_gui_host(
         .expect("start desktop host compiler");
     assert!(
         result.status.success(),
-        "AlphaCode.Desktop.exe build failed: {} {}",
+        "R3v-code.Desktop.exe build failed: {} {}",
         String::from_utf8_lossy(&result.stdout),
         String::from_utf8_lossy(&result.stderr)
     );

@@ -2,7 +2,7 @@
 
 ## Build and verification
 
-This repository is one Cargo package, `alphacode`, with its manifest at the repository root and library entry at `src/lib.rs`. Directories named `src/alphacode_*` are modules, not packages; do not pass them to `cargo -p`.
+This repository is one Cargo package, `r3v_code`, with its manifest at the repository root and library entry at `src/lib.rs`. Directories named `src/r3v_code_*` are modules, not packages; do not pass them to `cargo -p`.
 
 Run the relevant checks with:
 
@@ -39,7 +39,7 @@ name (`make test-one FILTER=…`) reuses it; running the whole suite to check on
 function pays the full link cost for nothing. Reserve the full suite for the
 final gate.
 
-On Windows, build outside OneDrive. Keep `CARGO_TARGET_DIR` at `C:\Users\or0to\AppData\Local\Temp\alphacode-target`. Load the VS 2022 MSVC environment in the same PowerShell process before building:
+On Windows, build outside OneDrive. Keep `CARGO_TARGET_DIR` at `C:\Users\or0to\AppData\Local\Temp\r3v_code-target`. Load the VS 2022 MSVC environment in the same PowerShell process before building:
 
 ```powershell
 $vc = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
@@ -48,7 +48,7 @@ cmd /c "`"$vc`" >nul 2>&1 && set" | ForEach-Object {
     [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process')
   }
 }
-$env:CARGO_TARGET_DIR = "C:\Users\or0to\AppData\Local\Temp\alphacode-target"
+$env:CARGO_TARGET_DIR = "C:\Users\or0to\AppData\Local\Temp\r3v_code-target"
 ```
 
 When working in a shared checkout, inspect diffs before reverting or stashing; preserve other in-flight changes.

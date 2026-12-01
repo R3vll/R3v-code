@@ -38,4 +38,4 @@ Final working-tree validation completed successfully:
 - `cargo test --lib -- --quiet`: **6,360 passed, zero failures, 11 ignored**, 236.64 seconds.
 - Whitespace check on changed source files passed.
 
-Windows builds used the VS 2022 MSVC environment and `CARGO_TARGET_DIR=C:\Users\or0to\AppData\Local\Temp\alphacode-target`, outside OneDrive. Existing in-flight changes were preserved.
+Windows builds used the VS 2022 MSVC environment and `CARGO_TARGET_DIR=C:\Users\or0to\AppData\Local\Temp\r3v_code-target`, outside OneDrive. Existing in-flight changes were preserved.

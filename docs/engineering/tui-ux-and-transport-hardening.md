@@ -71,7 +71,7 @@ For an intended unverified inspection:
 {"url":"https://your-authorized-host/","insecure":true}
 ```
 
-The explicit live diagnostic test uses `ALPHACODE_WEBFETCH_TEST_URL` and is
+The explicit live diagnostic test uses `R3V_CODE_WEBFETCH_TEST_URL` and is
 ignored by default. It checks verified failure, opt-out success with labeling,
 and verified failure again to prove the default client was not weakened.
 
@@ -89,7 +89,7 @@ Unicode query editing, modal focus, draft preservation, search recovery,
 viewport paging, latency summary math, TLS opt-in/origin boundaries and output
 labeling, and the background action alias.
 
-Optional `ALPHACODE_TUI_REVIEW_DIR` exports the asserted render cells as JSON for
+Optional `R3V_CODE_TUI_REVIEW_DIR` exports the asserted render cells as JSON for
 offscreen visual review. These fixtures are not a live terminal screenshot.
 Live inspection was unavailable: the app exposed no targetable window and the
 Computer Use policy blocked launching Windows Terminal. Actual terminal font

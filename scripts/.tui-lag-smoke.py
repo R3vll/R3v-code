@@ -11,7 +11,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parent.parent
-EXE = Path('C:/Users/or0to/AppData/Local/Temp/alphacode-target/release/alphacode.exe')
+EXE = Path('C:/Users/or0to/AppData/Local/Temp/r3v_code-target/release/r3v_code.exe')
 k = c.WinDLL('kernel32', use_last_error=True)
 u = c.WinDLL('user32', use_last_error=True)
 
@@ -68,11 +68,11 @@ with tempfile.TemporaryDirectory(prefix='.tui-lag-smoke-', dir=ROOT / 'scripts')
     runtime.mkdir()
     (home / 'config.toml').write_text('[display]\ndebug_socket = true\n[launch_hotkeys]\nenabled = false\n', encoding='utf-8')
     env = os.environ.copy()
-    env.update(ALPHACODE_HOME=str(home), ALPHACODE_RUNTIME_DIR=str(runtime),
-               ALPHACODE_SOCKET=str(runtime / 'smoke.sock'), ALPHACODE_DEBUG_CONTROL='1',
-               ALPHACODE_TELEMETRY='0', TERM='xterm-256color', COLORTERM='truecolor')
+    env.update(R3V_CODE_HOME=str(home), R3V_CODE_RUNTIME_DIR=str(runtime),
+               R3V_CODE_SOCKET=str(runtime / 'smoke.sock'), R3V_CODE_DEBUG_CONTROL='1',
+               R3V_CODE_TELEMETRY='0', TERM='xterm-256color', COLORTERM='truecolor')
     env.pop('NO_COLOR', None)
-    for name in ['ALPHACODE_RESUMING', 'ALPHACODE_NAMED_PROVIDER_PROFILE', 'ALPHACODE_CLIENT_SELFDEV']:
+    for name in ['R3V_CODE_RESUMING', 'R3V_CODE_NAMED_PROVIDER_PROFILE', 'R3V_CODE_CLIENT_SELFDEV']:
         env.pop(name, None)
     socket = runtime / 'smoke-debug.sock'
     normalized = str(socket).replace('\\', '/').lower()
@@ -184,7 +184,7 @@ with tempfile.TemporaryDirectory(prefix='.tui-lag-smoke-', dir=ROOT / 'scripts')
         check(set_window(out_handle, True, c.byref(Rect(0, 0, width - 1, height - 1))), 'resize window')
 
     try:
-        print('ALPHACODE_PROGRESS ' + json.dumps({'message': 'Starting isolated temporary server and Windows console editor'}), flush=True)
+        print('R3V_CODE_PROGRESS ' + json.dumps({'message': 'Starting isolated temporary server and Windows console editor'}), flush=True)
         server = subprocess.Popen(common + ['--provider', 'ollama', '--model', 'editor-smoke', 'serve', '--temporary-server', '--owner-pid', str(os.getpid()), '--temp-idle-timeout-secs', '90', '--server-name', 'tui-lag-smoke'], env=env, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
         debug('server:info', timeout=20)
         client = subprocess.Popen(common, env=env, cwd=ROOT, creationflags=subprocess.CREATE_NEW_CONSOLE)
@@ -228,7 +228,7 @@ with tempfile.TemporaryDirectory(prefix='.tui-lag-smoke-', dir=ROOT / 'scripts')
             wait_state(draft, len(draft.encode()))
             result['native_console_samples'].append({'draft_bytes': len(draft.encode()), 'screen_size': dimensions, 'samples': len(timings), 'key_to_console_buffer_ms': {'p50': statistics.median(timings), 'max': max(timings)}})
             result['checks'].append('native insert/backspace restores ' + str(len(draft.encode())) + '-byte draft and caret')
-            print('ALPHACODE_PROGRESS ' + json.dumps({'message': result['checks'][-1]}), flush=True)
+            print('R3V_CODE_PROGRESS ' + json.dumps({'message': result['checks'][-1]}), flush=True)
         resize(100, 35)
         wait_screen('TUILAGTAIL', 'TUILAGTAILx')
         key(36)
@@ -258,8 +258,8 @@ with tempfile.TemporaryDirectory(prefix='.tui-lag-smoke-', dir=ROOT / 'scripts')
         key(ord('Z'), '\x1a', 0x8)
         wait_state(selected, len(selected.encode()))
         result['checks'].append('native clear draft and undo restore exact content')
-        debug('client:set_input:@src/alphacode_tui/tui/ui_in')
-        wait_state('@src/alphacode_tui/tui/ui_in')
+        debug('client:set_input:@src/r3v_code_tui/tui/ui_in')
+        wait_state('@src/r3v_code_tui/tui/ui_in')
         key(9, '\t')
         deadline = time.perf_counter() + 5
         while True:

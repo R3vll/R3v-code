@@ -1,12 +1,12 @@
-# AlphaCode 1.0.73 validation
+# R3v-code 1.0.73 validation
 
 ## Baseline and scope
 
 - The checked-out `main`, local `origin/main`, and `v1.0.72` tag resolve to
   `0215ad03134b5509fe9a9ab9de61cb98a5a29a9d`.
-- Before this change, `Cargo.toml` and the AlphaCode package entry in
+- Before this change, `Cargo.toml` and the R3v-code package entry in
   `Cargo.lock` said `1.0.70`; they now say `1.0.73`. Build metadata reports
-  `alphacode v1.0.73-dev` for this dirty working tree.
+  `r3v_code v1.0.73-dev` for this dirty working tree.
 - No dependency versions changed. No commit, tag, push, or publication was
   created.
 - This candidate focuses on local-model context sizing, stream recovery,
@@ -63,7 +63,7 @@
 - `cargo test --locked --test llamacpp_compat -- --test-threads=1` — 8 passed.
 - `cargo clippy --lib --locked -- -D warnings` — passed.
 - `cargo build --release --locked` — passed; the executable was built under
-  `C:\Users\or0to\AppData\Local\Temp\alphacode-target`.
+  `C:\Users\or0to\AppData\Local\Temp\r3v_code-target`.
 - Release executable local-model smoke runs — greeting and file-read task both
   completed without reconnecting; the file-read run exited with status 0.
 - `git diff --check` — passed (Git emitted only its configured LF-to-CRLF
@@ -125,15 +125,15 @@ The 1.0.73 candidate received a focused composer audit and regression fix on
   user and the new grapheme tests.
 - `cargo clippy --lib --locked -- -D warnings` — passed.
 - `cargo build --release --locked` — passed on Windows/MSVC, with target files
-  under `C:\Users\or0to\AppData\Local\Temp\alphacode-target`.
-- Release-binary version smoke check — `alphacode v1.0.73-dev (0215ad0, dirty)`.
+  under `C:\Users\or0to\AppData\Local\Temp\r3v_code-target`.
+- Release-binary version smoke check — `r3v_code v1.0.73-dev (0215ad0, dirty)`.
   The `-dev` and dirty marker are expected until a clean tagged release build.
 - No latency or throughput benchmark was run; this input correctness change
   makes no speed claim.
 
 ### GitHub release preparation and remaining work
 
-- `Cargo.toml`, the AlphaCode package entry in `Cargo.lock`, and the changelog
+- `Cargo.toml`, the R3v-code package entry in `Cargo.lock`, and the changelog
   identify this candidate as 1.0.73. The composer fix is listed under the
   1.0.73 changelog section.
 - `.github/workflows/release.yml` runs on `v*.*.*` tags, creates a draft GitHub

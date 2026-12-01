@@ -3,7 +3,7 @@
 Provider admission now combines the existing in-process concurrency gate with
 rolling request budgets and persistent cooldowns shared by local Alphacode
 processes. The ledger lives under the OS local cache directory at
-`alphacode/provider-limits`. Files contain timestamps, with hashed endpoint
+`r3v_code/provider-limits`. Files contain timestamps, with hashed endpoint
 origins as filenames; API keys and prompts are never stored there.
 
 TokenHarbor defaults to 50 requests per minute and 1,500 per hour, leaving
@@ -16,10 +16,10 @@ same account, so HTTP 429 responses remain authoritative.
 
 | Environment variable | Default | Meaning |
 | --- | --- | --- |
-| `ALPHACODE_PROVIDER_REQUESTS_PER_MINUTE` | 50 for TokenHarbor; 0 elsewhere | Rolling minute allowance per origin |
-| `ALPHACODE_PROVIDER_REQUESTS_PER_HOUR` | 1500 for TokenHarbor; 0 elsewhere | Rolling hour allowance per origin |
-| `ALPHACODE_MEMORY_REQUESTS_PER_MINUTE` | 12 | Additional shared allowance for optional memory work |
-| `ALPHACODE_MEMORY_REQUESTS_PER_HOUR` | 120 | Additional shared allowance for optional memory work |
+| `R3V_CODE_PROVIDER_REQUESTS_PER_MINUTE` | 50 for TokenHarbor; 0 elsewhere | Rolling minute allowance per origin |
+| `R3V_CODE_PROVIDER_REQUESTS_PER_HOUR` | 1500 for TokenHarbor; 0 elsewhere | Rolling hour allowance per origin |
+| `R3V_CODE_MEMORY_REQUESTS_PER_MINUTE` | 12 | Additional shared allowance for optional memory work |
+| `R3V_CODE_MEMORY_REQUESTS_PER_HOUR` | 120 | Additional shared allowance for optional memory work |
 
 Zero disables that proactive window, not server cooldowns. Paid TokenHarbor
 accounts can explicitly disable its proactive windows. Existing concurrency

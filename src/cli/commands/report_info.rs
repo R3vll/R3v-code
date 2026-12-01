@@ -170,8 +170,8 @@ pub(super) fn run_auth_status_command(emit_json: bool) -> Result<()> {
 }
 
 fn build_auth_status_report() -> AuthStatusReport {
-    let status = crate::alphacode_base::auth::AuthStatus::check();
-    let validation = crate::alphacode_base::auth::validation::load_all();
+    let status = crate::r3v_code_base::auth::AuthStatus::check();
+    let validation = crate::r3v_code_base::auth::validation::load_all();
     let providers = crate::provider_catalog::auth_status_login_providers();
     let reports = providers
         .into_iter()
@@ -197,10 +197,10 @@ fn build_auth_status_report() -> AuthStatusReport {
                 last_refresh: assessment
                     .last_refresh
                     .as_ref()
-                    .map(crate::alphacode_base::auth::refresh_state::format_record_label),
+                    .map(crate::r3v_code_base::auth::refresh_state::format_record_label),
                 validation: validation
                     .get(provider.id)
-                    .map(crate::alphacode_base::auth::validation::format_record_label),
+                    .map(crate::r3v_code_base::auth::validation::format_record_label),
                 auth_kind: provider.auth_kind.label().to_string(),
                 recommended: provider.recommended,
             }
@@ -210,7 +210,7 @@ fn build_auth_status_report() -> AuthStatusReport {
     AuthStatusReport {
         any_available: status.has_any_available(),
         providers: reports,
-        oauth_accounts: crate::alphacode_base::auth::connected_oauth_accounts()
+        oauth_accounts: crate::r3v_code_base::auth::connected_oauth_accounts()
             .into_iter()
             .map(|account| OAuthAccountStatusReport {
                 provider_id: account.provider_id,
@@ -286,7 +286,7 @@ async fn build_auth_doctor_report(
     provider_arg: Option<&str>,
     validate: bool,
 ) -> Result<AuthDoctorReport> {
-    let mut status = crate::alphacode_base::auth::AuthStatus::check();
+    let mut status = crate::r3v_code_base::auth::AuthStatus::check();
     let providers = select_auth_doctor_providers(provider_arg, &status)?;
     let mut reports = Vec::new();
 
@@ -298,14 +298,14 @@ async fn build_auth_doctor_report(
             None
         };
         if validation_result.is_some() {
-            crate::alphacode_base::auth::AuthStatus::invalidate_cache();
-            status = crate::alphacode_base::auth::AuthStatus::check();
+            crate::r3v_code_base::auth::AuthStatus::invalidate_cache();
+            status = crate::r3v_code_base::auth::AuthStatus::check();
         }
         let assessment = status.assessment_for_provider(provider);
         let validation = assessment
             .last_validation
             .as_ref()
-            .map(crate::alphacode_base::auth::validation::format_record_label);
+            .map(crate::r3v_code_base::auth::validation::format_record_label);
         let validation_detail = assessment
             .last_validation
             .as_ref()
@@ -313,7 +313,7 @@ async fn build_auth_doctor_report(
         let last_refresh = assessment
             .last_refresh
             .as_ref()
-            .map(crate::alphacode_base::auth::refresh_state::format_record_label);
+            .map(crate::r3v_code_base::auth::refresh_state::format_record_label);
         let last_refresh_detail =
             assessment
                 .last_refresh
@@ -323,12 +323,12 @@ async fn build_auth_doctor_report(
                     last_success_ms: record.last_success_ms,
                     last_error: record.last_error.clone(),
                 });
-        let recommended_actions = crate::alphacode_base::auth::doctor::recommended_actions(
+        let recommended_actions = crate::r3v_code_base::auth::doctor::recommended_actions(
             provider,
             &assessment,
             validation_result.as_deref(),
         );
-        let diagnostics = crate::alphacode_base::auth::doctor::diagnostics(
+        let diagnostics = crate::r3v_code_base::auth::doctor::diagnostics(
             provider,
             &assessment,
             validation_result.as_deref(),
@@ -336,7 +336,7 @@ async fn build_auth_doctor_report(
         let method = assessment.method_detail.clone();
         let account = assessment.account_summary.clone();
         let health = assessment.health_summary();
-        let needs_attention = crate::alphacode_base::auth::doctor::needs_attention(
+        let needs_attention = crate::r3v_code_base::auth::doctor::needs_attention(
             &assessment,
             validation_result.as_deref(),
         );
@@ -386,21 +386,21 @@ async fn run_auth_doctor_validation(
         Ok(Ok(())) => "validation passed".to_string(),
         Ok(Err(err)) => err.to_string(),
         Err(_) => format!(
-            "validation timed out after {}s; run `alphacode auth-test --provider {}` for detailed output",
+            "validation timed out after {}s; run `r3v_code auth-test --provider {}` for detailed output",
             AUTH_DOCTOR_VALIDATION_TIMEOUT_SECS, provider.id
         ),
     }
 }
 
 fn auth_doctor_validation_detail(
-    record: &crate::alphacode_base::auth::validation::ProviderValidationRecord,
+    record: &crate::r3v_code_base::auth::validation::ProviderValidationRecord,
 ) -> AuthDoctorValidationDetail {
     AuthDoctorValidationDetail {
         checked_at_ms: record.checked_at_ms,
         success: record.success,
         provider_smoke_ok: record.provider_smoke_ok,
         tool_smoke_ok: record.tool_smoke_ok,
-        stale: crate::alphacode_base::auth::doctor::validation_is_stale(record.checked_at_ms),
+        stale: crate::r3v_code_base::auth::doctor::validation_is_stale(record.checked_at_ms),
         summary: record.summary.clone(),
     }
 }
@@ -453,16 +453,16 @@ pub(super) async fn run_provider_current_command(
 
 pub(super) fn run_version_command(emit_json: bool) -> Result<()> {
     let report = VersionReport {
-        version: crate::alphacode_build_meta::version().to_string(),
-        semver: crate::alphacode_build_meta::semver().to_string(),
-        base_semver: crate::alphacode_build_meta::base_semver().to_string(),
-        update_semver: crate::alphacode_build_meta::update_semver().to_string(),
-        git_hash: crate::alphacode_build_meta::git_hash().to_string(),
-        git_tag: crate::alphacode_build_meta::git_tag().to_string(),
+        version: crate::r3v_code_build_meta::version().to_string(),
+        semver: crate::r3v_code_build_meta::semver().to_string(),
+        base_semver: crate::r3v_code_build_meta::base_semver().to_string(),
+        update_semver: crate::r3v_code_build_meta::update_semver().to_string(),
+        git_hash: crate::r3v_code_build_meta::git_hash().to_string(),
+        git_tag: crate::r3v_code_build_meta::git_tag().to_string(),
         build_time: crate::build::current_binary_build_time_string()
             .unwrap_or_else(|| "unknown".to_string()),
-        git_date: crate::alphacode_build_meta::git_date().to_string(),
-        release_build: crate::alphacode_build_meta::is_release_build(),
+        git_date: crate::r3v_code_build_meta::git_date().to_string(),
+        release_build: crate::r3v_code_build_meta::is_release_build(),
     };
 
     if emit_json {
@@ -498,8 +498,8 @@ pub(super) async fn run_usage_command(emit_json: bool) -> Result<()> {
         println!("No connected providers");
         println!();
         println!("Next steps:");
-        println!("- Use `alphacode login --provider claude` to connect Claude OAuth.");
-        println!("- Use `alphacode login --provider openai` to connect ChatGPT / Codex OAuth.");
+        println!("- Use `r3v_code login --provider claude` to connect Claude OAuth.");
+        println!("- Use `r3v_code login --provider openai` to connect ChatGPT / Codex OAuth.");
         return Ok(());
     }
 
@@ -552,13 +552,13 @@ pub(super) async fn run_usage_command(emit_json: bool) -> Result<()> {
 
 fn select_auth_doctor_providers(
     provider_arg: Option<&str>,
-    status: &crate::alphacode_base::auth::AuthStatus,
+    status: &crate::r3v_code_base::auth::AuthStatus,
 ) -> Result<Vec<crate::provider_catalog::LoginProviderDescriptor>> {
     if let Some(provider_arg) = provider_arg {
         let provider =
             crate::provider_catalog::resolve_login_provider(provider_arg).ok_or_else(|| {
                 anyhow::anyhow!(
-                    "Unknown provider '{}'. Use `alphacode provider list` to see valid provider ids.",
+                    "Unknown provider '{}'. Use `r3v_code provider list` to see valid provider ids.",
                     provider_arg
                 )
             })?;
@@ -657,11 +657,11 @@ pub(super) fn list_cli_providers() -> Vec<ProviderListEntry> {
         .collect()
 }
 
-fn auth_state_label(state: crate::alphacode_base::auth::AuthState) -> &'static str {
+fn auth_state_label(state: crate::r3v_code_base::auth::AuthState) -> &'static str {
     match state {
-        crate::alphacode_base::auth::AuthState::Available => "available",
-        crate::alphacode_base::auth::AuthState::Expired => "expired",
-        crate::alphacode_base::auth::AuthState::NotConfigured => "not_configured",
+        crate::r3v_code_base::auth::AuthState::Available => "available",
+        crate::r3v_code_base::auth::AuthState::Expired => "expired",
+        crate::r3v_code_base::auth::AuthState::NotConfigured => "not_configured",
     }
 }
 
@@ -694,7 +694,7 @@ mod tests {
     #[tokio::test]
     async fn cli_auth_status_doctor_and_login_lifecycle_uses_fresh_sandbox() {
         let sandbox =
-            crate::alphacode_base::auth::test_sandbox::AuthTestSandbox::new().expect("sandbox");
+            crate::r3v_code_base::auth::test_sandbox::AuthTestSandbox::new().expect("sandbox");
         let provider = crate::provider_catalog::CEREBRAS_LOGIN_PROVIDER;
         let profile = crate::provider_catalog::CEREBRAS_PROFILE;
         let resolved = crate::provider_catalog::resolve_openai_compatible_profile(profile);
@@ -705,7 +705,7 @@ mod tests {
             "fresh CLI sandbox should start without {}",
             env_file.display()
         );
-        crate::alphacode_base::auth::AuthStatus::invalidate_cache();
+        crate::r3v_code_base::auth::AuthStatus::invalidate_cache();
 
         let before_status = build_auth_status_report();
         let before_cerebras = provider_status(&before_status, provider.id);
@@ -724,7 +724,7 @@ mod tests {
         assert!(before_doctor_provider.needs_attention);
         assert!(before_doctor_provider.diagnostics.iter().any(|line| {
             line == &format!(
-                "{} is not configured for alphacode yet.",
+                "{} is not configured for r3v_code yet.",
                 provider.display_name
             )
         }));
@@ -733,7 +733,7 @@ mod tests {
                 .recommended_actions
                 .iter()
                 .any(|line| {
-                    line == &format!("Connect it: alphacode login --provider {}", provider.id)
+                    line == &format!("Connect it: r3v_code login --provider {}", provider.id)
                 })
         );
 
@@ -761,8 +761,8 @@ mod tests {
             .as_deref(),
             Some("test-cerebras-cli-key")
         );
-        crate::alphacode_core::env::remove_var(&resolved.api_key_env);
-        crate::alphacode_base::auth::AuthStatus::invalidate_cache();
+        crate::r3v_code_core::env::remove_var(&resolved.api_key_env);
+        crate::r3v_code_base::auth::AuthStatus::invalidate_cache();
 
         let after_status = build_auth_status_report();
         let after_cerebras = provider_status(&after_status, provider.id);
@@ -797,7 +797,7 @@ mod tests {
                 .iter()
                 .any(|line| {
                     line == &format!(
-                        "Run runtime verification: alphacode auth-test --provider {}",
+                        "Run runtime verification: r3v_code auth-test --provider {}",
                         provider.id
                     )
                 })
@@ -806,10 +806,10 @@ mod tests {
             after_doctor_provider
                 .recommended_actions
                 .iter()
-                .any(|line| { line == "Review current state: alphacode auth status --json" })
+                .any(|line| { line == "Review current state: r3v_code auth status --json" })
         );
 
-        crate::alphacode_base::auth::refresh_state::record_failure(
+        crate::r3v_code_base::auth::refresh_state::record_failure(
             provider.id,
             "refresh rejected for private@example.invalid",
         )

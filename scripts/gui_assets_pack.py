@@ -24,7 +24,7 @@ import hashlib
 import sys
 from pathlib import Path
 
-BUNDLE_MARKER = "ALPHACODE_EMBEDDED_GUI_UI_V1"
+BUNDLE_MARKER = "R3V_CODE_EMBEDDED_GUI_UI_V1"
 
 
 def escape_rust_string(value: str) -> str:

@@ -3,9 +3,9 @@
 
 Why this exists
 ---------------
-The 1.0.92 Windows release shipped as a single unsigned `alphacode.exe` that
+The 1.0.92 Windows release shipped as a single unsigned `r3v_code.exe` that
 also carried the .NET/WPF GUI host as a *nested* PE: `build.rs` compiled
-`AlphaCode.Desktop.exe` and `src/cli/gui.rs` pulled it in with
+`R3v-code.Desktop.exe` and `src/cli/gui.rs` pulled it in with
 `include_bytes!`, then wrote it to disk and launched it on first run.
 
 Two complete PE images in one file, where the inner one is dropped and executed
@@ -19,7 +19,7 @@ convention: a future change that re-embeds a binary fails the release instead of
 quietly reintroducing the detection.
 
 Usage:
-    python scripts/verify-pe-single-image.py path/to/alphacode.exe
+    python scripts/verify-pe-single-image.py path/to/r3v_code.exe
 
 Exit codes:
     0  at most one PE image

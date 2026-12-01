@@ -35,7 +35,7 @@
 //! enforced when you ask for them locally:
 //!
 //! ```text
-//! ALPHACODE_PERF_ABSOLUTE=1 cargo test --release --test perf_gates
+//! R3V_CODE_PERF_ABSOLUTE=1 cargo test --release --test perf_gates
 //! ```
 //!
 //! # Why not just assert absolute budgets in CI
@@ -60,9 +60,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use alphacode::tui::PickerOption;
-use alphacode::tui::model_browser::ModelBrowserState;
-use alphacode::tui::model_browser_open::{OpenOutcome, open_browser};
+use r3v_code::tui::PickerOption;
+use r3v_code::tui::model_browser::ModelBrowserState;
+use r3v_code::tui::model_browser_open::{OpenOutcome, open_browser};
 
 /// Row count for the "small" side of each scaling comparison. The large side
 /// is [`SCALE_LARGE`], i.e. exactly double.
@@ -80,7 +80,7 @@ const SCALING_TOLERANCE: f64 = 2.5;
 
 /// Absolute wall-clock budgets, measured on a recent x86-64 laptop under the
 /// release profile. Reported on every run; enforced only under
-/// `ALPHACODE_PERF_ABSOLUTE=1`. See the module docs for why.
+/// `R3V_CODE_PERF_ABSOLUTE=1`. See the module docs for why.
 struct AbsoluteBudgets {
     cache_hit: Duration,
     cold_open: Duration,
@@ -103,7 +103,7 @@ const ABSOLUTE_BUDGETS: AbsoluteBudgets = AbsoluteBudgets {
 /// deterministic; see the module docs.
 fn absolute_gates_enforced() -> bool {
     matches!(
-        std::env::var("ALPHACODE_PERF_ABSOLUTE")
+        std::env::var("R3V_CODE_PERF_ABSOLUTE")
             .ok()
             .as_deref()
             .map(str::trim)
@@ -129,7 +129,7 @@ fn make_options(n: usize) -> Vec<PickerOption> {
 
 fn build_state(n: usize) -> ModelBrowserState {
     let options = make_options(n);
-    ModelBrowserState::new(alphacode::tui::model_browser::build_rows_from_options(
+    ModelBrowserState::new(r3v_code::tui::model_browser::build_rows_from_options(
         &options,
         &HashSet::new(),
         Some("provider-0"),
@@ -148,7 +148,7 @@ fn report(name: &str, rows: usize, elapsed: Duration, budget: Duration) {
     if absolute_gates_enforced() && elapsed > budget {
         panic!(
             "{name} took {elapsed:?} at {rows} rows, absolute budget {budget:?} \
-             (ALPHACODE_PERF_ABSOLUTE=1)"
+             (R3V_CODE_PERF_ABSOLUTE=1)"
         );
     }
 }
@@ -190,7 +190,7 @@ fn assert_scales_linearly(name: &str, mut op: impl FnMut(usize) -> Duration) {
 }
 
 fn time_paint(rows: usize) -> Duration {
-    use alphacode::tui::model_browser_render::render_browser;
+    use r3v_code::tui::model_browser_render::render_browser;
     use ratatui::Terminal;
     use ratatui::backend::TestBackend;
 
@@ -212,8 +212,8 @@ fn time_facet_toggle(rows: usize) -> Duration {
     for _ in 0..10 {
         state.toggle_provider("provider-3");
         state.toggle_provider("provider-7");
-        state.toggle_tier(alphacode::tui::model_browser::ModelTier::Standard);
-        state.toggle_capability(alphacode::tui::model_browser::Capability::Tools);
+        state.toggle_tier(r3v_code::tui::model_browser::ModelTier::Standard);
+        state.toggle_capability(r3v_code::tui::model_browser::Capability::Tools);
     }
     started.elapsed()
 }
@@ -253,7 +253,7 @@ fn sort_cycles_scale_linearly_with_row_count() {
 }
 
 /// Absolute budgets for the fixed-size reference workloads. Always measured
-/// and printed; only asserted under `ALPHACODE_PERF_ABSOLUTE=1`.
+/// and printed; only asserted under `R3V_CODE_PERF_ABSOLUTE=1`.
 #[test]
 fn report_absolute_budgets() {
     // Speculative-open, cache hit.
@@ -279,8 +279,8 @@ fn report_absolute_budgets() {
         OpenOutcome::Skeleton { state, .. } => state,
         _ => panic!("expected skeleton"),
     };
-    let slot = alphacode::tui::model_browser_open::BrowserCacheSlot {
-        signature: alphacode::tui::model_browser_open::signature_from_routes(
+    let slot = r3v_code::tui::model_browser_open::BrowserCacheSlot {
+        signature: r3v_code::tui::model_browser_open::signature_from_routes(
             &options,
             "current-model",
             None,

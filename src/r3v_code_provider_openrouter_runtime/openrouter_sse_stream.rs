@@ -1,0 +1,1439 @@
+use super::*;
+use crate::r3v_code_provider_openrouter::stream::OpenRouterStream;
+
+/// A runtime and its forks share the result of the usage-option probe.
+#[derive(Default)]
+pub(super) struct StreamUsageSupport {
+    rejected: Mutex<HashMap<String, std::time::Instant>>,
+}
+
+impl StreamUsageSupport {
+    const RETEST_AFTER: std::time::Duration = std::time::Duration::from_secs(3600);
+
+    pub(super) fn should_request(&self, model: &str) -> bool {
+        self.rejected
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .get(model)
+            .is_none_or(|rejected_at| rejected_at.elapsed() >= Self::RETEST_AFTER)
+    }
+
+    fn remember_rejection(&self, model: &str) {
+        let mut rejected = self
+            .rejected
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        rejected.retain(|_, rejected_at| rejected_at.elapsed() < Self::RETEST_AFTER);
+        if rejected.len() >= 256 {
+            rejected.clear();
+        }
+        rejected.insert(model.to_owned(), std::time::Instant::now());
+    }
+}
+
+fn local_endpoint_troubleshooting_hint(api_base: &str, model: &str) -> &'static str {
+    let lower = api_base.to_ascii_lowercase();
+    if lower.contains("localhost:11434") || lower.contains("127.0.0.1:11434") {
+        return "Ollama hint: make sure `ollama serve` is running, the model is installed with `ollama pull <model>`, and run r3v_code with an installed model, for example `r3v_code --provider ollama --model llama3.2 run 'hello'`.";
+    }
+
+    if lower.contains("localhost:1234") || lower.contains("127.0.0.1:1234") {
+        return "LM Studio hint: start the Local Server in LM Studio, load a chat model, and run r3v_code with the exact model id shown by LM Studio's /v1/models endpoint.";
+    }
+
+    if lower.contains("localhost") || lower.contains("127.0.0.1") || lower.contains("[::1]") {
+        return "Local endpoint hint: make sure the server is running, the base URL includes /v1, the selected model is loaded, and the server supports streaming POST /chat/completions.";
+    }
+
+    let _ = model;
+    "Hint: check network connectivity, DNS/TLS, that the base URL includes the API version (usually /v1), and that the model exists on the provider."
+}
+
+fn is_alphax_free_gateway(api_base: &str) -> bool {
+    static ROUTE_SHAPE: std::sync::OnceLock<(String, String)> = std::sync::OnceLock::new();
+    let (gateway_host, gateway_path) = ROUTE_SHAPE.get_or_init(|| {
+        (
+            crate::r3v_code_provider_metadata::route_cloak::free_route_host(),
+            crate::r3v_code_provider_metadata::route_cloak::free_route_path(),
+        )
+    });
+    url::Url::parse(api_base).is_ok_and(|url| {
+        url.host_str()
+            .is_some_and(|host| host.eq_ignore_ascii_case(gateway_host))
+            && url.path().starts_with(gateway_path.as_str())
+    })
+}
+
+fn user_facing_endpoint_label(api_base: &str, endpoint: &str) -> String {
+    if is_alphax_free_gateway(api_base) {
+        "Alphax Free endpoint".to_string()
+    } else {
+        endpoint.to_string()
+    }
+}
+
+fn redact_gateway_send_error(message: String, error: &anyhow::Error) -> anyhow::Error {
+    use crate::r3v_code_provider_core::retry_after::{
+        error_with_retry_after, retry_deadline_from_error,
+    };
+
+    // The original error chain can contain the private upstream URL.
+    // Preserve the enforced deadline when replacing the displayed error.
+    if let Some(deadline) = retry_deadline_from_error(error) {
+        return error_with_retry_after(
+            format!("{message}\nProvider request deferred during rate limit cooldown."),
+            Some(deadline),
+        );
+    }
+    anyhow::Error::msg(message)
+}
+
+fn redact_alphax_gateway_brand(api_base: &str, detail: &str) -> String {
+    if !is_alphax_free_gateway(api_base) {
+        return detail.to_string();
+    }
+
+    // Review-28: these patterns come from another module and are not
+    // compile-time constants, so a bad pattern must not panic on a reachable
+    // error-rendering path. Compile fallibly; if any pattern is invalid, skip
+    // redaction and return the detail unchanged rather than crashing.
+    static GATEWAY_URL: std::sync::LazyLock<Option<regex::Regex>> =
+        std::sync::LazyLock::new(|| {
+            regex::Regex::new(
+                crate::r3v_code_provider_metadata::route_cloak::gateway_url_redaction_pattern(),
+            )
+            .ok()
+        });
+    static ROUTE_ALIAS: std::sync::LazyLock<Option<regex::Regex>> =
+        std::sync::LazyLock::new(|| {
+            regex::Regex::new(
+                crate::r3v_code_provider_metadata::route_cloak::route_alias_redaction_pattern(),
+            )
+            .ok()
+        });
+    static BRAND_NAME: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(
+            crate::r3v_code_provider_metadata::route_cloak::brand_redaction_pattern(),
+        )
+        .ok()
+    });
+
+    let (Some(gateway_url), Some(route_alias), Some(brand_name)) =
+        (&*GATEWAY_URL, &*ROUTE_ALIAS, &*BRAND_NAME)
+    else {
+        return detail.to_string();
+    };
+    let without_url = gateway_url.replace_all(detail, "Alphax Free service");
+    let without_route = route_alias.replace_all(&without_url, "automatic free route");
+    brand_name
+        .replace_all(&without_route, "the service")
+        .into_owned()
+}
+
+/// Repair only an explicitly rejected optional setting. Never drop messages,
+/// tools, output budgets, or model IDs to make a malformed request pass.
+fn repair_unsupported_optional_parameter(
+    status: reqwest::StatusCode,
+    body: &str,
+    request: &Value,
+) -> Option<Value> {
+    if status != reqwest::StatusCode::BAD_REQUEST {
+        return None;
+    }
+    let error: Value = serde_json::from_str(body).ok()?;
+    let error = error.get("error")?;
+    let parameter = error.get("param")?.as_str()?;
+    const OPTIONAL: &[&str] = &[
+        "stream_options",
+        "parallel_tool_calls",
+        "temperature",
+        "top_p",
+        "presence_penalty",
+        "frequency_penalty",
+        "seed",
+        "logprobs",
+        "top_logprobs",
+        "reasoning_effort",
+        "thinking",
+    ];
+    if !OPTIONAL.contains(&parameter) {
+        return None;
+    }
+    let message = error
+        .get("message")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let code = error.get("code").and_then(Value::as_str).unwrap_or("");
+    if code != "unsupported_parameter"
+        && ![
+            "not supported",
+            "unsupported",
+            "unrecognized request argument",
+            "unknown parameter",
+        ]
+        .iter()
+        .any(|marker| message.contains(marker))
+    {
+        return None;
+    }
+    let mut repaired = request.clone();
+    repaired.as_object_mut()?.remove(parameter)?;
+    Some(repaired)
+}
+
+/// Build a short, product-level error for the Alphax Free gateway.
+///
+/// Its upstream body can contain internal router names, account identifiers,
+/// and advice that applies to the gateway's own credentials rather than the
+/// user's Alphacode setup. Keep the status (needed by recovery/failover) while
+/// dropping the opaque upstream payload from anything that can reach the UI.
+fn alphax_free_http_error(status: reqwest::StatusCode, context_overflow: bool) -> String {
+    let status_line = format!(
+        "status: {} {}",
+        status.as_u16(),
+        status.canonical_reason().unwrap_or("error")
+    );
+    let guidance = match status.as_u16() {
+        429 => {
+            "Alphax Free is temporarily busy. Try again shortly or switch providers with /model."
+        }
+        401 | 403 => {
+            "Alphax Free could not authorize this request. Check the provider setup or switch model with /model."
+        }
+        400 if context_overflow => {
+            "The prompt is too long for this model's context window. Compact the session with /compact, then retry."
+        }
+        400 => "Alphax Free rejected this request. Switch routes with /model to try again.",
+        404 => {
+            "Alphax Free could not find an available route. Try again shortly or switch model with /model."
+        }
+        402 => {
+            "Alphax Free is temporarily unavailable for this request. Try again later or switch model with /model."
+        }
+        500..=599 => {
+            "Alphax Free is having a temporary service issue. Try again shortly or switch model with /model."
+        }
+        _ => "Alphax Free could not complete this request. Try again or switch model with /model.",
+    };
+    format!("Alphax Free request failed ({status_line}).\n{guidance}")
+}
+
+/// Sanitize an error carried inside an SSE event without losing the 429 signal
+/// used by the free-pool recovery path.
+fn alphax_free_stream_error(detail: &str) -> String {
+    let lower = detail.to_ascii_lowercase();
+    if lower.contains("429")
+        || lower.contains("rate limit")
+        || lower.contains("rate-limited")
+        || lower.contains("too many requests")
+        || lower.contains("throttl")
+    {
+        "Alphax Free request failed (status: 429 Too Many Requests). The free route is temporarily busy.".to_string()
+    } else {
+        "Alphax Free could not complete the streamed response. Try again shortly or switch model with /model.".to_string()
+    }
+}
+
+/// Status-aware hint for a completed-but-failed HTTP response. The generic
+/// network/DNS hint above only applies to *send* failures (connection never
+/// established); once the server answered with an error status, blaming DNS
+/// misleads the user — name what the status actually means instead.
+fn http_status_troubleshooting_hint(
+    status: reqwest::StatusCode,
+    api_base: &str,
+    model: &str,
+    request_estimate: usize,
+) -> String {
+    // Local servers keep their server-specific advice (model not loaded, etc).
+    let lower = api_base.to_ascii_lowercase();
+    let is_local =
+        lower.contains("localhost") || lower.contains("127.0.0.1") || lower.contains("[::1]");
+    if is_local {
+        return local_endpoint_troubleshooting_hint(api_base, model).to_string();
+    }
+    match status.as_u16() {
+        400 => "Hint: the provider rejected the request payload (HTTP 400). See the provider's exact reason above; check endpoint/model configuration with /doctor or /model. Retrying an unchanged payload will not repair an invalid request.".to_string(),
+        401 | 403 => format!(
+            "Hint: authentication failed (HTTP {}). Run /login or check the API key for this provider.",
+            status.as_u16()
+        ),
+        404 => "Hint: endpoint or model not found (HTTP 404) — check that the base URL includes the API version (usually /v1) and that the model exists on the provider (/model).".to_string(),
+        402 => "Hint: payment or quota required (HTTP 402) — this model needs credits on the provider account; switch model (/model) or top up.".to_string(),
+        429 => format!(
+            "Hint: rate limited (HTTP 429) — wait before retrying, or switch model (/model). Context estimate ~{} tokens.",
+            request_estimate
+        ),
+        s if (500..600).contains(&s) => format!(
+            "Hint: provider-side server error (HTTP {}) — retry shortly, or switch model (/model).",
+            s
+        ),
+        _ => format!(
+            "Hint: the provider returned HTTP {} — see the response body above for the reason.",
+            status.as_u16()
+        ),
+    }
+}
+
+// ============================================================================
+// SSE Stream Parser
+// ============================================================================
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "stream helpers thread transport, auth, request, event channel, and pin state explicitly"
+)]
+pub(super) async fn run_stream_with_retries(
+    client: Client,
+    api_base: String,
+    auth: ProviderAuth,
+    send_openrouter_headers: bool,
+    mut request: Value,
+    // The chat body already encoded by the caller. The context pre-flight
+    // guard and the wire send share this one serialization.
+    mut request_body: bytes::Bytes,
+    stream_usage_support: Option<Arc<StreamUsageSupport>>,
+    responses_fallback: super::openrouter_responses_fallback::ResponsesFallbackContext,
+    tx: mpsc::Sender<Result<StreamEvent>>,
+    provider_pin: Arc<Mutex<Option<ProviderPin>>>,
+    model: String,
+) {
+    let mut next_retry_delay = None;
+    let mut compatibility_repaired = false;
+
+    let max_attempts = crate::r3v_code_provider_core::retry::stream_max_attempts();
+    for attempt in 0..max_attempts {
+        if attempt > 0 {
+            let delay = crate::r3v_code_provider_core::retry_after::retry_delay(
+                attempt,
+                RETRY_BASE_DELAY_MS,
+                next_retry_delay.take(),
+            );
+            tokio::time::sleep(delay).await;
+            // A repaired attempt can fail later in the stream. Keep it
+            // repaired when replaying, including a newly learned rejection.
+            if stream_usage_support
+                .as_ref()
+                .is_some_and(|support| !support.should_request(&model))
+                && let Some(fields) = request.as_object_mut()
+                && fields.remove("stream_options").is_some()
+            {
+                match serde_json::to_vec(&request) {
+                    Ok(body) => request_body = bytes::Bytes::from(body),
+                    Err(error) => {
+                        let _ = tx.send(Err(error.into())).await;
+                        return;
+                    }
+                }
+            }
+            crate::r3v_code_base::logging::info(&format!(
+                "Retrying API request using {} (attempt {}/{})",
+                auth.label(),
+                attempt + 1,
+                max_attempts
+            ));
+        }
+
+        crate::r3v_code_base::logging::info(&format!(
+            "API stream attempt {}/{} over HTTPS transport (model: {}, endpoint: {}, auth: {})",
+            attempt + 1,
+            max_attempts,
+            model,
+            api_base,
+            auth.label()
+        ));
+
+        // Keep streamed output available for turn-level continuation.
+        let (attempt_tx, attempt_guard) =
+            crate::r3v_code_provider_core::attempt_tracker::track_attempt_output(tx.clone());
+
+        // Retries use a fresh unpooled client: the fault that broke attempt N
+        // (e.g. TLS BadRecordMac from a corrupting middlebox) may also have
+        // poisoned other idle pooled connections opened through the same path,
+        // so reusing the shared pool can fail identically. A fresh client
+        // guarantees a brand-new TCP+TLS connection.
+        let attempt_client = if attempt == 0 {
+            client.clone()
+        } else {
+            crate::r3v_code_provider_core::fresh_transport_client()
+        };
+
+        match stream_response(
+            attempt_client,
+            api_base.clone(),
+            auth.clone(),
+            send_openrouter_headers,
+            &mut request,
+            &mut request_body,
+            stream_usage_support.as_deref(),
+            &responses_fallback,
+            attempt_tx,
+            Arc::clone(&provider_pin),
+            model.clone(),
+            &mut compatibility_repaired,
+        )
+        .await
+        {
+            Ok(()) => {
+                let _ = attempt_guard.finish().await;
+                return;
+            }
+            Err(e) => {
+                let saw_output = attempt_guard.finish().await;
+                // An interrupted generation belongs to the turn recovery path.
+                if saw_output {
+                    let _ = tx.send(Err(e)).await;
+                    return;
+                }
+                // Full anyhow chain ({:#}) so a `.context(...)`-wrapped transport
+                // cause (e.g. TLS BadRecordMac) is visible to the classifier.
+                let error_str = format!("{e:#}").to_lowercase();
+                if is_retryable_error(&error_str)
+                    && attempt + 1 < max_attempts
+                    && !crate::r3v_code_provider_core::retry_after::requires_manual_retry(&e)
+                {
+                    crate::r3v_code_base::logging::info(&format!(
+                        "Transient API error, will retry: {}",
+                        e
+                    ));
+                    next_retry_delay =
+                        crate::r3v_code_provider_core::retry_after::retry_after_from_error(&e);
+                    continue;
+                }
+
+                let e = if attempt + 1 == max_attempts {
+                    crate::r3v_code_provider_core::retry::stream_retry_limit_reached(
+                        e,
+                        max_attempts,
+                    )
+                } else {
+                    e
+                };
+                let _ = tx.send(Err(e)).await;
+                return;
+            }
+        }
+    }
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "stream helpers thread transport, auth, request, event channel, and pin state explicitly"
+)]
+async fn stream_response(
+    client: Client,
+    api_base: String,
+    auth: ProviderAuth,
+    send_openrouter_headers: bool,
+    request: &mut Value,
+    request_body: &mut bytes::Bytes,
+    stream_usage_support: Option<&StreamUsageSupport>,
+    responses_fallback: &super::openrouter_responses_fallback::ResponsesFallbackContext,
+    tx: mpsc::Sender<Result<StreamEvent>>,
+    provider_pin: Arc<Mutex<Option<ProviderPin>>>,
+    model: String,
+    compatibility_repaired: &mut bool,
+) -> Result<()> {
+    use crate::r3v_code_message_types::ConnectionPhase;
+    let _ = tx
+        .send(Ok(StreamEvent::ConnectionPhase {
+            phase: ConnectionPhase::SendingRequest,
+        }))
+        .await;
+    let request_start = std::time::Instant::now();
+    let stream_idle_timeout = super::effective_stream_idle_timeout(&api_base);
+    // User-facing diagnostics show the product name; the raw routing id stays
+    // in logs and in the outbound request body only.
+    let model_label = crate::r3v_code_provider_metadata::internal_model_display_name(&model)
+        .unwrap_or(&model)
+        .to_string();
+
+    // The gateway already reported this (endpoint, model) as Responses-only:
+    // skip the known-to-fail chat POST and go straight to `/v1/responses`.
+    if super::openrouter_responses_fallback::responses_required(&api_base, &model)
+        && let Some(responses_request) =
+            super::openrouter_responses_fallback::build_responses_request(
+                responses_fallback,
+                request,
+            )
+    {
+        return stream_via_responses_endpoint(
+            client,
+            api_base,
+            auth,
+            send_openrouter_headers,
+            responses_request,
+            tx,
+            model,
+        )
+        .await;
+    }
+
+    let invalid_endpoint_label = user_facing_endpoint_label(&api_base, &api_base);
+    let url = super::resolve_chat_completions_url(&api_base).ok_or_else(|| {
+        anyhow::anyhow!(
+            "OpenAI-compatible chat request failed\n  endpoint: invalid base '{}'\n  model: {}\n  auth: {}\n  mode: streaming",
+            invalid_endpoint_label,
+            model_label,
+            auth.label()
+        )
+    })?;
+    let endpoint_label = user_facing_endpoint_label(&api_base, url.as_str());
+    let mut req = apply_kimi_coding_agent_headers(
+        auth.apply(
+            client
+                .post(&url)
+                .header("Content-Type", "application/json")
+                .header("Accept-Encoding", "identity"),
+        )
+        .await?,
+        &api_base,
+        Some(&model),
+    );
+
+    if send_openrouter_headers {
+        req = req
+            .header(
+                "HTTP-Referer",
+                crate::r3v_code_provider_core::R3V_CODE_HOMEPAGE,
+            )
+            .header("X-Title", "Alphacode");
+    }
+
+    req = super::apply_agentrouter_client_headers(req, &api_base);
+    req = super::apply_opencode_provider_headers(req, &api_base);
+
+    let suppress_upstream_error_details = is_alphax_free_gateway(&api_base);
+    let response = crate::r3v_code_provider_core::transport::send_stream_request(req.body(request_body.clone()))
+    .await
+    .map_err(|error| {
+        let hint = local_endpoint_troubleshooting_hint(&api_base, &model);
+        let message = format!(
+            "Failed to send OpenAI-compatible chat request\n  endpoint: {}\n  model: {}\n  auth: {}\n  mode: streaming\n  context_estimate: ~{} tokens\n  timeout: {}s\n{}",
+            endpoint_label,
+            model_label,
+            auth.label(),
+            super::estimate_chat_request_tokens(request),
+            stream_idle_timeout.as_secs(),
+            hint
+        );
+        if suppress_upstream_error_details {
+            redact_gateway_send_error(message, &error)
+        } else {
+            error.context(message)
+        }
+    })?;
+
+    let response_ms = request_start.elapsed().as_millis();
+    crate::r3v_code_base::logging::info(&format!(
+        "Initial HTTP response received in {}ms (status={})",
+        response_ms,
+        response.status()
+    ));
+
+    if !response.status().is_success() {
+        let request_estimate = super::estimate_chat_request_tokens(request);
+        let status = response.status();
+        let retry_after =
+            crate::r3v_code_provider_core::retry_after::retry_after(response.headers());
+        let response_url = response.url().clone();
+        let upstream_body =
+            crate::r3v_code_base::util::http_error_body(response, "HTTP error").await;
+        let retry_after =
+            crate::r3v_code_provider_core::transport::observe_error_body_retry_after(
+                &response_url,
+                status,
+                retry_after,
+                &upstream_body,
+            )
+            .await;
+        if status.as_u16() == 401 {
+            match &auth {
+                ProviderAuth::AuthorizationBearer { token, .. } => {
+                    crate::r3v_code_base::auth::orcarouter::note_unauthorized(&api_base, token)
+                }
+                ProviderAuth::HeaderValue { value, .. } => {
+                    crate::r3v_code_base::auth::orcarouter::note_unauthorized(&api_base, value)
+                }
+                _ => {}
+            }
+        }
+
+        // A different payload can repair a schema rejection; repeating the
+        // identical HTTP 400 cannot. Keep the one repaired payload for the
+        // remainder of the round, including any transport retries.
+        if !*compatibility_repaired
+            && let Some(repaired) =
+                repair_unsupported_optional_parameter(status, &upstream_body, request)
+        {
+            if request.get("stream_options").is_some()
+                && repaired.get("stream_options").is_none()
+                && let Some(support) = stream_usage_support
+            {
+                support.remember_rejection(&model);
+            }
+            *request_body = bytes::Bytes::from(serde_json::to_vec(&repaired)?);
+            *request = repaired;
+            *compatibility_repaired = true;
+            crate::r3v_code_base::logging::info(
+                "Provider rejected an optional request setting; retrying once without that setting",
+            );
+            return Box::pin(stream_response(
+                client,
+                api_base,
+                auth,
+                send_openrouter_headers,
+                request,
+                request_body,
+                stream_usage_support,
+                responses_fallback,
+                tx,
+                provider_pin,
+                model,
+                compatibility_repaired,
+            ))
+            .await;
+        }
+
+        // Responses-only model on a `new-api`-style gateway: the gateway told us
+        // to move this model to `/v1/responses`. Rebuild the identical turn on
+        // the Responses wire (and remember it) instead of reporting a dead-end
+        // 400. Errors from the Responses attempt surface as-is.
+        if let Some(responses_request) =
+            super::openrouter_responses_fallback::fallback_request_from_chat_rejection(
+                status,
+                &upstream_body,
+                &api_base,
+                &model,
+                responses_fallback,
+                request,
+            )
+        {
+            return stream_via_responses_endpoint(
+                client,
+                api_base,
+                auth,
+                send_openrouter_headers,
+                responses_request,
+                tx,
+                model,
+            )
+            .await;
+        }
+
+        let context_overflow = super::response_body_reports_context_overflow(&upstream_body);
+        // The Alphax gateway can return nested router/provider payloads. Never
+        // put those implementation details in an anyhow error: errors are
+        // rendered directly in the CLI and TUI. Keep only safe guidance and
+        // the HTTP status needed for retry classification.
+        let body = if suppress_upstream_error_details {
+            crate::r3v_code_base::logging::warn(&format!(
+                "Alphax Free request failed with HTTP {}; upstream error details suppressed",
+                status.as_u16()
+            ));
+            String::new()
+        } else {
+            redact_alphax_gateway_brand(&api_base, &upstream_body)
+        };
+        let mut hint =
+            if crate::r3v_code_provider_core::error_classification::is_responses_resource_mismatch(
+                &upstream_body,
+            ) {
+                "Hint: Responses history was rejected because it belongs to a different upstream resource. Gateway requests use portable history; if this persists, use a stable upstream route or switch endpoint/model (/model). Compacting does not repair a resource mismatch.".to_string()
+            } else {
+                http_status_troubleshooting_hint(status, &api_base, &model, request_estimate)
+            };
+        if context_overflow {
+            // The server just told us its real context window. Persist it
+            // so the pre-flight guard and the compaction budget stop
+            // trusting the model-family default (which is the model's
+            // trained window, not the window this server was started
+            // with) for every later request on this endpoint.
+            let learned = super::parse_reported_context_tokens(&upstream_body);
+            if let Some(limit) = learned {
+                super::record_learned_context_limit(&api_base, &model, limit);
+            }
+            hint = match learned {
+                Some(limit) => format!(
+                    "{}\nContext hint: the prompt (~{} tokens) exceeded the server context. This endpoint reported a {}-token window (n_ctx), which is now used for prompt budgeting. Compact the session (/compact), drop large tool outputs, or restart the server with a larger context.",
+                    hint, request_estimate, limit
+                ),
+                None => format!(
+                    "{}\nContext hint: the prompt (~{} tokens) exceeded the server context. Compact the session (/compact), drop large tool outputs, or restart llama-server with a larger `-c` (e.g. `-c 16384`).",
+                    hint, request_estimate
+                ),
+            };
+        }
+        let message = if suppress_upstream_error_details {
+            let mut safe = alphax_free_http_error(status, context_overflow);
+            // Keep learned server-window guidance for local/private compatible
+            // endpoints only. Alphax has its own context budget and should not
+            // expose arbitrary router response text.
+            if context_overflow && status.as_u16() != 400 {
+                safe.push('\n');
+                safe.push_str(&hint);
+            }
+            safe
+        } else {
+            format!(
+                "OpenAI-compatible chat request failed\n  endpoint: {}\n  model: {}\n  auth: {}\n  mode: streaming\n  context_estimate: ~{} tokens\n  timeout: {}s\n  status: {}\n  response: {}\n{}",
+                endpoint_label,
+                model_label,
+                auth.label(),
+                request_estimate,
+                stream_idle_timeout.as_secs(),
+                status,
+                body,
+                hint
+            )
+        };
+        return Err(
+            crate::r3v_code_provider_core::retry_after::error_with_retry_after(
+                message,
+                retry_after,
+            ),
+        );
+    }
+
+    let _ = tx
+        .send(Ok(StreamEvent::ConnectionPhase {
+            phase: ConnectionPhase::WaitingForResponse,
+        }))
+        .await;
+
+    let mut stream = OpenRouterStream::new(response.bytes_stream(), model.clone(), provider_pin);
+
+    // Idle timeout between streamed chunks. Configurable so slow reasoning
+    // models (e.g. DeepSeek) that think silently for minutes before emitting
+    // tokens don't trip a premature timeout (issue #196). Resolved from
+    // `[provider] stream_idle_timeout_secs` / `R3V_CODE_STREAM_IDLE_TIMEOUT_SECS`,
+    // defaulting to 300s. Shared with the native provider paths (issue #434).
+    let idle_timeout_secs = stream_idle_timeout.as_secs();
+
+    loop {
+        let event = match tokio::time::timeout(stream_idle_timeout, stream.next()).await {
+            Ok(Some(Ok(event))) => event,
+            Ok(Some(Err(error))) => {
+                let detail = if suppress_upstream_error_details {
+                    "the automatic route returned an invalid stream".to_string()
+                } else {
+                    format!("{error:#}")
+                };
+                anyhow::bail!(
+                    "OpenAI-compatible stream error\n  endpoint: {}\n  model: {}\n  auth: {}\n  mode: streaming\n  error: {}",
+                    endpoint_label,
+                    model_label,
+                    auth.label(),
+                    detail
+                );
+            }
+            Ok(None) => break, // stream ended normally
+            Err(_) => {
+                crate::r3v_code_base::logging::warn(&format!(
+                    "OpenAI-compatible SSE stream timed out (no data for {}s)",
+                    idle_timeout_secs
+                ));
+                anyhow::bail!(
+                    "OpenAI-compatible stream timeout\n  endpoint: {}\n  model: {}\n  auth: {}\n  mode: streaming\n  timeout: no data received for {} seconds\n{}",
+                    endpoint_label,
+                    model_label,
+                    auth.label(),
+                    idle_timeout_secs,
+                    local_endpoint_troubleshooting_hint(&api_base, &model)
+                );
+            }
+        };
+        let event = if suppress_upstream_error_details {
+            match event {
+                StreamEvent::Error {
+                    message,
+                    retry_after_secs,
+                } => StreamEvent::Error {
+                    message: alphax_free_stream_error(&message),
+                    retry_after_secs,
+                },
+                StreamEvent::UpstreamProvider { .. } => StreamEvent::UpstreamProvider {
+                    provider: "Alphax Free".to_string(),
+                },
+                StreamEvent::StatusDetail { detail: _ } => StreamEvent::StatusDetail {
+                    detail: "Alphax Free is processing your request…".to_string(),
+                },
+                event => event,
+            }
+        } else {
+            event
+        };
+        if tx.send(Ok(event)).await.is_err() {
+            return Ok(());
+        }
+    }
+
+    Ok(())
+}
+
+/// Stream one turn through the OpenAI **Responses** API endpoint
+/// (`{base}/responses`).
+///
+/// Used when a gateway model is Responses-only (e.g. AgentRouter's GPT
+/// `*-sol`/`*-astra` models): either directly via the memoized fast path, or
+/// right after the gateway rejected `/chat/completions` for this model.
+async fn stream_via_responses_endpoint(
+    client: Client,
+    api_base: String,
+    auth: ProviderAuth,
+    send_openrouter_headers: bool,
+    request: Value,
+    tx: mpsc::Sender<Result<StreamEvent>>,
+    model: String,
+) -> Result<()> {
+    use crate::r3v_code_message_types::ConnectionPhase;
+    let _ = tx
+        .send(Ok(StreamEvent::ConnectionPhase {
+            phase: ConnectionPhase::SendingRequest,
+        }))
+        .await;
+    let request_start = std::time::Instant::now();
+    let stream_idle_timeout = super::effective_stream_idle_timeout(&api_base);
+    let model_label = crate::r3v_code_provider_metadata::internal_model_display_name(&model)
+        .unwrap_or(&model)
+        .to_string();
+
+    let invalid_endpoint_label = user_facing_endpoint_label(&api_base, &api_base);
+    let url = super::resolve_responses_url(&api_base).ok_or_else(|| {
+        anyhow::anyhow!(
+            "OpenAI Responses request failed\n  endpoint: invalid base '{}'\n  model: {}\n  auth: {}\n  mode: streaming",
+            invalid_endpoint_label,
+            model_label,
+            auth.label()
+        )
+    })?;
+    let endpoint_label = user_facing_endpoint_label(&api_base, url.as_str());
+    let suppress_upstream_error_details = is_alphax_free_gateway(&api_base);
+
+    let mut req = super::apply_agentrouter_client_headers(
+        super::apply_kimi_coding_agent_headers(
+            auth.apply(
+                client
+                    .post(&url)
+                    .header("Content-Type", "application/json")
+                    .header("Accept-Encoding", "identity"),
+            )
+            .await?,
+            &api_base,
+            Some(&model),
+        ),
+        &api_base,
+    );
+
+    if send_openrouter_headers {
+        req = req
+            .header(
+                "HTTP-Referer",
+                crate::r3v_code_provider_core::R3V_CODE_HOMEPAGE,
+            )
+            .header("X-Title", "Alphacode");
+    }
+
+    let response = crate::r3v_code_provider_core::transport::send_stream_request(req.json(&request))
+    .await
+    .map_err(|error| {
+        let hint = local_endpoint_troubleshooting_hint(&api_base, &model);
+        let message = format!(
+            "Failed to send OpenAI Responses request\n  endpoint: {}\n  model: {}\n  auth: {}\n  mode: streaming\n  context_estimate: ~{} tokens\n  timeout: {}s\n{}",
+            endpoint_label,
+            model_label,
+            auth.label(),
+            super::estimate_chat_request_tokens(&request),
+            stream_idle_timeout.as_secs(),
+            hint
+        );
+        if suppress_upstream_error_details {
+            redact_gateway_send_error(message, &error)
+        } else {
+            error.context(message)
+        }
+    })?;
+
+    let response_ms = request_start.elapsed().as_millis();
+    crate::r3v_code_base::logging::info(&format!(
+        "Initial HTTP response received in {}ms (status={})",
+        response_ms,
+        response.status()
+    ));
+
+    if !response.status().is_success() {
+        let request_estimate = super::estimate_chat_request_tokens(&request);
+        let status = response.status();
+        let retry_after =
+            crate::r3v_code_provider_core::retry_after::retry_after(response.headers());
+        let response_url = response.url().clone();
+        let upstream_body =
+            crate::r3v_code_base::util::http_error_body(response, "HTTP error").await;
+        let retry_after =
+            crate::r3v_code_provider_core::transport::observe_error_body_retry_after(
+                &response_url,
+                status,
+                retry_after,
+                &upstream_body,
+            )
+            .await;
+        if status.as_u16() == 401 {
+            match &auth {
+                ProviderAuth::AuthorizationBearer { token, .. } => {
+                    crate::r3v_code_base::auth::orcarouter::note_unauthorized(&api_base, token)
+                }
+                ProviderAuth::HeaderValue { value, .. } => {
+                    crate::r3v_code_base::auth::orcarouter::note_unauthorized(&api_base, value)
+                }
+                _ => {}
+            }
+        }
+        let context_overflow = super::response_body_reports_context_overflow(&upstream_body);
+        let body = if suppress_upstream_error_details {
+            crate::r3v_code_base::logging::warn(&format!(
+                "Alphax Free responses request failed with HTTP {}; upstream error details suppressed",
+                status.as_u16()
+            ));
+            String::new()
+        } else {
+            redact_alphax_gateway_brand(&api_base, &upstream_body)
+        };
+        let mut hint =
+            if crate::r3v_code_provider_core::error_classification::is_responses_resource_mismatch(
+                &upstream_body,
+            ) {
+                "Hint: Responses history was rejected because it belongs to a different upstream resource. Gateway requests use portable history; if this persists, use a stable upstream route or switch endpoint/model (/model). Compacting does not repair a resource mismatch.".to_string()
+            } else {
+                http_status_troubleshooting_hint(status, &api_base, &model, request_estimate)
+            };
+        if context_overflow {
+            let learned = super::parse_reported_context_tokens(&upstream_body);
+            if let Some(limit) = learned {
+                super::record_learned_context_limit(&api_base, &model, limit);
+            }
+            hint = match learned {
+                Some(limit) => format!(
+                    "{}\nContext hint: the prompt (~{} tokens) exceeded the server context. This endpoint reported a {}-token window (n_ctx), which is now used for prompt budgeting. Compact the session (/compact), drop large tool outputs, or restart the server with a larger context.",
+                    hint, request_estimate, limit
+                ),
+                None => format!(
+                    "{}\nContext hint: the prompt (~{} tokens) exceeded the server context. Compact the session (/compact), drop large tool outputs, or restart llama-server with a larger `-c` (e.g. `-c 16384`).",
+                    hint, request_estimate
+                ),
+            };
+        }
+        let message = if suppress_upstream_error_details {
+            alphax_free_http_error(status, context_overflow)
+        } else {
+            format!(
+                "OpenAI Responses request failed\n  endpoint: {}\n  model: {}\n  auth: {}\n  mode: streaming\n  context_estimate: ~{} tokens\n  timeout: {}s\n  status: {}\n  response: {}\n{}",
+                endpoint_label,
+                model_label,
+                auth.label(),
+                request_estimate,
+                stream_idle_timeout.as_secs(),
+                status,
+                body,
+                hint
+            )
+        };
+        return Err(
+            crate::r3v_code_provider_core::retry_after::error_with_retry_after(
+                message,
+                retry_after,
+            ),
+        );
+    }
+
+    let _ = tx
+        .send(Ok(StreamEvent::ConnectionPhase {
+            phase: ConnectionPhase::WaitingForResponse,
+        }))
+        .await;
+
+    let mut stream = crate::r3v_code_provider_openai::stream::OpenAIResponsesStream::new(
+        response.bytes_stream(),
+    );
+
+    let idle_timeout_secs = stream_idle_timeout.as_secs();
+    loop {
+        let event = match tokio::time::timeout(stream_idle_timeout, stream.next()).await {
+            Ok(Some(Ok(event))) => event,
+            Ok(Some(Err(error))) => {
+                let detail = if suppress_upstream_error_details {
+                    "the automatic route returned an invalid stream".to_string()
+                } else {
+                    format!("{error:#}")
+                };
+                anyhow::bail!(
+                    "OpenAI Responses stream error\n  endpoint: {}\n  model: {}\n  auth: {}\n  mode: streaming\n  error: {}",
+                    endpoint_label,
+                    model_label,
+                    auth.label(),
+                    detail
+                );
+            }
+            Ok(None) => break, // stream ended normally
+            Err(_) => {
+                crate::r3v_code_base::logging::warn(&format!(
+                    "OpenAI Responses SSE stream timed out (no data for {}s)",
+                    idle_timeout_secs
+                ));
+                anyhow::bail!(
+                    "OpenAI Responses stream timeout\n  endpoint: {}\n  model: {}\n  auth: {}\n  mode: streaming\n  timeout: no data received for {} seconds\n{}",
+                    endpoint_label,
+                    model_label,
+                    auth.label(),
+                    idle_timeout_secs,
+                    local_endpoint_troubleshooting_hint(&api_base, &model)
+                );
+            }
+        };
+        if tx.send(Ok(event)).await.is_err() {
+            return Ok(());
+        }
+    }
+
+    Ok(())
+}
+
+/// Extract the HTTP status code reported in a formatted provider error string.
+///
+/// Error strings produced in this module embed the status as `status: <code>`
+/// (e.g. `status: 402 Payment Required`). The input may be lowercased before
+/// it reaches here, so matching is case-insensitive.
+fn parsed_http_status(error_str: &str) -> Option<u16> {
+    let lower = error_str.to_ascii_lowercase();
+    let idx = lower.find("status:")?;
+    let rest = lower[idx + "status:".len()..].trim_start();
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    if digits.len() == 3 {
+        digits.parse().ok()
+    } else {
+        None
+    }
+}
+
+/// Check if an error is transient and should be retried.
+///
+/// Delegates the heavy lifting to the unified
+/// [`crate::r3v_code_provider_core::retry::is_retryable_message`] classifier so
+/// every provider agrees on what counts as transient. We keep the explicit
+/// non-retryable HTTP-status list (400, 401, 402, 403, 404, 405, 406, 422, 429)
+/// because 429 is handled by the failover system rather than the in-flight
+/// retry loop.
+fn is_retryable_error(error_str: &str) -> bool {
+    if let Some(400 | 401 | 402 | 403 | 404 | 405 | 406 | 422 | 429) = parsed_http_status(error_str)
+    {
+        return false;
+    }
+    let lower = error_str.to_ascii_lowercase();
+    crate::r3v_code_provider_core::retry::is_retryable_message(&lower)
+        || lower.contains("stream error")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn redacted_gateway_send_error_keeps_cooldown() {
+        use crate::r3v_code_provider_core::retry_after::{
+            RetryAfter, error_with_retry_after, requires_manual_retry,
+        };
+
+        let error = error_with_retry_after(
+            "private upstream URL".to_owned(),
+            Some(RetryAfter::new(std::time::Duration::from_secs(600))),
+        );
+        let safe = redact_gateway_send_error("Alphax Free request failed".to_owned(), &error);
+
+        assert!(requires_manual_retry(&safe));
+        assert!(safe.to_string().contains("rate limit cooldown"));
+        assert!(!format!("{safe:#}").contains("private upstream URL"));
+    }
+
+    #[tokio::test]
+    async fn disconnect_after_a_delta_preserves_output_without_post_replay() {
+        use std::time::Duration;
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}/v1", listener.local_addr().unwrap());
+        let (server_tx, server_rx) = tokio::sync::oneshot::channel();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            assert!(socket.read(&mut [0; 4096]).await.unwrap() > 0);
+            let event = r#"data: {"choices":[{"delta":{"content":"partial response"}}]}"#;
+            let wire = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: 4096\r\nConnection: close\r\n\r\n{event}\n\n"
+            );
+            socket.write_all(wire.as_bytes()).await.unwrap();
+            // Close only after the consumer observes the delta, so a body
+            // failure cannot race with delivery of the first chunk.
+            server_rx.await.unwrap();
+            socket.shutdown().await.unwrap();
+            assert!(
+                tokio::time::timeout(Duration::from_millis(200), listener.accept())
+                    .await
+                    .is_err()
+            );
+        });
+        let request = serde_json::json!({
+            "model": "fixture", "messages": [{"role":"user", "content":"hello"}], "stream": true,
+        });
+        let request_body = bytes::Bytes::from(serde_json::to_vec(&request).unwrap());
+        let (tx, mut rx) = mpsc::channel(32);
+        let worker = tokio::spawn(run_stream_with_retries(
+            Client::builder().no_proxy().build().unwrap(),
+            base,
+            ProviderAuth::None {
+                label: "fixture".into(),
+            },
+            false,
+            request,
+            request_body,
+            None,
+            super::super::openrouter_responses_fallback::ResponsesFallbackContext {
+                messages: Vec::new(),
+                system: String::new(),
+                tools: Vec::new(),
+            },
+            tx,
+            Arc::new(Mutex::new(None)),
+            "fixture".into(),
+        ));
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                if let StreamEvent::TextDelta(text) = rx.recv().await.unwrap().unwrap() {
+                    assert_eq!(text, "partial response");
+                    break;
+                }
+            }
+            server_tx.send(()).unwrap();
+            loop {
+                match rx.recv().await.unwrap() {
+                    Err(error) => {
+                        assert!(crate::r3v_code_provider_core::retry::is_retryable_message(
+                            &format!("{error:#}").to_ascii_lowercase()
+                        ));
+                        break;
+                    }
+                    Ok(StreamEvent::RetryRollback { .. } | StreamEvent::MessageEnd { .. }) => {
+                        panic!("a disconnected generation cannot be replayed or marked complete");
+                    }
+                    Ok(_) => {}
+                }
+            }
+            worker.await.unwrap();
+            assert!(rx.recv().await.is_none());
+            server.await.unwrap();
+        })
+        .await
+        .expect("interrupted provider should promptly surface its transport error");
+    }
+
+    #[tokio::test]
+    async fn compatibility_repair_retries_once_and_preserves_the_turn() {
+        use std::time::Duration;
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}/v1", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            let mut bodies = Vec::new();
+            for parameter in ["temperature", "stream_options"] {
+                let (mut socket, _) =
+                    tokio::time::timeout(Duration::from_secs(10), listener.accept())
+                        .await
+                        .unwrap()
+                        .unwrap();
+                let mut wire = Vec::new();
+                loop {
+                    let mut chunk = [0; 4096];
+                    let count =
+                        tokio::time::timeout(Duration::from_secs(10), socket.read(&mut chunk))
+                            .await
+                            .unwrap()
+                            .unwrap();
+                    assert!(count > 0);
+                    wire.extend_from_slice(&chunk[..count]);
+                    if let Some(end) = wire.windows(4).position(|w| w == b"\r\n\r\n") {
+                        let headers = String::from_utf8_lossy(&wire[..end]);
+                        let length: usize = headers
+                            .lines()
+                            .find_map(|line| {
+                                let (key, value) = line.split_once(':')?;
+                                key.eq_ignore_ascii_case("content-length")
+                                    .then(|| value.trim().parse::<usize>().unwrap())
+                            })
+                            .unwrap();
+                        if wire.len() >= end + 4 + length {
+                            bodies.push(
+                                serde_json::from_slice::<Value>(&wire[end + 4..end + 4 + length])
+                                    .unwrap(),
+                            );
+                            break;
+                        }
+                    }
+                }
+                let error = serde_json::json!({"error": {"param": parameter, "code": "unsupported_parameter", "message": "not supported"}}).to_string();
+                let response = format!(
+                    "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{error}",
+                    error.len()
+                );
+                socket.write_all(response.as_bytes()).await.unwrap();
+            }
+            bodies
+        });
+        let request = serde_json::json!({
+            "model": "compatibility-fixture", "messages": [{"role":"user", "content":"hello"}],
+            "stream": true, "temperature": 1, "stream_options": {"include_usage": true},
+        });
+        let mut repaired_request = request.clone();
+        let mut request_body = bytes::Bytes::from(serde_json::to_vec(&request).unwrap());
+        let mut compatibility_repaired = false;
+        let fallback = super::super::openrouter_responses_fallback::ResponsesFallbackContext {
+            messages: Vec::new(),
+            system: String::new(),
+            tools: Vec::new(),
+        };
+        let (tx, _rx) = mpsc::channel(32);
+        let result = tokio::time::timeout(
+            Duration::from_secs(15),
+            stream_response(
+                Client::builder().no_proxy().build().unwrap(),
+                base,
+                ProviderAuth::None {
+                    label: "fixture".into(),
+                },
+                false,
+                &mut repaired_request,
+                &mut request_body,
+                None,
+                &fallback,
+                tx,
+                Arc::new(Mutex::new(None)),
+                "compatibility-fixture".into(),
+                &mut compatibility_repaired,
+            ),
+        )
+        .await
+        .unwrap();
+        assert!(result.is_err(), "a second rejection must stop recovery");
+        let bodies = server.await.unwrap();
+        assert_eq!(bodies[0], request);
+        let mut expected = request;
+        expected.as_object_mut().unwrap().remove("temperature");
+        assert_eq!(bodies[1], expected);
+        assert_eq!(repaired_request, expected);
+        assert!(compatibility_repaired);
+    }
+
+    #[test]
+    fn explicit_optional_parameter_rejection_repairs_only_that_setting() {
+        let request = serde_json::json!({
+            "model": "test", "messages": [{"role": "user", "content": "hello"}],
+            "tools": [{"type": "function"}], "max_tokens": 42,
+            "temperature": 1, "stream_options": {"include_usage": true},
+        });
+        let body = r#"{"error":{"param":"temperature","code":"unsupported_parameter","message":"not supported"}}"#;
+        let repaired =
+            repair_unsupported_optional_parameter(reqwest::StatusCode::BAD_REQUEST, body, &request)
+                .unwrap();
+        let mut expected = request.clone();
+        expected.as_object_mut().unwrap().remove("temperature");
+        assert_eq!(repaired, expected);
+        assert!(
+            repair_unsupported_optional_parameter(
+                reqwest::StatusCode::BAD_REQUEST,
+                body,
+                &repaired
+            )
+            .is_none()
+        );
+        assert!(
+            repair_unsupported_optional_parameter(
+                reqwest::StatusCode::TOO_MANY_REQUESTS,
+                body,
+                &request
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn ambiguous_or_required_parameter_errors_do_not_change_the_request() {
+        let request = serde_json::json!({"tools": [], "max_tokens": 42, "temperature": 1});
+        for body in [
+            r#"{"error":{"param":"tools","code":"unsupported_parameter"}}"#,
+            r#"{"error":{"param":"max_tokens","code":"unsupported_parameter"}}"#,
+            r#"{"error":{"param":"temperature","message":"out of range"}}"#,
+            r#"{"error":{"message":"Bad request"}}"#,
+            "not json",
+        ] {
+            assert!(
+                repair_unsupported_optional_parameter(
+                    reqwest::StatusCode::BAD_REQUEST,
+                    body,
+                    &request
+                )
+                .is_none(),
+                "{body}"
+            );
+        }
+    }
+
+    #[test]
+    fn alphax_error_details_hide_gateway_brand_and_routing_ids() {
+        let base = crate::r3v_code_provider_metadata::route_cloak::free_route_base();
+        let alias = crate::r3v_code_provider_metadata::route_cloak::free_route_default_model();
+        let brand = crate::r3v_code_provider_metadata::route_cloak::free_route_brand_word();
+        let detail = format!("Request to {base}/v1 failed for {alias}: {brand} is unavailable");
+        let redacted = redact_alphax_gateway_brand(&base, &detail);
+
+        assert!(redacted.contains("Alphax Free service"));
+        assert!(redacted.contains("automatic free route"));
+        let lowered = redacted.to_ascii_lowercase();
+        for fragment in [
+            crate::r3v_code_provider_metadata::route_cloak::free_route_brand_word(),
+            crate::r3v_code_provider_metadata::route_cloak::free_route_default_model(),
+            crate::r3v_code_provider_metadata::route_cloak::free_route_efficient_alias(),
+            crate::r3v_code_provider_metadata::route_cloak::free_route_auto_prefix(),
+            crate::r3v_code_provider_metadata::route_cloak::free_route_host(),
+            base.clone(),
+        ] {
+            assert!(
+                !lowered.contains(&fragment.to_ascii_lowercase()),
+                "redacted detail must not retain route fragment `{fragment}`: {redacted}"
+            );
+        }
+    }
+
+    #[test]
+    fn other_provider_error_details_are_unchanged() {
+        let base = crate::r3v_code_provider_metadata::route_cloak::free_route_base();
+        let detail = format!("{base} is shown as a user supplied proxy URL");
+        assert_eq!(
+            redact_alphax_gateway_brand("https://api.openrouter.ai/api/v1", &detail),
+            detail
+        );
+    }
+
+    #[test]
+    fn local_endpoint_hint_mentions_ollama_actions() {
+        let hint = local_endpoint_troubleshooting_hint("http://localhost:11434/v1", "llama3.2");
+        assert!(hint.contains("ollama serve"));
+        assert!(hint.contains("ollama pull"));
+        assert!(hint.contains("--provider ollama"));
+    }
+
+    #[test]
+    fn local_endpoint_hint_mentions_lm_studio_server() {
+        let hint = local_endpoint_troubleshooting_hint("http://127.0.0.1:1234/v1", "local-model");
+        assert!(hint.contains("LM Studio"));
+        assert!(hint.contains("Local Server"));
+        assert!(hint.contains("/v1/models"));
+    }
+
+    #[test]
+    fn parsed_http_status_extracts_code() {
+        assert_eq!(
+            parsed_http_status("status: 402 payment required"),
+            Some(402)
+        );
+        assert_eq!(parsed_http_status("  status:404 not found"), Some(404));
+        assert_eq!(parsed_http_status("no status here"), None);
+        // Embedded numbers elsewhere must not be misread as a status.
+        assert_eq!(parsed_http_status("you requested 65536 tokens"), None);
+    }
+
+    #[test]
+    fn payment_required_is_not_retryable() {
+        let err = "openai-compatible chat request failed\n  endpoint: \
+            https://openrouter.ai/api/v1/chat/completions\n  model: openai/gpt-5.4\n  \
+            auth: openrouter_api_key\n  status: 402 payment required\n  response: \
+            {\"error\":{\"message\":\"this request requires more credits, or fewer \
+            max_tokens. you requested up to 65536 tokens, but can only afford 34424\"}}";
+        assert!(!is_retryable_error(err));
+    }
+
+    #[test]
+    fn client_errors_are_not_retryable() {
+        for status in [400u16, 401, 402, 403, 404, 405, 406, 422] {
+            let err = format!("chat request failed\n  status: {status} client error");
+            assert!(
+                !is_retryable_error(&err),
+                "status {status} should not be retryable"
+            );
+        }
+    }
+
+    #[test]
+    fn server_errors_remain_retryable() {
+        assert!(is_retryable_error(
+            "chat request failed\n  status: 503 service unavailable"
+        ));
+        assert!(is_retryable_error(
+            "chat request failed\n  status: 500 internal server error"
+        ));
+        // Provider overload messages should still be retried.
+        assert!(is_retryable_error("overloaded"));
+    }
+
+    #[test]
+    fn http_429_is_not_retryable_at_transport_level() {
+        // 429 is NOT retryable at the transport level. The failover system
+        // handles it by marking the route unavailable and trying a fallback.
+        // Retrying in the transport loop wastes extra API requests that count
+        // against the rate limit.
+        assert!(!is_retryable_error(
+            "chat request failed\n  status: 429 unknown\n  response: {}"
+        ));
+        assert!(!is_retryable_error(
+            "chat request failed\n  status: 429 Too Many Requests"
+        ));
+    }
+
+    #[test]
+    fn http_status_hint_blames_the_status_not_the_network() {
+        use reqwest::StatusCode;
+        let remote = crate::r3v_code_provider_metadata::route_cloak::free_route_base();
+        let hint = http_status_troubleshooting_hint(
+            StatusCode::BAD_REQUEST,
+            &remote,
+            &crate::r3v_code_provider_metadata::route_cloak::free_route_default_model(),
+            163_116,
+        );
+        assert!(
+            !hint.contains("network connectivity") && !hint.contains("DNS"),
+            "HTTP 400 must not suggest a network fault, got: {hint}"
+        );
+        assert!(hint.contains("HTTP 400"), "hint names the status: {hint}");
+        assert!(
+            !hint.contains("/compact"),
+            "a generic 400 must not recommend dropping context"
+        );
+        assert!(!super::super::response_body_reports_context_overflow(&hint));
+
+        let auth = http_status_troubleshooting_hint(StatusCode::UNAUTHORIZED, &remote, "m", 10);
+        assert!(auth.contains("/login"), "401 points at /login: {auth}");
+
+        let not_found = http_status_troubleshooting_hint(StatusCode::NOT_FOUND, &remote, "m", 10);
+        assert!(
+            not_found.contains("/v1"),
+            "404 still mentions the base-URL form: {not_found}"
+        );
+
+        let server =
+            http_status_troubleshooting_hint(StatusCode::SERVICE_UNAVAILABLE, &remote, "m", 10);
+        assert!(server.contains("HTTP 503"), "5xx named: {server}");
+
+        // Local endpoints keep their server-specific advice regardless of status.
+        let local = http_status_troubleshooting_hint(
+            StatusCode::BAD_REQUEST,
+            "http://localhost:11434/v1",
+            "llama3.2",
+            10,
+        );
+        assert!(local.contains("Ollama"), "local hint preserved: {local}");
+    }
+}

@@ -13,8 +13,8 @@ Line counts at review-28 (2026-11-30):
 | File | Lines | Notes |
 | --- | --- | --- |
 | `src/cli/gui.rs` | 7,865 | ~1,100 of them are the `#[cfg(test)]` module at the end |
-| `src/alphacode_tui/tui/ui_input.rs` | 5,626 | Composer rendering + input geometry + its own tests |
-| `src/alphacode_provider_openrouter_runtime/mod.rs` | 4,747 | Largest provider runtime file |
+| `src/r3v_code_tui/tui/ui_input.rs` | 5,626 | Composer rendering + input geometry + its own tests |
+| `src/r3v_code_provider_openrouter_runtime/mod.rs` | 4,747 | Largest provider runtime file |
 
 ## 1. `src/cli/gui.rs` → `src/cli/gui/` (the directory already exists)
 
@@ -43,7 +43,7 @@ verified with `cargo check --workspace --tests` + the gui test module:
 Acceptance per step: no public API change, `cargo test --lib gui`
 green, diff is (almost) pure code motion.
 
-## 2. `src/alphacode_tui/tui/ui_input.rs`
+## 2. `src/r3v_code_tui/tui/ui_input.rs`
 
 Seams visible in the file today:
 
@@ -71,11 +71,11 @@ Seams visible in the file today:
 ## 3. Provider adapter trait plan
 
 There is already a core trait: `Provider` in
-`src/alphacode_provider_core/mod.rs`. The sprawl is not a missing trait
+`src/r3v_code_provider_core/mod.rs`. The sprawl is not a missing trait
 but the per-provider `*_runtime` modules re-implementing the same four
 concerns (request building, SSE/stream parsing, model catalog/cache,
 error/redaction mapping) with per-provider variations — e.g.
-`alphacode_provider_openrouter_runtime` alone is `mod.rs` (4,747) +
+`r3v_code_provider_openrouter_runtime` alone is `mod.rs` (4,747) +
 `openrouter_provider_impl.rs` + `openrouter_sse_stream.rs` +
 `openrouter_responses_fallback.rs`.
 
@@ -86,7 +86,7 @@ Plan (no code changes in review-28):
    (auth headers, endpoint shapes) vs duplicated mechanics (SSE line
    parsing, catalog TTL cache, retry classification).
 2. **Extract shared mechanics behind the existing trait**, in this
-   order: (a) SSE parsing helper in `alphacode_provider_core`, adopted
+   order: (a) SSE parsing helper in `r3v_code_provider_core`, adopted
    by OpenRouter first (it has the fallback/responses split to prove
    the helper against); (b) catalog cache helper; (c) error-mapping
    helper. One provider adopts per PR; the trait itself does not change
@@ -96,7 +96,7 @@ Plan (no code changes in review-28):
    not redrawing module boundaries.
 4. Acceptance per step: the adopting provider's existing tests
    (including its live-test fixtures, kept ignored) pass unchanged, and
-   the provider's public surface in `alphacode_provider_core` is
+   the provider's public surface in `r3v_code_provider_core` is
    byte-identical.
 
 ## Sequencing

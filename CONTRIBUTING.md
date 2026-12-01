@@ -6,8 +6,8 @@ predictable, and mergeable.
 ## Quick start
 
 ```sh
-git clone https://github.com/dragonked2/alphacode.git
-cd alphacode
+git clone https://github.com/dragonked2/r3v_code.git
+cd r3v_code
 cargo build --release
 cargo test --lib
 cargo clippy --lib -- -D warnings
@@ -19,20 +19,20 @@ Requirements: **Rust 1.94.1** (pinned in `rust-toolchain.toml`, edition 2024) an
 
 All first-party code lives under `src/`. The crate is intentionally monolithic
 (fewer workspace rebuilds) and is split into focused module trees. The
-naming convention is `alphacode_<area>_<role>` so contributors can navigate
+naming convention is `r3v_code_<area>_<role>` so contributors can navigate
 by file path.
 
 | Module | Responsibility |
 | --- | --- |
-| `alphacode_core` | Provider-agnostic trait types and shared state |
-| `alphacode_base` | System prompt, prompt builder, capability enum |
-| `alphacode_app_core` | Agent loop, tools, autonomous layer, server protocol |
-| `alphacode_tui*` | Terminal UI: rendering, widgets, style, animations |
-| `alphacode_tool_core` / `alphacode_tool_types` | The `Tool` trait and shared tool types |
-| `alphacode_provider_*` | Per-provider runtimes (Anthropic, OpenAI, Gemini, …) |
-| `alphacode_auth_*` | Per-provider OAuth flows |
-| `alphacode_swarm_core` | Multi-agent coordination (task DAG, deep/light modes) |
-| `alphacode_modules` | High-level autonomous modules (Main Brain, planner, …) |
+| `r3v_code_core` | Provider-agnostic trait types and shared state |
+| `r3v_code_base` | System prompt, prompt builder, capability enum |
+| `r3v_code_app_core` | Agent loop, tools, autonomous layer, server protocol |
+| `r3v_code_tui*` | Terminal UI: rendering, widgets, style, animations |
+| `r3v_code_tool_core` / `r3v_code_tool_types` | The `Tool` trait and shared tool types |
+| `r3v_code_provider_*` | Per-provider runtimes (Anthropic, OpenAI, Gemini, …) |
+| `r3v_code_auth_*` | Per-provider OAuth flows |
+| `r3v_code_swarm_core` | Multi-agent coordination (task DAG, deep/light modes) |
+| `r3v_code_modules` | High-level autonomous modules (Main Brain, planner, …) |
 | `cli` | Command-line entrypoint + subcommand dispatch |
 
 For a deeper tour of how the pieces fit together, see
@@ -59,7 +59,7 @@ For a deeper tour of how the pieces fit together, see
 
 Please use the **Bug report** issue template and include:
 
-1. `alphacode --version` output
+1. `r3v_code --version` output
 2. The exact command you ran
 3. Expected vs. actual behavior
 4. The minimal reproduction (a snippet, a repo, or a transcript)

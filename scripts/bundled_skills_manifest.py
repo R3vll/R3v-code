@@ -3,7 +3,7 @@
 
 Why this exists
 ---------------
-`src/alphacode_base/bundled_skills.rs` carried a 4.2 MiB corpus of
+`src/r3v_code_base/bundled_skills.rs` carried a 4.2 MiB corpus of
 documentation as ~290 separate `include_str!` calls. Every byte landed in the
 executable's `.rdata` as contiguous plaintext, so the shipped Windows binary
 literally contained the raw text of every security-methodology document it
@@ -25,7 +25,7 @@ techniques the agent is *taught to assess*. Compressing the corpus removes the
 plaintext from the image without changing a single line the model is served:
 the exact same content is decompressed into memory at runtime.
 
-`src/alphacode_base/bundled_skills.json` is the manifest's single source of
+`src/r3v_code_base/bundled_skills.json` is the manifest's single source of
 truth: it records every skill's name, its body file, and each reference's key
 and file path. This script validates that every referenced file exists, then
 writes one packed blob. `build.rs` compresses that blob and the Rust runtime
@@ -45,8 +45,8 @@ import zlib
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-MANIFEST_JSON = REPO / "src" / "alphacode_base" / "bundled_skills.json"
-SRC_ROOT = REPO / "src" / "alphacode_base"
+MANIFEST_JSON = REPO / "src" / "r3v_code_base" / "bundled_skills.json"
+SRC_ROOT = REPO / "src" / "r3v_code_base"
 
 MAGIC = b"ACSKILL1"
 

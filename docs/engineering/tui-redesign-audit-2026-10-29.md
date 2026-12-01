@@ -17,5 +17,5 @@ Regression tests were added for grapheme boundaries, picker search and navigatio
 - `cargo check --workspace` and `cargo check --workspace --tests` passed with the required MSVC environment and external target directory.
 - Focused standalone tests passed for terminal setup, display-width selection, query highlights, picker truncation, and search/toast text fitting. Two full library test builds were stopped when concurrent builds brought available memory close to exhaustion; the full suite remains unverified.
 - `cargo fmt --all -- --check` reports unrelated formatting differences in other in-flight files. The edited TUI files pass their individual formatting checks.
-- `cargo clippy --lib -- -D warnings` reports an existing `needless_return` in `src/alphacode_build_support/paths.rs`; that shared in-flight file was not changed for this audit.
+- `cargo clippy --lib -- -D warnings` reports an existing `needless_return` in `src/r3v_code_build_support/paths.rs`; that shared in-flight file was not changed for this audit.
 

@@ -15,7 +15,7 @@ Sources:
 Prepare a fresh fixture (the output must not exist):
 
 ```powershell
-python scripts/prepare_known_fix_review.py --output "$env:TEMP/alphacode-known-fix-review"
+python scripts/prepare_known_fix_review.py --output "$env:TEMP/r3v_code-known-fix-review"
 ```
 
 Read the generated TASK.md. Give each agent a fresh copy of the same source

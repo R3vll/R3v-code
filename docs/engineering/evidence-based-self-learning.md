@@ -1,6 +1,6 @@
 # Evidence-based self-learning
 
-**Objective.** AlphaCode should learn from its own executions: keep what was
+**Objective.** R3v-code should learn from its own executions: keep what was
 verified, mark what was assumed, retain corrections that were proven right, and
 stop repeating the same mistakes across sessions — without unbounded memory
 growth or token waste.
@@ -11,7 +11,7 @@ nonsense.
 
 ## What already exists (do not rebuild)
 
-Verified in `src/alphacode_memory_types/mod.rs` and `src/alphacode_base/memory.rs`:
+Verified in `src/r3v_code_memory_types/mod.rs` and `src/r3v_code_base/memory.rs`:
 
 | Primitive | Where | State |
 |---|---|---|

@@ -71,11 +71,11 @@ Enable before starting a fresh Alphacode process (including its daemon). Use a
 fresh directory for each measured run:
 
 ```powershell
-$env:ALPHACODE_PROVIDER_AUDIT_DIR = "$env:TEMP\alphacode-traffic-117"
-alphacode
+$env:R3V_CODE_PROVIDER_AUDIT_DIR = "$env:TEMP\r3v_code-traffic-117"
+r3v_code
 ```
 
-The original [traffic summarizer](https://github.com/dragonked2/alphacode/blob/v1.1.12/scripts/provider_traffic.py)
+The original [traffic summarizer](https://github.com/dragonked2/r3v_code/blob/v1.1.12/scripts/provider_traffic.py)
 was removed in 1.1.13. It reports counts per prompt invocation, session, UTC calendar minute,
 origin, and category, and the peak half-open rolling 60-second window. A session
 is not necessarily one task: it may contain several prompts. Separate sessions

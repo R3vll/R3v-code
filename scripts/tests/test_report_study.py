@@ -24,7 +24,7 @@ class ReportStudyTests(unittest.TestCase):
         study.write_json(self.root / "progress.json", {"version": 1, "reports": {
             "101": {"collection": "narrative", "study": "pending"},
             "102": {"collection": "pending", "study": "pending"}}})
-        template = Path(__file__).parents[2] / "src/alphacode_security_core/reasoning_lessons.json"
+        template = Path(__file__).parents[2] / "src/r3v_code_security_core/reasoning_lessons.json"
         self.curriculum = json.loads(template.read_text(encoding="utf-8"))
         self.curriculum["lessons"] = [self.curriculum["lessons"][0]]
         self.curriculum["lessons"][0]["sources"] = [{"report_id": 101,

@@ -27,14 +27,14 @@ pub(crate) enum ProviderAuthArg {
 }
 
 #[derive(Parser, Debug)]
-#[command(name = "alphacode")]
-#[command(version = crate::alphacode_build_meta::version())]
-#[command(about = "AlphaCode — coding workspace for the terminal and desktop")]
+#[command(name = "r3v_code")]
+#[command(version = crate::r3v_code_build_meta::version())]
+#[command(about = "R3v-code — coding workspace for the terminal and desktop")]
 #[command(
-    after_help = "Start a session with 'alphacode', open the desktop with 'alphacode gui', or run a single task with 'alphacode run'.\n\nWebsite: https://alphacli.github.io/\nSource:  https://github.com/dragonked2/alphacode"
+    after_help = "Start a session with 'r3v_code', open the desktop with 'r3v_code gui', or run a single task with 'r3v_code run'.\n\nWebsite: https://alphacli.github.io/\nSource:  https://github.com/dragonked2/r3v_code"
 )]
 pub(crate) struct Args {
-    /// Initial provider to use (alphacode, claude, openai, openai-api, openrouter, azure, opencode, opencode-go, zai, 302ai, baseten, conifer, cortecs, comtegra, deepseek, fpt, firmware, huggingface, moonshotai, nebius, scaleway, stackit, groq, mistral, perplexity, togetherai, deepinfra, xai, grok-build, nvidia-nim, lmstudio, ollama, chutes, cerebras, alibaba-coding-plan, codecraft, unikey, openai-compatible, cursor, copilot, gemini, antigravity, google, or auto-detect). Interactive sessions can switch providers with /model.
+    /// Initial provider to use (r3v_code, claude, openai, openai-api, openrouter, azure, opencode, opencode-go, zai, 302ai, baseten, conifer, cortecs, comtegra, deepseek, fpt, firmware, huggingface, moonshotai, nebius, scaleway, stackit, groq, mistral, perplexity, togetherai, deepinfra, xai, grok-build, nvidia-nim, lmstudio, ollama, chutes, cerebras, alibaba-coding-plan, codecraft, unikey, openai-compatible, cursor, copilot, gemini, antigravity, google, or auto-detect). Interactive sessions can switch providers with /model.
     #[arg(short, long, default_value = "auto", global = true)]
     pub(crate) provider: ProviderChoice,
 
@@ -88,7 +88,7 @@ pub(crate) struct Args {
     #[arg(long, global = true, hide = true)]
     pub(crate) parent_pid: Option<u32>,
 
-    /// Disable auto-detection of alphacode repository and self-dev mode
+    /// Disable auto-detection of r3v_code repository and self-dev mode
     #[arg(long, global = true)]
     pub(crate) no_selfdev: bool,
 
@@ -188,19 +188,19 @@ pub(crate) enum Command {
         server_name: Option<String>,
     },
 
-    /// Run as an Agent Client Protocol (ACP) adapter backed by the AlphaCode daemon
+    /// Run as an Agent Client Protocol (ACP) adapter backed by the R3v-code daemon
     Acp,
 
-    /// Manage the background server daemon (e.g. `alphacode server stop`).
+    /// Manage the background server daemon (e.g. `r3v_code server stop`).
     Server {
         #[command(subcommand)]
         action: ServerCommand,
     },
 
-    /// Connect to a running server in a line REPL. Run `alphacode` for the full TUI.
+    /// Connect to a running server in a line REPL. Run `r3v_code` for the full TUI.
     Connect,
 
-    /// Find ways to support the AlphaCode project
+    /// Find ways to support the R3v-code project
     Support {
         #[command(subcommand)]
         action: SupportAction,
@@ -234,10 +234,10 @@ pub(crate) enum Command {
 
     /// Login to a provider via OAuth, API key, or local credentials
     Login {
-        /// Provider to log in to. Equivalent to --provider for this command, e.g. `alphacode login google`.
+        /// Provider to log in to. Equivalent to --provider for this command, e.g. `r3v_code login google`.
         // Distinct clap id: the global `--provider` flag also has id "provider";
         // sharing the id makes clap drop the flag inside `login` (so
-        // `alphacode login --provider x` errors) and propagate the global default
+        // `r3v_code login --provider x` errors) and propagate the global default
         // into this positional.
         #[arg(value_enum, id = "login_provider", value_name = "PROVIDER")]
         provider: Option<ProviderChoice>,
@@ -283,7 +283,7 @@ pub(crate) enum Command {
         #[arg(long)]
         api_base: Option<String>,
 
-        /// OpenAI-compatible API key. If omitted, alphacode prompts securely when needed.
+        /// OpenAI-compatible API key. If omitted, r3v_code prompts securely when needed.
         #[arg(long)]
         api_key: Option<String>,
 
@@ -292,7 +292,7 @@ pub(crate) enum Command {
         api_key_env: Option<String>,
     },
 
-    /// Log in to and manage your AlphaCode account
+    /// Log in to and manage your R3v-code account
     Account {
         #[command(subcommand)]
         action: AccountCommand,
@@ -301,7 +301,7 @@ pub(crate) enum Command {
     /// Run in simple REPL mode (no TUI)
     Repl,
 
-    /// Update alphacode to the latest version
+    /// Update r3v_code to the latest version
     Update,
 
     /// Diagnose the local setup: version, terminal capability, configuration,
@@ -338,7 +338,7 @@ pub(crate) enum Command {
         build: bool,
     },
 
-    /// Debug socket CLI - interact with running alphacode server
+    /// Debug socket CLI - interact with running r3v_code server
     Debug {
         /// Debug command to run (list, start, sessions, create_session, message, tool, state, history, etc.)
         #[arg(default_value = "help")]
@@ -385,7 +385,7 @@ pub(crate) enum Command {
     #[command(subcommand)]
     Schedule(ScheduleCommand),
 
-    /// Optional AlphaCode Cloud/Jade integration commands
+    /// Optional R3v-code Cloud/Jade integration commands
     #[command(subcommand)]
     Cloud(CloudCommand),
 
@@ -407,12 +407,12 @@ pub(crate) enum Command {
     /// Review and respond to pending ambient permission requests
     Permissions,
 
-    /// Inject externally transcribed text into the active AlphaCode TUI
+    /// Inject externally transcribed text into the active R3v-code TUI
     Transcript {
         /// Transcript text. If omitted, reads from stdin.
         text: Option<String>,
 
-        /// How to apply the transcript inside AlphaCode
+        /// How to apply the transcript inside R3v-code
         #[arg(long, value_enum, default_value = "send")]
         mode: TranscriptModeArg,
 
@@ -421,14 +421,14 @@ pub(crate) enum Command {
         session: Option<String>,
     },
 
-    /// Run configured dictation: send to last-focused alphacode client or type raw text
+    /// Run configured dictation: send to last-focused r3v_code client or type raw text
     Dictate {
-        /// Type the transcript into the focused app instead of sending to alphacode
+        /// Type the transcript into the focused app instead of sending to r3v_code
         #[arg(long)]
         r#type: bool,
     },
 
-    /// Set up the platform global hotkey to launch alphacode
+    /// Set up the platform global hotkey to launch r3v_code
     SetupHotkey {
         /// Internal: run as the macOS hotkey listener process.
         #[arg(long, hide = true)]
@@ -447,7 +447,7 @@ pub(crate) enum Command {
         uninstall: bool,
     },
 
-    /// Install a launcher so alphacode appears in your app launcher
+    /// Install a launcher so r3v_code appears in your app launcher
     SetupLauncher,
 
     /// Browser automation setup and status
@@ -603,7 +603,7 @@ pub(crate) enum Command {
         coverage_limit: usize,
     },
 
-    /// Save or restore the current set of open alphacode windows across a system reboot
+    /// Save or restore the current set of open r3v_code windows across a system reboot
     Restart {
         #[command(subcommand)]
         action: RestartCommand,
@@ -623,14 +623,14 @@ pub(crate) enum Command {
 
     /// Serve the stable harness API on a Unix socket, for SDK clients.
     ///
-    /// This is the endpoint the TypeScript SDK (`@alphacode/sdk`) connects to. It
+    /// This is the endpoint the TypeScript SDK (`@r3v_code/sdk`) connects to. It
     /// ships in the released binary on purpose: the API is only "generally
     /// available" if reaching it does not require a Rust toolchain and a
     /// source checkout.
     #[cfg(unix)]
     #[command(name = "api-bridge", alias = "api")]
     ApiBridge {
-        /// Path of the API socket to listen on (default: $XDG_RUNTIME_DIR/alphacode-api.sock)
+        /// Path of the API socket to listen on (default: $XDG_RUNTIME_DIR/r3v_code-api.sock)
         ///
         /// Named `--api-socket` rather than `--socket` because the global
         /// `--socket` already selects the *internal daemon* socket, and clap
@@ -669,7 +669,7 @@ pub(crate) enum AccountCommand {
         #[arg(long)]
         json: bool,
     },
-    /// Open the public AlphaCode account management page
+    /// Open the public R3v-code account management page
     Manage,
     /// Revoke the current key when reachable, then securely clear local state
     Logout,
@@ -699,7 +699,7 @@ pub(crate) enum ServerCommand {
     /// Pin the shared server channel to an installed version.
     ///
     /// Defaults to the active `current` version. This only selects the daemon's
-    /// binary; run `alphacode server reload` separately to apply it.
+    /// binary; run `r3v_code server reload` separately to apply it.
     Promote {
         /// Installed version to promote (defaults to the current channel)
         version: Option<String>,
@@ -794,7 +794,7 @@ pub(crate) enum CloudSessionsCommand {
 
     /// Upload a specific local session JSON file to Jade cloud storage
     Upload {
-        /// Path to a local AlphaCode session JSON file
+        /// Path to a local R3v-code session JSON file
         session_file: String,
 
         /// Upload without Jade's redaction pass
@@ -805,10 +805,10 @@ pub(crate) enum CloudSessionsCommand {
         jade: JadeCloudOptions,
     },
 
-    /// Upload the newest local AlphaCode session to Jade cloud storage
+    /// Upload the newest local R3v-code session to Jade cloud storage
     UploadLatest {
-        /// Directory containing local AlphaCode session JSON files
-        #[arg(long, default_value = "~/.alphacode/sessions")]
+        /// Directory containing local R3v-code session JSON files
+        #[arg(long, default_value = "~/.r3v_code/sessions")]
         sessions_dir: String,
 
         /// Upload without Jade's redaction pass
@@ -821,7 +821,7 @@ pub(crate) enum CloudSessionsCommand {
 
     /// Sync new or changed local sessions to Jade cloud storage (idempotent; safe to schedule)
     Sync {
-        /// Directory containing local AlphaCode session JSON files (default: ~/.alphacode/sessions)
+        /// Directory containing local R3v-code session JSON files (default: ~/.r3v_code/sessions)
         #[arg(long)]
         sessions_dir: Option<String>,
 
@@ -942,7 +942,7 @@ pub(crate) struct JadeCloudOptions {
     #[arg(long)]
     pub(crate) region: Option<String>,
 
-    /// Path to the private Jade session helper. Defaults to $ALPHACODE_JADE_SESSIONS_HELPER or ~/jade/scripts/jade_sessions.py.
+    /// Path to the private Jade session helper. Defaults to $R3V_CODE_JADE_SESSIONS_HELPER or ~/jade/scripts/jade_sessions.py.
     #[arg(long)]
     pub(crate) helper: Option<String>,
 }
@@ -966,9 +966,9 @@ impl CloudSessionViewFormat {
 
 #[derive(Subcommand, Debug)]
 pub(crate) enum RestartCommand {
-    /// Save a reboot snapshot of currently active alphacode windows
+    /// Save a reboot snapshot of currently active r3v_code windows
     Save {
-        /// Restore this reboot snapshot automatically the next time plain `alphacode` starts
+        /// Restore this reboot snapshot automatically the next time plain `r3v_code` starts
         #[arg(long)]
         auto_restore: bool,
     },
@@ -1088,11 +1088,11 @@ pub(crate) enum ProviderCommand {
         #[arg(long, conflicts_with = "no_api_key")]
         api_key_env: Option<String>,
 
-        /// API key value to store in alphacode's private provider env file. Prefer --api-key-stdin for shell history safety.
+        /// API key value to store in r3v_code's private provider env file. Prefer --api-key-stdin for shell history safety.
         #[arg(long, conflicts_with_all = ["api_key_stdin", "no_api_key"])]
         api_key: Option<String>,
 
-        /// Read the API key from stdin and store it in alphacode's private provider env file
+        /// Read the API key from stdin and store it in r3v_code's private provider env file
         #[arg(long, conflicts_with = "no_api_key")]
         api_key_stdin: bool,
 
@@ -1108,7 +1108,7 @@ pub(crate) enum ProviderCommand {
         #[arg(long)]
         auth_header: Option<String>,
 
-        /// Private env file name under alphacode's app config directory for stored API keys
+        /// Private env file name under r3v_code's app config directory for stored API keys
         #[arg(long)]
         env_file: Option<String>,
 

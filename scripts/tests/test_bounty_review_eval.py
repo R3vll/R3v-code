@@ -112,7 +112,7 @@ class ReviewEvalTests(unittest.TestCase):
 
     def test_participant_scores_preserve_stale_claims_and_run_status(self):
         self.run_record.update(
-            participant="alphacode", status="completed", seconds_to_reviewed_evidence=7
+            participant="r3v_code", status="completed", seconds_to_reviewed_evidence=7
         )
         self.claim("a", "current")
         human = {
@@ -124,11 +124,11 @@ class ReviewEvalTests(unittest.TestCase):
             "claims": [{**self.run_record["claims"][0], "evidence_refs": ["old"]}],
         }
         participants = score({"runs": [self.run_record, human]})["by_participant"]
-        self.assertEqual(participants["alphacode"]["precision"], 1)
+        self.assertEqual(participants["r3v_code"]["precision"], 1)
         self.assertEqual(participants["human-reviewer"]["precision"], 0)
         self.assertEqual(participants["human-reviewer"]["totals"]["stale"], 1)
         self.assertEqual(participants["human-reviewer"]["statuses"], {"timed_out": 1})
-        self.assertEqual(participants["alphacode"]["time_to_reviewed_evidence"], {
+        self.assertEqual(participants["r3v_code"]["time_to_reviewed_evidence"], {
             "median_observed_seconds": 7,
             "runs_with_timing": 1,
             "runs_without_timing": 0,
@@ -151,7 +151,7 @@ class ReviewEvalTests(unittest.TestCase):
             score({"runs": {}})
 
     def test_participant_design_compares_case_counts_and_budgets(self):
-        self.run_record.update(participant="alphacode", status="completed")
+        self.run_record.update(participant="r3v_code", status="completed")
         other = {**self.run_record, "run_id": "run-2", "participant": "reviewer"}
         extra = {**other, "run_id": "run-3"}
         self.assertTrue(score({"runs": [self.run_record, other]})[

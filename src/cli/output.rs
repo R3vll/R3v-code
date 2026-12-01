@@ -1,9 +1,9 @@
-//! Structured, color-aware output for the `alphacode` CLI.
+//! Structured, color-aware output for the `r3v_code` CLI.
 //!
 //! Everything here renders through
-//! [`alphacode_core::output_enhance`](crate::alphacode_core::output_enhance),
+//! [`r3v_code_core::output_enhance`](crate::r3v_code_core::output_enhance),
 //! which in turn consults
-//! [`alphacode_core::console`](crate::alphacode_core::console) for the two
+//! [`r3v_code_core::console`](crate::r3v_code_core::console) for the two
 //! questions every renderer has to answer first:
 //!
 //! * may I emit ANSI escapes? (TTY, `NO_COLOR`, `CLICOLOR_FORCE`, quiet mode)
@@ -24,16 +24,16 @@
 //! * Text longer than the terminal is wrapped, not handed to the terminal's
 //!   soft-wrap, so indentation survives.
 
-use crate::alphacode_core::console;
-use crate::alphacode_core::output_enhance as enhance;
+use crate::r3v_code_core::console;
+use crate::r3v_code_core::output_enhance as enhance;
 
-pub const QUIET_ENV: &str = "ALPHACODE_QUIET";
+pub const QUIET_ENV: &str = "R3V_CODE_QUIET";
 
 pub fn set_quiet_enabled(enabled: bool) {
     if enabled {
-        crate::alphacode_core::env::set_var(QUIET_ENV, "1");
+        crate::r3v_code_core::env::set_var(QUIET_ENV, "1");
     } else {
-        crate::alphacode_core::env::remove_var(QUIET_ENV);
+        crate::r3v_code_core::env::remove_var(QUIET_ENV);
     }
 }
 
@@ -65,9 +65,9 @@ pub fn terminal_title(title: impl AsRef<str>) -> String {
 /// the interactive REPL and the TUI all resolve the same shared wordmark ladder.
 /// A second copy here is exactly how those surfaces drifted apart before.
 #[cfg(test)]
-use crate::alphacode_core::output_style::startup_banner_with_unicode;
+use crate::r3v_code_core::output_style::startup_banner_with_unicode;
 
-pub use crate::alphacode_core::output_style::styled_startup_banner;
+pub use crate::r3v_code_core::output_style::styled_startup_banner;
 
 pub fn stderr_blank_line() {
     if !quiet_enabled() {
@@ -77,7 +77,7 @@ pub fn stderr_blank_line() {
 
 /// Returns `code` only when styled output is appropriate: stderr is an
 /// interactive terminal, color is not disabled (`NO_COLOR` /
-/// `ALPHACODE_NO_COLOR`), and quiet mode is off. Otherwise returns an empty
+/// `R3V_CODE_NO_COLOR`), and quiet mode is off. Otherwise returns an empty
 /// string, so logs, pipes, and redirected output never receive raw escapes.
 ///
 /// Thin wrapper over [`console::ansi_enabled`] kept for call sites that were
@@ -509,7 +509,7 @@ mod tests {
     fn startup_banner_fits_every_width_and_centers_its_rows() {
         for width in 0..=200 {
             let banner = startup_banner_with_unicode(width, true);
-            if let Some(art) = crate::alphacode_brand::wordmark_for(width) {
+            if let Some(art) = crate::r3v_code_brand::wordmark_for(width) {
                 for (line, row) in banner.lines().zip(art.iter()) {
                     let row_width = unicode_width::UnicodeWidthStr::width(*row);
                     let padding = (width - row_width) / 2;
@@ -525,7 +525,7 @@ mod tests {
         }
         assert_eq!(
             startup_banner_with_unicode(9, false),
-            "AlphaCode\n---------"
+            "R3v-code\n---------"
         );
         assert!(startup_banner_with_unicode(80, false).is_ascii());
     }
@@ -563,7 +563,7 @@ mod tests {
             CliOutput::progress_bar("indexing", 0.42, 40),
             CliOutput::confirm("Continue?"),
             CliOutput::error_block("what", "why", Some("fix")),
-            CliOutput::version_banner("alphacode", "1.0.0", 40),
+            CliOutput::version_banner("r3v_code", "1.0.0", 40),
             styled_startup_banner(80),
         ];
         for line in rendered {
@@ -588,7 +588,7 @@ mod tests {
     /// containing CJK or emoji, and a leading-whitespace count stops at the
     /// indent and says nothing about where the value begins.
     fn value_column(row: &str, value: &str) -> Option<usize> {
-        let plain = crate::alphacode_base::message::strip_ansi_escape_sequences(row);
+        let plain = crate::r3v_code_base::message::strip_ansi_escape_sequences(row);
         plain
             .rfind(value)
             .map(|value_byte| enhance::display_width(&plain[..value_byte]))
@@ -654,7 +654,7 @@ mod tests {
                 "value for {key:?} does not start at column {prefix_cells}: {row:?}"
             );
             // The label itself must occupy exactly the label column, in cells.
-            let plain = crate::alphacode_base::message::strip_ansi_escape_sequences(&row);
+            let plain = crate::r3v_code_base::message::strip_ansi_escape_sequences(&row);
             let label_start = KV_INDENT;
             let label_end = plain.rfind(value).expect("value missing from row");
             assert_eq!(
@@ -735,7 +735,7 @@ mod tests {
         let rendered = CliOutput::table(&headers, &rows, &widths);
         let expected = row_width(&widths);
         for line in &rendered {
-            let plain = crate::alphacode_base::message::strip_ansi_escape_sequences(line);
+            let plain = crate::r3v_code_base::message::strip_ansi_escape_sequences(line);
             assert_eq!(
                 enhance::display_width(&plain),
                 expected,
@@ -754,7 +754,7 @@ mod tests {
         let rendered = CliOutput::table(&headers, &[], &widths);
         assert!(rendered.len() >= 2, "table produced nothing");
         for line in &rendered {
-            let plain = crate::alphacode_base::message::strip_ansi_escape_sequences(line);
+            let plain = crate::r3v_code_base::message::strip_ansi_escape_sequences(line);
             assert!(
                 enhance::display_width(&plain) <= 40,
                 "table overflowed a 40-cell terminal: {line:?}"
@@ -770,7 +770,7 @@ mod tests {
             console::set_width_override(Some(width));
             for progress in [0.0f32, 0.005, 0.5, 0.999, 1.0] {
                 let bar = CliOutput::progress_bar("build", progress, width);
-                let plain = crate::alphacode_base::message::strip_ansi_escape_sequences(&bar);
+                let plain = crate::r3v_code_base::message::strip_ansi_escape_sequences(&bar);
                 assert!(
                     enhance::display_width(&plain) <= width,
                     "bar of {width} overflowed at {progress}: {plain:?}"
@@ -788,10 +788,10 @@ mod tests {
     #[test]
     fn progress_bar_percentage_never_reports_over_a_hundred() {
         let bar = CliOutput::progress_bar("build", 4.2, 40);
-        let plain = crate::alphacode_base::message::strip_ansi_escape_sequences(&bar);
+        let plain = crate::r3v_code_base::message::strip_ansi_escape_sequences(&bar);
         assert!(plain.contains("100%"), "got {plain:?}");
         let bar = CliOutput::progress_bar("build", -3.0, 40);
-        let plain = crate::alphacode_base::message::strip_ansi_escape_sequences(&bar);
+        let plain = crate::r3v_code_base::message::strip_ansi_escape_sequences(&bar);
         assert!(plain.contains("  0%"), "got {plain:?}");
     }
 }

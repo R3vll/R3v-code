@@ -9,10 +9,10 @@ fn configure_system_allocator() {
     const M_ARENA_MAX: i32 = -8;
     const M_MMAP_THRESHOLD: i32 = -3;
 
-    let arena_max = parse_alloc_tuning_env("ALPHACODE_GLIBC_ARENA_MAX", 4);
+    let arena_max = parse_alloc_tuning_env("R3V_CODE_GLIBC_ARENA_MAX", 4);
     let _ = unsafe { mallopt(M_ARENA_MAX, arena_max) };
 
-    let mmap_threshold = parse_alloc_tuning_env("ALPHACODE_GLIBC_MMAP_THRESHOLD", 256 * 1024);
+    let mmap_threshold = parse_alloc_tuning_env("R3V_CODE_GLIBC_MMAP_THRESHOLD", 256 * 1024);
     let _ = unsafe { mallopt(M_MMAP_THRESHOLD, mmap_threshold) };
 }
 
@@ -38,7 +38,7 @@ fn main() -> Result<()> {
     // heavy async combinator nesting, and large serialized payloads.
     const WINDOWS_MAIN_STACK_SIZE: usize = 16 * 1024 * 1024;
     match std::thread::Builder::new()
-        .name("alphacode-main".to_string())
+        .name("r3v_code-main".to_string())
         .stack_size(WINDOWS_MAIN_STACK_SIZE)
         .spawn(run_main)?
         .join()
@@ -61,11 +61,11 @@ fn run_main() -> Result<()> {
     // TLS sockets; the init cost of the ring crypto provider can dominate
     // startup for those subcommands, which are expected to return quickly.
     if let Some(source) = cli_launch_hint_source_invocation() {
-        return alphacode::setup_hints::run_setup_hotkey(false, false, false, Some(&source));
+        return r3v_code::setup_hints::run_setup_hotkey(false, false, false, Some(&source));
     }
 
     if is_macos_hotkey_listener_invocation() {
-        return alphacode::setup_hints::run_macos_hotkey_listener_main_thread();
+        return r3v_code::setup_hints::run_macos_hotkey_listener_main_thread();
     }
 
     let _ = rustls::crypto::ring::default_provider().install_default();
@@ -73,7 +73,7 @@ fn run_main() -> Result<()> {
     // Optimize tokio runtime: pin thread count based on available CPUs,
     // enable both IO and time drivers, and configure the scheduler for
     // low-latency agent workloads.
-    let worker_threads = std::env::var("ALPHACODE_WORKER_THREADS")
+    let worker_threads = std::env::var("R3V_CODE_WORKER_THREADS")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or_else(|| {
@@ -84,7 +84,7 @@ fn run_main() -> Result<()> {
             cpus.min(32)
         });
 
-    let blocking_threads = std::env::var("ALPHACODE_BLOCKING_THREADS")
+    let blocking_threads = std::env::var("R3V_CODE_BLOCKING_THREADS")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(512);
@@ -96,7 +96,7 @@ fn run_main() -> Result<()> {
             use std::sync::atomic::{AtomicUsize, Ordering};
             static IDS: AtomicUsize = AtomicUsize::new(0);
             let id = IDS.fetch_add(1, Ordering::Relaxed);
-            format!("alphacode-worker-{id}")
+            format!("r3v_code-worker-{id}")
         })
         .on_thread_start(|| {
             // Hint to the OS that worker threads are latency-sensitive.
@@ -110,12 +110,12 @@ fn run_main() -> Result<()> {
         .build()?;
 
     runtime
-        .block_on(async { alphacode::run().await })
+        .block_on(async { r3v_code::run().await })
         .inspect(|_| {
             // Flush the buffered log on the normal exit path. `LOGGER` is a
             // `static`, so its `Drop` never runs; this is the reliable place
             // to push the tail of the log to disk.
-            alphacode::alphacode_logging::flush();
+            r3v_code::r3v_code_logging::flush();
         })
 }
 

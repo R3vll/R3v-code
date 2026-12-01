@@ -41,7 +41,7 @@ export function TelemetryBar({
   const [compactedSuccess, setCompactedSuccess] = useState(false);
   const [showCostDetails, setShowCostDetails] = useState(false);
 
-  // Dynamic live subscriptions directly from AlphaCode Bridge
+  // Dynamic live subscriptions directly from R3v-code Bridge
   const [liveMetrics, setLiveMetrics] = useState<TokenMetrics>(bridge.getTokenMetrics());
   const [liveWorkingDir, setLiveWorkingDir] = useState<string>(workingDir || bridge.getActiveWorkingDir());
   const [liveModelInfo, setLiveModelInfo] = useState<ModelInfo>(bridge.getModelInfo());

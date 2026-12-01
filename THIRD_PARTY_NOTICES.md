@@ -3,7 +3,7 @@
 The Alphacode source code remains under the repository's MIT license. The
 following adapted reference has its own content license:
 
-- `src/alphacode_base/bundled_skills/bugbounty/researcher-reasoning/SKILL.md`
+- `src/r3v_code_base/bundled_skills/bugbounty/researcher-reasoning/SKILL.md`
   adapts workflow ideas from **Claude-BugHunter**, copyright (c) 2026
   **Sachin Sharma**, revision
   [`8ac4242ee0a108e65ac1343b56cce6c50ba456ef`](https://github.com/elementalsouls/Claude-BugHunter/tree/8ac4242ee0a108e65ac1343b56cce6c50ba456ef).

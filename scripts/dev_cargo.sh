@@ -19,8 +19,8 @@ case "$(uname -s)" in
       exit 1
     fi
 
-    env_file="$(mktemp "${TMPDIR:-/tmp}/alphacode-vcvars-env-XXXXXX")"
-    cmd_file="$(mktemp "${TMPDIR:-/tmp}/alphacode-vcvars-XXXXXX.cmd")"
+    env_file="$(mktemp "${TMPDIR:-/tmp}/r3v_code-vcvars-env-XXXXXX")"
+    cmd_file="$(mktemp "${TMPDIR:-/tmp}/r3v_code-vcvars-XXXXXX.cmd")"
     trap 'rm -f "$env_file" "$cmd_file"' EXIT
     {
       printf '@echo off\r\n'
@@ -41,7 +41,7 @@ case "$(uname -s)" in
 
     if [[ -z "${CARGO_TARGET_DIR:-}" ]]; then
       local_app_data="${LOCALAPPDATA:-${TMP:-C:\\Windows\\Temp}}"
-      CARGO_TARGET_DIR="${local_app_data}\\Temp\\alphacode-target"
+      CARGO_TARGET_DIR="${local_app_data}\\Temp\\r3v_code-target"
       export CARGO_TARGET_DIR
     fi
     ;;

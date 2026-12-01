@@ -26,7 +26,7 @@ def validate(case):
 
 
 def download(url):
-    request = Request(url, headers={"User-Agent": "alphacode-known-fix-review"})
+    request = Request(url, headers={"User-Agent": "r3v_code-known-fix-review"})
     with urlopen(request, timeout=30) as response:
         content = response.read(2_000_001)
     if len(content) > 2_000_000:

@@ -11,9 +11,9 @@ param(
 # uninstall.ps1 - remove Alphacode from a Windows machine.
 #
 # Invocation patterns:
-#   iwr -useb https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/uninstall.ps1 | iex
+#   iwr -useb https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/uninstall.ps1 | iex
 #   .\uninstall.ps1            # local file
-#   .\uninstall.ps1 -Purge     # also remove ~/.local/bin\alphacode.exe
+#   .\uninstall.ps1 -Purge     # also remove ~/.local/bin\r3v_code.exe
 #   .\uninstall.ps1 -KeepPath  # leave the user PATH entry alone
 #
 # IMPORTANT history (do not regress):
@@ -25,7 +25,7 @@ param(
 #   which made the one-liner above completely fail. This script now uses
 #   $UserProfile (a normal variable) instead, never assigns to $HOME /
 #   $Home, and wraps every Remove-Item in try/catch so a single locked
-#   file (e.g. an in-use alphacode.exe) does not abort the rest of the
+#   file (e.g. an in-use r3v_code.exe) does not abort the rest of the
 #   cleanup. Exit codes are returned via `return`, never `exit`, so
 #   `iwr ... | iex` does not terminate the user's PowerShell session.
 
@@ -48,7 +48,7 @@ $script:SkippedPaths = New-Object System.Collections.Generic.List[string]
 #     with its original kind, so a PATH using %USERPROFILE%\bin keeps working
 #     instead of being frozen to today's literal path;
 #   * only the exact bin dir is removed -- a sibling directory that merely shares
-#     a prefix (...\alphacode\bin-old) is left alone.
+#     a prefix (...\r3v_code\bin-old) is left alone.
 # Is this Windows?
 #
 # Deliberately NOT `$IsWindows`: that variable only exists in PowerShell 6+, and
@@ -131,20 +131,20 @@ function Invoke-Uninstall {
 
     $UserProfile = $env:USERPROFILE
 
-    $BinDir = if ($env:ALPHACODE_INSTALL_DIR) {
-        $env:ALPHACODE_INSTALL_DIR
-    } elseif ($env:ALPHACODE_HOME) {
-        Join-Path $env:ALPHACODE_HOME 'bin'
-    } elseif ($env:ALPHACODE_BIN_DIR) {
-        $env:ALPHACODE_BIN_DIR
+    $BinDir = if ($env:R3V_CODE_INSTALL_DIR) {
+        $env:R3V_CODE_INSTALL_DIR
+    } elseif ($env:R3V_CODE_HOME) {
+        Join-Path $env:R3V_CODE_HOME 'bin'
+    } elseif ($env:R3V_CODE_BIN_DIR) {
+        $env:R3V_CODE_BIN_DIR
     } elseif ($env:LOCALAPPDATA) {
-        Join-Path $env:LOCALAPPDATA 'alphacode\bin'
+        Join-Path $env:LOCALAPPDATA 'r3v_code\bin'
     } else {
         # Fall back to the Programs location only if LOCALAPPDATA is unset.
-        Join-Path $env:ProgramFiles 'Programs\alphacode\bin'
+        Join-Path $env:ProgramFiles 'Programs\r3v_code\bin'
     }
 
-    $target = Join-Path $BinDir 'alphacode.exe'
+    $target = Join-Path $BinDir 'r3v_code.exe'
 
     # Defensive env fallbacks. If LOCALAPPDATA / APPDATA / USERPROFILE are
     # missing in this session (rare, but happens in constrained CI shells),
@@ -161,7 +161,7 @@ function Invoke-Uninstall {
         # and then append -Recurse / -Force as named switches so the binder
         # never has to guess between -LiteralPath and -Force. The inner
         # Remove-Item calls use -ErrorAction SilentlyContinue so individual
-        # per-file errors (e.g. a locked alphacode.exe) do not spam the
+        # per-file errors (e.g. a locked r3v_code.exe) do not spam the
         # console with the raw Red error stream - our catch block prints a
         # single, cleaner yellow "Skipped" line and appends to the script-
         # scoped $script:SkippedPaths list for the end-of-run summary.
@@ -212,11 +212,11 @@ function Invoke-Uninstall {
     $candidates = [ordered]@{}
     if ($target)              { $candidates[$target] = $true }
     if ($LocalAppData) {
-        $candidates[(Join-Path "$LocalAppData\alphacode\bin"        'alphacode.exe')] = $true
-        $candidates[(Join-Path "$LocalAppData\Programs\alphacode\bin" 'alphacode.exe')] = $true
+        $candidates[(Join-Path "$LocalAppData\r3v_code\bin"        'r3v_code.exe')] = $true
+        $candidates[(Join-Path "$LocalAppData\Programs\r3v_code\bin" 'r3v_code.exe')] = $true
     }
     if ($UserProfile) {
-        $candidates[(Join-Path "$UserProfile\.local\bin" 'alphacode.exe')] = $true
+        $candidates[(Join-Path "$UserProfile\.local\bin" 'r3v_code.exe')] = $true
     }
 
     foreach ($c in $candidates.Keys) {
@@ -230,34 +230,34 @@ function Invoke-Uninstall {
     }
 
     if (-not $foundAny) {
-        Write-Host "No alphacode.exe found - nothing to do."
+        Write-Host "No r3v_code.exe found - nothing to do."
         return 0
     }
 
-    # Remove local app data (%LOCALAPPDATA%\alphacode).
+    # Remove local app data (%LOCALAPPDATA%\r3v_code).
     if ($LocalAppData) {
-        $localAlpha = Join-Path $LocalAppData 'alphacode'
+        $localAlpha = Join-Path $LocalAppData 'r3v_code'
         if (Remove-IfExists -Path $localAlpha) { $foundAny = $true }
     }
 
-    # Remove app data (%APPDATA%\alphacode) if it exists.
+    # Remove app data (%APPDATA%\r3v_code) if it exists.
     if ($AppData) {
-        $roamingAlpha = Join-Path $AppData 'alphacode'
+        $roamingAlpha = Join-Path $AppData 'r3v_code'
         if (Remove-IfExists -Path $roamingAlpha) { $foundAny = $true }
     }
 
-    # Remove user home data (~/.alphacode) and config dir (~/.config/alphacode).
+    # Remove user home data (~/.r3v_code) and config dir (~/.config/r3v_code).
     if ($UserProfile) {
-        $homeAlpha = Join-Path $UserProfile '.alphacode'
+        $homeAlpha = Join-Path $UserProfile '.r3v_code'
         if (Remove-IfExists -Path $homeAlpha) { $foundAny = $true }
 
-        $configDir = Join-Path $UserProfile '.config\alphacode'
+        $configDir = Join-Path $UserProfile '.config\r3v_code'
         if (Remove-IfExists -Path $configDir) { $foundAny = $true }
     }
 
     # Remove hotkey startup shortcut.
     if ($AppData) {
-        $hotkeyLnk = Join-Path $AppData 'Microsoft\Windows\Start Menu\Programs\Startup\alphacode-hotkey.lnk'
+        $hotkeyLnk = Join-Path $AppData 'Microsoft\Windows\Start Menu\Programs\Startup\r3v_code-hotkey.lnk'
         if (Remove-IfExists -Path $hotkeyLnk) { $foundAny = $true }
     }
 
@@ -266,9 +266,9 @@ function Invoke-Uninstall {
     # (OneDrive), so ask the shell for its real location rather than assuming
     # %USERPROFILE%\Desktop.
     if ($AppData) {
-        $guiLnk = Join-Path $AppData 'Microsoft\Windows\Start Menu\Programs\AlphaCode\AlphaCode.lnk'
+        $guiLnk = Join-Path $AppData 'Microsoft\Windows\Start Menu\Programs\R3v-code\R3v-code.lnk'
         if (Remove-IfExists -Path $guiLnk) { $foundAny = $true }
-        $guiFolder = Join-Path $AppData 'Microsoft\Windows\Start Menu\Programs\AlphaCode'
+        $guiFolder = Join-Path $AppData 'Microsoft\Windows\Start Menu\Programs\R3v-code'
         if ((Test-Path -LiteralPath $guiFolder) -and
             -not (Get-ChildItem -LiteralPath $guiFolder -Force -ErrorAction SilentlyContinue)) {
             [void](Remove-IfExists -Path $guiFolder)
@@ -279,12 +279,12 @@ function Invoke-Uninstall {
                 (Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -Name 'Desktop' -ErrorAction Stop).Desktop)
         } catch { }
         if (-not $desktop) { $desktop = Join-Path $UserProfile 'Desktop' }
-        $desktopLnk = Join-Path $desktop 'AlphaCode.lnk'
+        $desktopLnk = Join-Path $desktop 'R3v-code.lnk'
         if (Remove-IfExists -Path $desktopLnk) { $foundAny = $true }
     }
 
     # Drop the per-user application registration (AppUserModelID / "Open with").
-    foreach ($appName in @('AlphaCode.Desktop.exe', 'alphacode.exe')) {
+    foreach ($appName in @('R3v-code.Desktop.exe', 'r3v_code.exe')) {
         $regKey = "HKCU:\Software\Classes\Applications\$appName"
         try {
             if (Test-Path -LiteralPath $regKey) { Remove-Item -LiteralPath $regKey -Recurse -Force -ErrorAction Stop }
@@ -293,7 +293,7 @@ function Invoke-Uninstall {
 
     # Purge: also remove ~/.local/bin leftover.
     if ($Purge -and $UserProfile) {
-        $localBin = Join-Path $UserProfile '.local\bin\alphacode.exe'
+        $localBin = Join-Path $UserProfile '.local\bin\r3v_code.exe'
         if (Remove-IfExists -Path $localBin) { $foundAny = $true }
     }
 
@@ -308,7 +308,7 @@ function Invoke-Uninstall {
         Write-Host ""
         Write-Host "[warn] $($script:SkippedPaths.Count) path(s) could not be removed (likely in use):" -ForegroundColor Yellow
         foreach ($s in $script:SkippedPaths) { Write-Host "  - $s" -ForegroundColor Yellow }
-        Write-Host "Close any running alphacode / TUI sessions and rerun the uninstaller." -ForegroundColor Yellow
+        Write-Host "Close any running r3v_code / TUI sessions and rerun the uninstaller." -ForegroundColor Yellow
         return 1
     }
 

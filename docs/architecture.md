@@ -4,11 +4,11 @@ This document describes the checked-in Rust structure and the runtime compositio
 
 ## Workspace shape
 
-The root `Cargo.toml` defines the `alphacode` package (both library and binary) and the workspace also includes the `alphagrep` package. The many `src/alphacode_*` names are Rust modules in the `alphacode` crate, not separate Cargo packages. The `src/lib.rs` comments explain that earlier crate layers were consolidated into this crate while preserving nested module names and public re-exports.
+The root `Cargo.toml` defines the `r3v_code` package (both library and binary) and the workspace also includes the `alphagrep` package. The many `src/r3v_code_*` names are Rust modules in the `r3v_code` crate, not separate Cargo packages. The `src/lib.rs` comments explain that earlier crate layers were consolidated into this crate while preserving nested module names and public re-exports.
 
 ```mermaid
 flowchart LR
-    BIN["src/main.rs<br/>alphacode binary"] --> LIB["src/lib.rs<br/>alphacode library crate"]
+    BIN["src/main.rs<br/>r3v_code binary"] --> LIB["src/lib.rs<br/>r3v_code library crate"]
     LIB --> CLI["src/cli/*<br/>arguments, startup, dispatch"]
     LIB --> APP["Application/runtime modules<br/>providers, agent, tools, server, sessions"]
     LIB --> TUI["TUI modules<br/>rendering, messages, styles, pickers"]
@@ -20,7 +20,7 @@ The diagram is intentionally at package/module level. It does not mean each depe
 
 ## Process and request flow
 
-`src/main.rs` sets up platform-specific process/runtime details and calls `alphacode::run()`. The library delegates to `cli::startup::run()`, which initializes cross-cutting services, registers implementations and callbacks whose concrete types live in higher-level modules, parses the CLI arguments, then calls `cli::dispatch::run_main()`.
+`src/main.rs` sets up platform-specific process/runtime details and calls `r3v_code::run()`. The library delegates to `cli::startup::run()`, which initializes cross-cutting services, registers implementations and callbacks whose concrete types live in higher-level modules, parses the CLI arguments, then calls `cli::dispatch::run_main()`.
 
 ```mermaid
 flowchart TD
@@ -50,17 +50,17 @@ Startup is also a composition root: `startup.rs` registers provider runtimes and
 | Startup and cross-module wiring | `src/cli/startup.rs` | Initialization order, callback registration, provider runtime composition. |
 | CLI command routing | `src/cli/dispatch.rs` | Headless commands, default interactive path, server/client launch. |
 | TUI client launch | `src/cli/tui_launch.rs` | Client-side connection and terminal launch behavior. |
-| Provider and tool registration | `src/cli/provider_init.rs`, `src/alphacode_app_core/tool/` | Inspect build/feature gates and runtime tool filters as well as registration. |
-| Agent, protocol, server, sessions | `src/alphacode_app_core/agent/`, `src/alphacode_protocol/`, `src/alphacode_app_core/server/`, `src/alphacode_base/session/` | Shared runtime areas; trace callers for the specific command. |
-| TUI rendering and interaction | `src/alphacode_tui/`, `src/alphacode_tui_*/` | Rendering, widgets and presentation modules; the source of truth is the concrete module and its callers. |
-| Security/investigation workflows | `src/alphacode_security_core/` | Typed domain state and validation; check how CLI/TUI/session layers call it. |
+| Provider and tool registration | `src/cli/provider_init.rs`, `src/r3v_code_app_core/tool/` | Inspect build/feature gates and runtime tool filters as well as registration. |
+| Agent, protocol, server, sessions | `src/r3v_code_app_core/agent/`, `src/r3v_code_protocol/`, `src/r3v_code_app_core/server/`, `src/r3v_code_base/session/` | Shared runtime areas; trace callers for the specific command. |
+| TUI rendering and interaction | `src/r3v_code_tui/`, `src/r3v_code_tui_*/` | Rendering, widgets and presentation modules; the source of truth is the concrete module and its callers. |
+| Security/investigation workflows | `src/r3v_code_security_core/` | Typed domain state and validation; check how CLI/TUI/session layers call it. |
 | Code-search package | `alphagrep/` | Separate workspace package used by the main crate. |
 
 Some paths may be gated by Cargo features or target platform. When documentation and implementation diverge, treat `Cargo.toml`, `src/lib.rs`, and the selected call path as authoritative and update this map with the change.
 
 ## Provider streams and tool dispatch
 
-The daemon, headless runner, and local TUI each consume an owned provider stream. All three use `alphacode_provider_core::turn_stream` to validate tool framing and completion. The stream must reach a provider completion marker before the turn can dispatch its queued tool calls. An explicit provider terminal event can carry an optional stop reason. A bare transport EOF is an interruption. Usage and session metadata can arrive after the completion marker.
+The daemon, headless runner, and local TUI each consume an owned provider stream. All three use `r3v_code_provider_core::turn_stream` to validate tool framing and completion. The stream must reach a provider completion marker before the turn can dispatch its queued tool calls. An explicit provider terminal event can carry an optional stop reason. A bare transport EOF is an interruption. Usage and session metadata can arrive after the completion marker.
 
 Tool arguments must be complete JSON. Providers assemble fragmented calls before dispatch and the registry checks the resulting payload against the tool's schema and session permissions. A provider retry discards the abandoned attempt's pending calls. Provider-managed execution can already have side effects while streaming, so stream recovery does not automatically replay those requests in the agent run loops.
 

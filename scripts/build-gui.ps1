@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-    Builds the AlphaCode Desktop GUI (React + Vite frontend embedded into `alphacode`).
+    Builds the R3v-code Desktop GUI (React + Vite frontend embedded into `r3v_code`).
 .DESCRIPTION
-    1. Runs `npm run build` inside `src/cli/gui/ui` so `build.rs` embeds `ui/dist` into `alphacode`.
+    1. Runs `npm run build` inside `src/cli/gui/ui` so `build.rs` embeds `ui/dist` into `r3v_code`.
     2. Configures MSVC build environment on Windows if `rc.exe` is not already in PATH.
-    3. Builds the single `alphacode` binary (`cargo build --bin alphacode`).
-    4. Optionally launches `alphacode --gui` when `-Launch` is specified.
+    3. Builds the single `r3v_code` binary (`cargo build --bin r3v_code`).
+    4. Optionally launches `r3v_code --gui` when `-Launch` is specified.
 #>
 [CmdletBinding()]
 param(
@@ -67,12 +67,12 @@ if (-not (Get-Command rc.exe -ErrorAction SilentlyContinue)) {
 }
 
 if (-not $env:CARGO_TARGET_DIR) {
-    $env:CARGO_TARGET_DIR = Join-Path ([System.IO.Path]::GetTempPath()) 'alphacode-target'
+    $env:CARGO_TARGET_DIR = Join-Path ([System.IO.Path]::GetTempPath()) 'r3v_code-target'
 }
 
 $profile = if ($Release) { 'release' } else { 'debug' }
-Write-Host "[3/3] Building alphacode ($profile)..." -ForegroundColor Yellow
-$cargoArgs = @('build', '--bin', 'alphacode')
+Write-Host "[3/3] Building r3v_code ($profile)..." -ForegroundColor Yellow
+$cargoArgs = @('build', '--bin', 'r3v_code')
 if ($Release) {
     $cargoArgs += '--release'
 }
@@ -81,7 +81,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "cargo build failed with exit code $LASTEXITCODE"
 }
 
-$builtExe = Join-Path $env:CARGO_TARGET_DIR "$profile\alphacode.exe"
+$builtExe = Join-Path $env:CARGO_TARGET_DIR "$profile\r3v_code.exe"
 if (-not (Test-Path $builtExe)) {
     throw "Expected binary not found at: $builtExe"
 }
@@ -89,11 +89,11 @@ if (-not (Test-Path $builtExe)) {
 $releaseDir = Join-Path $repoRoot 'release'
 New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
 
-# Stop any running AlphaCode server/app process inside release\ or installed AppData channels
+# Stop any running R3v-code server/app process inside release\ or installed AppData channels
 $stopPrefixes = @(
     ([System.IO.Path]::GetFullPath($releaseDir)).TrimEnd('\') + '\',
-    (Join-Path $env:LOCALAPPDATA 'alphacode\builds\'),
-    (Join-Path $env:LOCALAPPDATA 'Programs\alphacode\')
+    (Join-Path $env:LOCALAPPDATA 'r3v_code\builds\'),
+    (Join-Path $env:LOCALAPPDATA 'Programs\r3v_code\')
 )
 Get-Process -ErrorAction SilentlyContinue | Where-Object {
     try {
@@ -104,7 +104,7 @@ Get-Process -ErrorAction SilentlyContinue | Where-Object {
 Start-Sleep -Milliseconds 300
 
 # Remove legacy stale binaries/assets from earlier prototype layouts
-foreach ($stale in @('AlphaCode-Desktop.exe', 'alphacode-desktop.exe', 'AlphaCode.exe', 'AlphaCode.Legacy.exe')) {
+foreach ($stale in @('R3v-code-Desktop.exe', 'r3v_code-desktop.exe', 'R3v-code.exe', 'R3v-code.Legacy.exe')) {
     $stalePath = Join-Path $releaseDir $stale
     if (Test-Path $stalePath) {
         Remove-Item -Force $stalePath
@@ -115,16 +115,16 @@ if (Test-Path $staleUi) {
     Remove-Item -Recurse -Force $staleUi
 }
 
-$stagedExe = Join-Path $releaseDir 'alphacode.exe'
+$stagedExe = Join-Path $releaseDir 'r3v_code.exe'
 Copy-Item $builtExe $stagedExe -Force
 
-$hostName = 'AlphaCode.Desktop.exe'
+$hostName = 'R3v-code.Desktop.exe'
 $builtHost = Join-Path $env:CARGO_TARGET_DIR "$profile\$hostName"
 if (-not (Test-Path -LiteralPath $builtHost -PathType Leaf)) { throw "Missing desktop launcher $builtHost" }
 Copy-Item -LiteralPath $builtHost -Destination (Join-Path $releaseDir $hostName) -Force
 
 Write-Host "Build complete: $stagedExe" -ForegroundColor Green
 if ($Launch) {
-    Write-Host "Launching AlphaCode GUI..." -ForegroundColor Cyan
+    Write-Host "Launching R3v-code GUI..." -ForegroundColor Cyan
     & $stagedExe --gui
 }

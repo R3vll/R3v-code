@@ -37,7 +37,7 @@ by feature counts, unit-test counts, or this document.
 ## Local verification
 
 Environment: Windows/MSVC, pinned Rust 1.94.1, default Cargo features. Build output
-is outside OneDrive at `C:\Users\or0to\AppData\Local\Temp\alphacode-target`.
+is outside OneDrive at `C:\Users\or0to\AppData\Local\Temp\r3v_code-target`.
 
 - Formatting and whitespace checks passed.
 - `cargo clippy --lib -- -D warnings`, `cargo check --workspace`, and

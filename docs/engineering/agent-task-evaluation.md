@@ -2,17 +2,17 @@
 
 The Python evaluation runner was removed for 1.1.13. The original runner,
 fixtures, and evaluation instructions are available in the
-[development revision](https://github.com/dragonked2/alphacode/blob/8775cbaa796057d216ad757c5b2e4becd392a067/docs/engineering/agent-task-evaluation.md).
+[development revision](https://github.com/dragonked2/r3v_code/blob/8775cbaa796057d216ad757c5b2e4becd392a067/docs/engineering/agent-task-evaluation.md).
 
 ## Reproduce the smoke suite on Windows
 
 From the repository root, extract the pinned runner and fixtures into a new
 temporary directory. This keeps the fixture workspaces and logs outside the
-checkout. Supply the path to the exact AlphaCode binary being evaluated and
+checkout. Supply the path to the exact R3v-code binary being evaluated and
 record its `--version` output with the report.
 
 ```powershell
-$evalDir = Join-Path $env:TEMP ('alphacode-coding-eval-' + [guid]::NewGuid())
+$evalDir = Join-Path $env:TEMP ('r3v_code-coding-eval-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $evalDir | Out-Null
 $archive = Join-Path $evalDir 'evaluation.tar'
 git archive --format=tar --output=$archive 8775cbaa796057d216ad757c5b2e4becd392a067 scripts/agent_eval.py scripts/provider_traffic.py scripts/tests/test_agent_eval.py tests/agent_eval
@@ -29,12 +29,12 @@ shell argument processing preserves its quotes. This example selects the
 Alphax Free route for a connectivity and coding smoke run.
 
 ```powershell
-$alphaBinary = (Get-Command alphacode -ErrorAction Stop).Source
+$alphaBinary = (Get-Command r3v_code -ErrorAction Stop).Source
 & $alphaBinary --version
-$env:ALPHACODE_EVAL_ARGV = ConvertTo-Json -Compress -InputObject @(
+$env:R3V_CODE_EVAL_ARGV = ConvertTo-Json -Compress -InputObject @(
   $alphaBinary, 'run', '--provider', 'alphax-free', '--no-update', '--ndjson', '{prompt}'
 )
-python -c 'import os, subprocess, sys; raise SystemExit(subprocess.call([sys.executable, "scripts/agent_eval.py", "--manifest", "tests/agent_eval/tasks.json", "--agent-command", os.environ["ALPHACODE_EVAL_ARGV"], "--label", "AlphaCode Alphax Free smoke", "--output", "alphacode-smoke.json", "--timeout", "120", "--provider-audit"]))'
+python -c 'import os, subprocess, sys; raise SystemExit(subprocess.call([sys.executable, "scripts/agent_eval.py", "--manifest", "tests/agent_eval/tasks.json", "--agent-command", os.environ["R3V_CODE_EVAL_ARGV"], "--label", "R3v-code Alphax Free smoke", "--output", "r3v_code-smoke.json", "--timeout", "120", "--provider-audit"]))'
 ```
 
 For comparison runs, use fresh workspaces, the same task fingerprints and
@@ -44,7 +44,7 @@ the products use different models, report the results as comparisons of the
 complete products. The three fixtures exercise validation, ordered
 deduplication, and a multi-file change. They serve as a smoke suite.
 
-## AlphaCode 1.1.22 smoke run, 2026-11-28
+## R3v-code 1.1.22 smoke run, 2026-11-28
 
 The installed Windows release `1.1.22` (`71f4d0e`) completed all three tasks
 through Alphax Free, with one repetition and a 120-second agent timeout.
@@ -70,7 +70,7 @@ and all three independent verifiers failed because the fixtures were unmodified.
 This run exposes a local setup failure and provides no comparison of patch
 quality. Claude Code has no result in this baseline.
 
-## AlphaCode 1.1.13 historical results
+## R3v-code 1.1.13 historical results
 
 Both runs used the bundled three-task manifest, a 75-second budget per task,
 one repetition, and the Alphax Free route. Windows DNS resolution for that

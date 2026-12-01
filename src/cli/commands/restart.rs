@@ -17,9 +17,9 @@ pub async fn run_restart_save_command(auto_restore: bool) -> Result<()> {
     if snapshot.sessions.is_empty() {
         println!("Saved empty reboot snapshot to {}", path.display());
         if auto_restore {
-            println!("Automatic restore is armed for the next plain `alphacode` launch.");
+            println!("Automatic restore is armed for the next plain `r3v_code` launch.");
         }
-        println!("\nNo active alphacode windows were detected.");
+        println!("\nNo active r3v_code windows were detected.");
         return Ok(());
     }
 
@@ -40,9 +40,9 @@ pub async fn run_restart_save_command(auto_restore: bool) -> Result<()> {
         );
     }
     if auto_restore {
-        println!("\nAutomatic restore is armed for the next plain `alphacode` launch.");
+        println!("\nAutomatic restore is armed for the next plain `r3v_code` launch.");
     }
-    println!("\nAfter reboot, restore them with:\n  alphacode restart restore");
+    println!("\nAfter reboot, restore them with:\n  r3v_code restart restore");
 
     Ok(())
 }
@@ -52,7 +52,7 @@ pub fn run_restart_status_command() -> Result<()> {
     let snapshot = match crate::restart_snapshot::load_snapshot() {
         Ok(snapshot) => snapshot,
         Err(_) => {
-            println!("No reboot snapshot saved.\n\nCreate one with:\n  alphacode restart save");
+            println!("No reboot snapshot saved.\n\nCreate one with:\n  r3v_code restart save");
             return Ok(());
         }
     };
@@ -95,7 +95,7 @@ pub async fn maybe_run_pending_restart_restore_on_startup() -> Result<bool> {
     if snapshot.auto_restore_on_next_start {
         let _ = crate::restart_snapshot::set_auto_restore_on_next_start(false);
         println!(
-            "Found a reboot snapshot with auto-restore enabled. Restoring {} alphacode window(s)...\n",
+            "Found a reboot snapshot with auto-restore enabled. Restoring {} r3v_code window(s)...\n",
             snapshot.sessions.len()
         );
         run_restart_restore_command()?;
@@ -103,7 +103,7 @@ pub async fn maybe_run_pending_restart_restore_on_startup() -> Result<bool> {
     }
 
     if std::io::stdin().is_terminal() || std::io::stderr().is_terminal() {
-        println!("Saved reboot snapshot detected. Restore it with:\n  alphacode restart restore\n");
+        println!("Saved reboot snapshot detected. Restore it with:\n  r3v_code restart restore\n");
     }
 
     Ok(false)
@@ -146,7 +146,7 @@ pub fn run_restart_restore_command() -> Result<()> {
     let fallback = result.outcomes.len().saturating_sub(launched);
 
     if launched > 0 {
-        println!("Restored {} alphacode window(s).", launched);
+        println!("Restored {} r3v_code window(s).", launched);
     }
 
     if fallback > 0 {
@@ -159,7 +159,7 @@ pub fn run_restart_restore_command() -> Result<()> {
             println!("{}", outcome.command);
         }
         println!(
-            "\nThe reboot snapshot was kept so you can try `alphacode restart restore` again later."
+            "\nThe reboot snapshot was kept so you can try `r3v_code restart restore` again later."
         );
         return Ok(());
     }
@@ -173,7 +173,7 @@ fn current_restart_restore_exe() -> Result<PathBuf> {
     crate::build::client_update_candidate(false)
         .map(|(path, _)| path)
         .or_else(|| std::env::current_exe().ok())
-        .ok_or_else(|| anyhow::anyhow!("Could not determine alphacode executable for restore"))
+        .ok_or_else(|| anyhow::anyhow!("Could not determine r3v_code executable for restore"))
 }
 
 #[derive(Debug, Deserialize)]
@@ -185,7 +185,7 @@ struct ConnectedRestartSessionRow {
 
 async fn capture_connected_restart_snapshot()
 -> Result<Option<crate::restart_snapshot::RestartSnapshot>> {
-    let mut client = match crate::alphacode_app_core::server::Client::connect_debug().await {
+    let mut client = match crate::r3v_code_app_core::server::Client::connect_debug().await {
         Ok(client) => client,
         Err(_) => return Ok(None),
     };

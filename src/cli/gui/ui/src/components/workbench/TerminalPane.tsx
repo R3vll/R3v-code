@@ -232,7 +232,7 @@ export function TerminalPane({
           const doc = await bridge.runDoctor();
           const checksStr = doc.checks.map(c => `[${c.status.toUpperCase()}] ${c.label}: ${c.detail}`).join('\n');
           const reconStr = doc.recon_tools.map(r => `[${r.present ? 'OK' : 'MISSING'}] ${r.binary}${r.path ? ` (${r.path})` : ''} — ${r.purpose}`).join('\n');
-          stdout = `AlphaCode ${doc.version}\n\nChecks:\n${checksStr}\n\nRecon Toolchain:\n${reconStr}`;
+          stdout = `R3v-code ${doc.version}\n\nChecks:\n${checksStr}\n\nRecon Toolchain:\n${reconStr}`;
         } else if (trimmed === '/usage' || trimmed === '/info') {
           const usage = await bridge.fetchUsage();
           stdout = JSON.stringify(usage, null, 2);
@@ -411,8 +411,8 @@ export function TerminalPane({
         {history.length === 0 && (
           <p className="text-[var(--ac-text-muted)]">
             {isAr
-              ? 'نفّذ أوامر النظام مثل git status هنا. لإرسال رسالة إلى AlphaCode، افتح المحادثة.'
-              : 'Run shell commands such as git status here. To message AlphaCode, open Chat.'}
+              ? 'نفّذ أوامر النظام مثل git status هنا. لإرسال رسالة إلى R3v-code، افتح المحادثة.'
+              : 'Run shell commands such as git status here. To message R3v-code, open Chat.'}
           </p>
         )}
         {history.map(item => (
@@ -451,7 +451,7 @@ const TerminalOutput = memo(function TerminalOutput({ item, isAr }: { item: Comm
     <div className="ac-terminal-output space-y-1">
       <div className="flex items-center gap-2 text-[var(--ac-text-muted)]">
       <span className="text-emerald-400 font-bold select-none">➜</span>
-      <span className="text-[#F1C86A] font-semibold select-none">alphacode:</span>
+      <span className="text-[#F1C86A] font-semibold select-none">r3v_code:</span>
       <span className="min-w-0 break-all text-[var(--ac-text)] font-semibold">{item.command}</span>
       <div className="ml-auto shrink-0 flex items-center gap-2 text-[10px] select-none">
         {item.exitCode >= 0 && (

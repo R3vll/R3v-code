@@ -1,4 +1,4 @@
-// AlphaCode – Arabic translations (العربية)
+// R3v-code – Arabic translations (العربية)
 export const ar = {
   // App
   appTitle: 'ألفاكود',

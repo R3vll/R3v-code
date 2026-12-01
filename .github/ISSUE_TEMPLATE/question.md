@@ -18,7 +18,7 @@ assignees: []
 
 ## Environment
 
-- `alphacode --version`:
+- `r3v_code --version`:
 - OS:
 - Source build or prebuilt binary?
 

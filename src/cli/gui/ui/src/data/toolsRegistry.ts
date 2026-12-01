@@ -1,5 +1,5 @@
-// AlphaCode Tools Registry
-// Comprehensive catalog of 51+ AlphaCode tools categorized into 5 domains:
+// R3v-code Tools Registry
+// Comprehensive catalog of 51+ R3v-code tools categorized into 5 domains:
 // 'core', 'terminal', 'intelligence', 'web', 'security'
 
 export type ToolCategory = 'core' | 'terminal' | 'intelligence' | 'web' | 'security';

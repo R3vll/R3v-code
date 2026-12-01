@@ -16,7 +16,7 @@ use super::terminal::{
 };
 
 pub use super::console_client::run_client;
-pub(crate) use crate::alphacode_app_core::session_launch::resumed_window_title;
+pub(crate) use crate::r3v_code_app_core::session_launch::resumed_window_title;
 
 pub async fn run_tui_client(
     resume_session: Option<String>,
@@ -47,13 +47,13 @@ pub async fn run_tui_client(
         if let Some(server_info) =
             crate::registry::find_server_by_socket_sync(&server::socket_path())
         {
-            crate::alphacode_base::process_title::set_client_remote_display_title(
+            crate::r3v_code_base::process_title::set_client_remote_display_title(
                 &server_info.name,
                 &session_name,
                 is_selfdev,
             );
         } else {
-            crate::alphacode_base::process_title::set_client_display_title(
+            crate::r3v_code_base::process_title::set_client_display_title(
                 &session_name,
                 is_selfdev,
             );
@@ -63,12 +63,12 @@ pub async fn run_tui_client(
             crossterm::terminal::SetTitle(resumed_window_title(session_id))
         );
     } else {
-        crate::alphacode_base::process_title::set_client_generic_title(
+        crate::r3v_code_base::process_title::set_client_generic_title(
             super::selfdev::client_selfdev_requested(),
         );
         let _ = crossterm::execute!(
             std::io::stdout(),
-            crossterm::terminal::SetTitle("alphacode")
+            crossterm::terminal::SetTitle("r3v_code")
         );
     }
     startup_profile::mark("terminal_title");
@@ -190,7 +190,7 @@ pub async fn run_replay_command(
                     })
                     .collect::<String>();
                 std::path::PathBuf::from(format!(
-                    "alphacode_swarm_replay_{}_{}.mp4",
+                    "r3v_code_swarm_replay_{}_{}.mp4",
                     safe_name, date
                 ))
             } else {
@@ -320,7 +320,7 @@ pub async fn run_replay_command(
                     }
                 })
                 .collect::<String>();
-            std::path::PathBuf::from(format!("alphacode_replay_{}_{}.mp4", safe_name, date))
+            std::path::PathBuf::from(format!("r3v_code_replay_{}_{}.mp4", safe_name, date))
         } else {
             std::path::PathBuf::from(output)
         };
@@ -375,7 +375,7 @@ pub async fn run_replay_command(
 // Session-launching helpers live in the core `session_launch` module so that
 // lower layers (server, restart_snapshot, tool) can relaunch sessions without
 // depending on `cli`. Re-exported here for the CLI's own callers.
-pub use crate::alphacode_app_core::session_launch::{
+pub use crate::r3v_code_app_core::session_launch::{
     spawn_resume_in_new_terminal, spawn_resume_in_new_terminal_with_provider,
     spawn_selfdev_in_new_terminal, spawn_selfdev_in_new_terminal_with_provider,
 };
@@ -383,14 +383,14 @@ pub use crate::alphacode_app_core::session_launch::{
 pub fn list_sessions() -> Result<()> {
     fn build_resume_target_command(
         exe: &std::path::Path,
-        target: &crate::alphacode_tui_session_picker::ResumeTarget,
+        target: &crate::r3v_code_tui_session_picker::ResumeTarget,
     ) -> (std::path::PathBuf, Vec<String>) {
         match target {
-            crate::alphacode_tui_session_picker::ResumeTarget::AlphacodeSession { session_id } => (
+            crate::r3v_code_tui_session_picker::ResumeTarget::AlphacodeSession { session_id } => (
                 exe.to_path_buf(),
                 vec!["--resume".to_string(), session_id.clone()],
             ),
-            crate::alphacode_tui_session_picker::ResumeTarget::ClaudeCodeSession {
+            crate::r3v_code_tui_session_picker::ResumeTarget::ClaudeCodeSession {
                 session_id,
                 ..
             } => (
@@ -400,7 +400,7 @@ pub fn list_sessions() -> Result<()> {
                     crate::import::imported_claude_code_session_id(session_id),
                 ],
             ),
-            crate::alphacode_tui_session_picker::ResumeTarget::CodexSession {
+            crate::r3v_code_tui_session_picker::ResumeTarget::CodexSession {
                 session_id, ..
             } => (
                 exe.to_path_buf(),
@@ -409,14 +409,14 @@ pub fn list_sessions() -> Result<()> {
                     crate::import::imported_codex_session_id(session_id),
                 ],
             ),
-            crate::alphacode_tui_session_picker::ResumeTarget::PiSession { session_path } => (
+            crate::r3v_code_tui_session_picker::ResumeTarget::PiSession { session_path } => (
                 exe.to_path_buf(),
                 vec![
                     "--resume".to_string(),
                     crate::import::imported_pi_session_id(session_path),
                 ],
             ),
-            crate::alphacode_tui_session_picker::ResumeTarget::OpenCodeSession {
+            crate::r3v_code_tui_session_picker::ResumeTarget::OpenCodeSession {
                 session_id,
                 ..
             } => (
@@ -426,7 +426,7 @@ pub fn list_sessions() -> Result<()> {
                     crate::import::imported_opencode_session_id(session_id),
                 ],
             ),
-            crate::alphacode_tui_session_picker::ResumeTarget::CursorSession {
+            crate::r3v_code_tui_session_picker::ResumeTarget::CursorSession {
                 session_id, ..
             } => (
                 exe.to_path_buf(),
@@ -446,27 +446,27 @@ pub fn list_sessions() -> Result<()> {
     }
 
     fn spawn_target_in_new_terminal(
-        target: &crate::alphacode_tui_session_picker::ResumeTarget,
+        target: &crate::r3v_code_tui_session_picker::ResumeTarget,
         exe: &std::path::Path,
         cwd: &std::path::Path,
     ) -> Result<bool> {
         let (program, args) = build_resume_target_command(exe, target);
         let title = match target {
-            crate::alphacode_tui_session_picker::ResumeTarget::AlphacodeSession { session_id } => {
+            crate::r3v_code_tui_session_picker::ResumeTarget::AlphacodeSession { session_id } => {
                 resumed_window_title(session_id)
             }
-            crate::alphacode_tui_session_picker::ResumeTarget::ClaudeCodeSession {
+            crate::r3v_code_tui_session_picker::ResumeTarget::ClaudeCodeSession {
                 session_id,
                 ..
             } => {
                 format!("🧵 Claude Code {}", &session_id[..session_id.len().min(8)])
             }
-            crate::alphacode_tui_session_picker::ResumeTarget::CodexSession {
+            crate::r3v_code_tui_session_picker::ResumeTarget::CodexSession {
                 session_id, ..
             } => {
                 format!("🧠 Codex {}", &session_id[..session_id.len().min(8)])
             }
-            crate::alphacode_tui_session_picker::ResumeTarget::PiSession { session_path } => {
+            crate::r3v_code_tui_session_picker::ResumeTarget::PiSession { session_path } => {
                 format!(
                     "π Pi {}",
                     std::path::Path::new(session_path)
@@ -475,13 +475,13 @@ pub fn list_sessions() -> Result<()> {
                         .unwrap_or("session")
                 )
             }
-            crate::alphacode_tui_session_picker::ResumeTarget::OpenCodeSession {
+            crate::r3v_code_tui_session_picker::ResumeTarget::OpenCodeSession {
                 session_id,
                 ..
             } => {
                 format!("◌ OpenCode {}", &session_id[..session_id.len().min(8)])
             }
-            crate::alphacode_tui_session_picker::ResumeTarget::CursorSession {
+            crate::r3v_code_tui_session_picker::ResumeTarget::CursorSession {
                 session_id, ..
             } => {
                 format!("▮ Cursor {}", &session_id[..session_id.len().min(8)])
@@ -495,10 +495,10 @@ pub fn list_sessions() -> Result<()> {
     match tui::session_picker::pick_session()? {
         Some(tui::session_picker::PickerResult::TakeOverClaude(target)) => {
             let resolved_target = crate::import::take_over_live_claude_session(&target)?;
-            let crate::alphacode_tui_session_picker::ResumeTarget::AlphacodeSession { session_id } =
+            let crate::r3v_code_tui_session_picker::ResumeTarget::AlphacodeSession { session_id } =
                 &resolved_target
             else {
-                anyhow::bail!("Claude takeover did not produce an AlphaCode session");
+                anyhow::bail!("Claude takeover did not produce an R3v-code session");
             };
             let exe = std::env::current_exe()?;
             let mut session_cwd = std::env::current_dir()?;
@@ -528,9 +528,9 @@ pub fn list_sessions() -> Result<()> {
 
             if targets.len() == 1 {
                 let target = &targets[0];
-                let resolved_target = crate::import::resolve_resume_target_to_alphacode(target)?;
+                let resolved_target = crate::import::resolve_resume_target_to_r3v_code(target)?;
                 let mut session_cwd = cwd.clone();
-                if let crate::alphacode_tui_session_picker::ResumeTarget::AlphacodeSession {
+                if let crate::r3v_code_tui_session_picker::ResumeTarget::AlphacodeSession {
                     session_id,
                 } = &resolved_target
                     && let Ok(sess) = session::Session::load(session_id)
@@ -553,7 +553,7 @@ pub fn list_sessions() -> Result<()> {
 
                 for target in targets {
                     let resolved_target =
-                        match crate::import::resolve_resume_target_to_alphacode(&target) {
+                        match crate::import::resolve_resume_target_to_r3v_code(&target) {
                             Ok(target) => target,
                             Err(e) => {
                                 eprintln!("Failed to import selected session: {}", e);
@@ -561,7 +561,7 @@ pub fn list_sessions() -> Result<()> {
                             }
                         };
                     let mut session_cwd = cwd.clone();
-                    if let crate::alphacode_tui_session_picker::ResumeTarget::AlphacodeSession {
+                    if let crate::r3v_code_tui_session_picker::ResumeTarget::AlphacodeSession {
                         session_id,
                     } = &resolved_target
                         && let Ok(sess) = session::Session::load(session_id)
@@ -609,7 +609,7 @@ pub fn list_sessions() -> Result<()> {
 
             for target in targets {
                 let resolved_target =
-                    match crate::import::resolve_resume_target_to_alphacode(&target) {
+                    match crate::import::resolve_resume_target_to_r3v_code(&target) {
                         Ok(target) => target,
                         Err(e) => {
                             eprintln!("Failed to import selected session: {}", e);
@@ -617,7 +617,7 @@ pub fn list_sessions() -> Result<()> {
                         }
                     };
                 let mut session_cwd = cwd.clone();
-                if let crate::alphacode_tui_session_picker::ResumeTarget::AlphacodeSession {
+                if let crate::r3v_code_tui_session_picker::ResumeTarget::AlphacodeSession {
                     session_id,
                 } = &resolved_target
                     && let Ok(sess) = session::Session::load(session_id)
@@ -692,7 +692,7 @@ pub fn list_sessions() -> Result<()> {
                             );
                             warned_no_terminal = true;
                         }
-                        eprintln!("  alphacode --resume {}", session_id);
+                        eprintln!("  r3v_code --resume {}", session_id);
                     }
                     Err(e) => {
                         eprintln!("Failed to spawn session {}: {}", session_id, e);

@@ -89,7 +89,7 @@ The hunt stop decision now returns `coverage_incomplete` for unresolved investig
 
 ## Verification record (2026-11-13)
 
-Builds use the VS 2022 MSVC environment and `CARGO_TARGET_DIR=C:\Users\or0to\AppData\Local\Temp\alphacode-target` outside OneDrive.
+Builds use the VS 2022 MSVC environment and `CARGO_TARGET_DIR=C:\Users\or0to\AppData\Local\Temp\r3v_code-target` outside OneDrive.
 
 - `cargo fmt --all -- --check`: passed.
 - `cargo check --workspace`: passed.

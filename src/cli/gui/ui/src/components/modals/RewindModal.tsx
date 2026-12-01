@@ -78,7 +78,7 @@ export function RewindModal({ sessionId, onClose, onRefreshError }: RewindModalP
                 />
                 <span className="min-w-0">
                   <span className="block text-xs font-semibold">
-                    {point.role === 'user' ? (isAr ? 'أنت' : 'You') : 'AlphaCode'}
+                    {point.role === 'user' ? (isAr ? 'أنت' : 'You') : 'R3v-code'}
                   </span>
                   <span className="text-sm break-words text-[var(--ac-text-muted)]" dir="auto">{point.preview}</span>
                 </span>

@@ -17,7 +17,7 @@ This document summarizes all improvements made to Alphacode's bug bounty hunting
 
 Also added verification that the alternative tool is actually available before switching, with appropriate warning logging when no tool is available.
 
-**File:** `src/alphacode_app_core/bugbounty_orchestrator.rs`
+**File:** `src/r3v_code_app_core/bugbounty_orchestrator.rs`
 
 ### 2. Stale State Prevention
 

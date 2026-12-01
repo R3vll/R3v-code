@@ -598,7 +598,7 @@ export function CommandPalette({ onClose, onNewChat, onExecuteCommand, onQuickOp
         id: 'sys-theme',
         nameEn: 'Toggle Theme (Dark / Light)',
         nameAr: 'تبديل المظهر (داكن / فاتح)',
-        descEn: 'Switch between AlphaCode Obsidian Dark and Light palettes',
+        descEn: 'Switch between R3v-code Obsidian Dark and Light palettes',
         descAr: 'التبديل بين المظهر الداكن والفاتح',
         category: 'System',
         icon: <Sun size={15} className="text-amber-400" />,
@@ -894,7 +894,7 @@ export function CommandPalette({ onClose, onNewChat, onExecuteCommand, onQuickOp
 
           <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-mono">
             <Sparkles size={12} className="text-[var(--ac-gold)]" />
-            <span>AlphaCode CLI Palette</span>
+            <span>R3v-code CLI Palette</span>
           </div>
         </div>
       </div>

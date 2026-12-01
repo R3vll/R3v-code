@@ -8,7 +8,7 @@
 //!    11/12. context overflow detection, 13/14. timeout + cancellation helpers,
 //! 15. tool schema sanitize, 16. cloud prefixes preserved.
 
-use alphacode::alphacode_provider_metadata::{
+use r3v_code::r3v_code_provider_metadata::{
     normalize_api_base, normalize_openai_compat_api_base, openai_compat_base_is_local,
     openai_compat_chat_completions_url, openai_compat_models_url, openai_compat_request_url,
 };
@@ -115,7 +115,7 @@ fn windows_path_model_id_is_verbatim_json() {
 // malformed chunks tolerated. Exercised through the public stream parser.
 #[test]
 fn llamacpp_sse_streaming_shape_yields_text_then_done() {
-    use alphacode::alphacode_provider_openrouter::stream::OpenRouterStream;
+    use r3v_code::r3v_code_provider_openrouter::stream::OpenRouterStream;
     use futures::StreamExt;
 
     let payload = concat!(
@@ -136,8 +136,8 @@ fn llamacpp_sse_streaming_shape_yields_text_then_done() {
         let mut stop = None;
         while let Some(event) = stream.next().await {
             match event.expect("stream item") {
-                alphacode::alphacode_message_types::StreamEvent::TextDelta(d) => text.push_str(&d),
-                alphacode::alphacode_message_types::StreamEvent::TokenUsage {
+                r3v_code::r3v_code_message_types::StreamEvent::TextDelta(d) => text.push_str(&d),
+                r3v_code::r3v_code_message_types::StreamEvent::TokenUsage {
                     input_tokens,
                     output_tokens,
                     ..
@@ -146,7 +146,7 @@ fn llamacpp_sse_streaming_shape_yields_text_then_done() {
                     assert_eq!(input_tokens, Some(10));
                     assert_eq!(output_tokens, Some(3));
                 }
-                alphacode::alphacode_message_types::StreamEvent::MessageEnd { stop_reason } => {
+                r3v_code::r3v_code_message_types::StreamEvent::MessageEnd { stop_reason } => {
                     stop = stop_reason;
                     break;
                 }
@@ -177,7 +177,7 @@ fn context_overflow_body_is_recognizable() {
 // gateways (and llama.cpp) do not 400.
 #[test]
 fn bare_object_tool_schema_is_sanitized() {
-    use alphacode::alphacode_provider_openrouter::request::sanitize_tool_parameters_schema;
+    use r3v_code::r3v_code_provider_openrouter::request::sanitize_tool_parameters_schema;
     let out = sanitize_tool_parameters_schema(&serde_json::json!({"type": "object"}));
     assert_eq!(out, serde_json::json!({"type": "object", "properties": {}}));
 }

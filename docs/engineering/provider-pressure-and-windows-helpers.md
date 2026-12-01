@@ -50,36 +50,36 @@ Results are recorded after the final code checks below. Initial investigation fo
 
 Provider admission and request paths:
 
-- `src/alphacode_provider_core/gate.rs`
-- `src/alphacode_provider_core/mod.rs`
-- `src/alphacode_provider_core/transport.rs`
-- `src/alphacode_provider_gemini_runtime/mod.rs`
-- `src/alphacode_provider_copilot_runtime/mod.rs`
-- `src/alphacode_provider_openai_runtime/openai_provider_impl.rs`
+- `src/r3v_code_provider_core/gate.rs`
+- `src/r3v_code_provider_core/mod.rs`
+- `src/r3v_code_provider_core/transport.rs`
+- `src/r3v_code_provider_gemini_runtime/mod.rs`
+- `src/r3v_code_provider_copilot_runtime/mod.rs`
+- `src/r3v_code_provider_openai_runtime/openai_provider_impl.rs`
 
 Windows captured-helper paths and the console regression:
 
-- `src/alphacode_base/platform.rs`
-- `src/alphacode_base/github.rs`
-- `src/alphacode_base/gateway.rs`
-- `src/alphacode_base/auth/copilot.rs`
-- `src/alphacode_base/auth/cursor.rs`
-- `src/alphacode_base/mcp/client.rs`
-- `src/alphacode_base/hooks.rs`
-- `src/alphacode_build_support/mod.rs`
-- `src/alphacode_build_support/source_state.rs`
-- `src/alphacode_build_support/paths.rs`
-- `src/alphacode_app_core/update.rs`
-- `src/alphacode_app_core/system_diagnostics.rs`
-- `src/alphacode_app_core/session_launch.rs`
-- `src/alphacode_app_core/session_rebuild.rs`
-- `src/alphacode_app_core/bugbounty_install.rs`
-- `src/alphacode_app_core/server/client_actions.rs`
-- `src/alphacode_app_core/tool/selfdev/setup.rs`
-- `src/alphacode_app_core/tool/selfdev/status.rs`
-- `src/alphacode_app_core/tool/selfdev/build_queue.rs`
-- `src/alphacode_app_core/tool/plan.rs`
+- `src/r3v_code_base/platform.rs`
+- `src/r3v_code_base/github.rs`
+- `src/r3v_code_base/gateway.rs`
+- `src/r3v_code_base/auth/copilot.rs`
+- `src/r3v_code_base/auth/cursor.rs`
+- `src/r3v_code_base/mcp/client.rs`
+- `src/r3v_code_base/hooks.rs`
+- `src/r3v_code_build_support/mod.rs`
+- `src/r3v_code_build_support/source_state.rs`
+- `src/r3v_code_build_support/paths.rs`
+- `src/r3v_code_app_core/update.rs`
+- `src/r3v_code_app_core/system_diagnostics.rs`
+- `src/r3v_code_app_core/session_launch.rs`
+- `src/r3v_code_app_core/session_rebuild.rs`
+- `src/r3v_code_app_core/bugbounty_install.rs`
+- `src/r3v_code_app_core/server/client_actions.rs`
+- `src/r3v_code_app_core/tool/selfdev/setup.rs`
+- `src/r3v_code_app_core/tool/selfdev/status.rs`
+- `src/r3v_code_app_core/tool/selfdev/build_queue.rs`
+- `src/r3v_code_app_core/tool/plan.rs`
 
-The loopback-only header experiment is in `src/alphacode_app_core/tool/httpflow.rs`. This documentation is `docs/engineering/provider-pressure-and-windows-helpers.md`. Earlier changes in several of these files were already present in the shared checkout and were retained.
+The loopback-only header experiment is in `src/r3v_code_app_core/tool/httpflow.rs`. This documentation is `docs/engineering/provider-pressure-and-windows-helpers.md`. Earlier changes in several of these files were already present in the shared checkout and were retained.
 
 The concurrently added persistent request budget, long-hint handling and sidecar integration are separate in-flight work; they were preserved and included in final focused verification rather than attributed to this follow-up.

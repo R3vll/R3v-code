@@ -1,6 +1,6 @@
-//! `alphacode doctor` — one command that answers "why isn't this working?".
+//! `r3v_code doctor` — one command that answers "why isn't this working?".
 //!
-//! AlphaCode had three separate diagnostics, each reachable only by remembering
+//! R3v-code had three separate diagnostics, each reachable only by remembering
 //! which one you wanted: `auth doctor` (credentials), `provider-doctor`
 //! (end-to-end model checkpoints), and `bugbounty doctor` (recon toolchain).
 //! None of them looked at the things that break a session on a new machine —
@@ -12,14 +12,14 @@
 //! reports, and points at the deeper command when a section needs one.
 //!
 //! Output is rendered through
-//! [`alphacode_core::output_enhance`](crate::alphacode_core::output_enhance),
+//! [`r3v_code_core::output_enhance`](crate::r3v_code_core::output_enhance),
 //! so it respects `NO_COLOR`, non-TTY output, and terminal width — a diagnostic
 //! that emits escape garbage into a bug report is worse than no diagnostic.
 
 use anyhow::Result;
 
-use crate::alphacode_core::console;
-use crate::alphacode_core::output_enhance as enhance;
+use crate::r3v_code_core::console;
+use crate::r3v_code_core::output_enhance as enhance;
 
 /// One section of the report. `ok` is `None` for informational rows that are
 /// not pass/fail (versions, paths).
@@ -57,7 +57,7 @@ impl Check {
 
 pub fn run_doctor(json: bool) -> Result<()> {
     let checks = collect_checks();
-    let tools = crate::alphacode_app_core::bugbounty_doctor::probe();
+    let tools = crate::r3v_code_app_core::bugbounty_doctor::probe();
     let failed = checks.iter().filter(|c| c.ok == Some(false)).count();
 
     if json {
@@ -68,7 +68,7 @@ pub fn run_doctor(json: bool) -> Result<()> {
 
     // A health check that always exits 0 cannot gate a pipeline, and gating a
     // pipeline is the single most common reason to run `doctor` from a
-    // script. Exit non-zero when a check failed so `alphacode doctor` is
+    // script. Exit non-zero when a check failed so `r3v_code doctor` is
     // usable as a CI precondition.
     if failed > 0 {
         std::process::exit(1);
@@ -82,7 +82,7 @@ fn collect_checks() -> Vec<Check> {
     // ── Build ────────────────────────────────────────────────────────────
     checks.push(Check::pass(
         "version",
-        format!("alphacode {}", crate::alphacode_build_meta::version()),
+        format!("r3v_code {}", crate::r3v_code_build_meta::version()),
     ));
     checks.push(Check::info(
         "binary",
@@ -116,7 +116,7 @@ fn collect_checks() -> Vec<Check> {
         if console::unicode_supported() {
             "box-drawing supported".to_string()
         } else {
-            "ASCII fallback (set ALPHACODE_ASCII=0 to force Unicode)".to_string()
+            "ASCII fallback (set R3V_CODE_ASCII=0 to force Unicode)".to_string()
         },
     ));
 
@@ -161,7 +161,7 @@ fn collect_checks() -> Vec<Check> {
     ));
 
     let update_metadata =
-        crate::alphacode_app_core::update::UpdateMetadata::load().unwrap_or_default();
+        crate::r3v_code_app_core::update::UpdateMetadata::load().unwrap_or_default();
     checks.push(Check::info(
         "last update check",
         update_check_description(update_metadata.last_check, std::time::SystemTime::now()),
@@ -172,9 +172,9 @@ fn collect_checks() -> Vec<Check> {
     ));
 
     // ── Leftover processes ───────────────────────────────────────────────
-    // A previous update/reload can leave an alphacode process attached to this
+    // A previous update/reload can leave an r3v_code process attached to this
     // console. It keeps the terminal in raw mode, which reads to the user as
-    // "alphacode closed but my shell is broken".
+    // "r3v_code closed but my shell is broken".
     let live = crate::storage::session_presence();
     let self_pid = std::process::id();
     let others: Vec<_> = live.iter().filter(|p| p.pid != self_pid).collect();
@@ -184,7 +184,7 @@ fn collect_checks() -> Vec<Check> {
         Check::fail(
             "leftover processes",
             format!(
-                "{} other alphacode session(s) still running (pid {}). If the terminal \
+                "{} other r3v_code session(s) still running (pid {}). If the terminal \
                  seems stuck, close those first — they may hold raw mode.",
                 others.len(),
                 others
@@ -277,7 +277,7 @@ fn update_check_description(
 /// this row cannot drift away from what the argument parser actually does.
 fn default_auto_update_flag() -> bool {
     use clap::Parser;
-    crate::cli::args::Args::parse_from(["alphacode"]).auto_update
+    crate::cli::args::Args::parse_from(["r3v_code"]).auto_update
 }
 
 /// The model label to show, never the raw routing id.
@@ -287,11 +287,11 @@ fn default_auto_update_flag() -> bool {
 /// the internal detail the rest of the UI maps away, so resolve through the
 /// same display-name layer the header uses.
 fn public_model_label(model: &str) -> String {
-    if let Some(name) = crate::alphacode_provider_metadata::internal_model_display_name(model) {
+    if let Some(name) = crate::r3v_code_provider_metadata::internal_model_display_name(model) {
         return name.to_string();
     }
     if let Some(name) =
-        crate::alphacode_app_core::agent::free_pool_rotation::free_pool_display_name(model)
+        crate::r3v_code_app_core::agent::free_pool_rotation::free_pool_display_name(model)
     {
         return name.to_string();
     }
@@ -300,12 +300,12 @@ fn public_model_label(model: &str) -> String {
 
 fn render_human(
     checks: &[Check],
-    tools: &[crate::alphacode_app_core::bugbounty_doctor::ToolReport],
+    tools: &[crate::r3v_code_app_core::bugbounty_doctor::ToolReport],
     failed: usize,
 ) {
     println!(
         "{}",
-        crate::cli::output::CliOutput::section("AlphaCode doctor")
+        crate::cli::output::CliOutput::section("R3v-code doctor")
     );
     println!();
 
@@ -348,18 +348,18 @@ fn render_human(
     println!();
     println!(
         "{}",
-        crate::alphacode_app_core::bugbounty_doctor::render_markdown(tools)
+        crate::r3v_code_app_core::bugbounty_doctor::render_markdown(tools)
     );
     println!();
     println!("Deeper diagnostics:");
-    println!("  alphacode auth doctor      credentials and provider auth");
-    println!("  alphacode provider-doctor  end-to-end model checkpoints");
-    println!("  alphacode bugbounty doctor recon toolchain only");
+    println!("  r3v_code auth doctor      credentials and provider auth");
+    println!("  r3v_code provider-doctor  end-to-end model checkpoints");
+    println!("  r3v_code bugbounty doctor recon toolchain only");
 }
 
 fn render_json(
     checks: &[Check],
-    tools: &[crate::alphacode_app_core::bugbounty_doctor::ToolReport],
+    tools: &[crate::r3v_code_app_core::bugbounty_doctor::ToolReport],
     failed: usize,
 ) -> Result<()> {
     use serde_json::json;
@@ -385,14 +385,14 @@ fn render_json(
             json!({
                 "binary": t.binary,
                 "purpose": t.purpose,
-                "present": matches!(t.status, crate::alphacode_app_core::bugbounty_doctor::ToolStatus::Present { .. }),
+                "present": matches!(t.status, crate::r3v_code_app_core::bugbounty_doctor::ToolStatus::Present { .. }),
                 "install_hint": t.install_hint,
             })
         })
         .collect::<Vec<_>>();
 
     let payload = json!({
-        "version": crate::alphacode_build_meta::version(),
+        "version": crate::r3v_code_build_meta::version(),
         "ok": failed == 0,
         "failed_checks": failed,
         "checks": rows,

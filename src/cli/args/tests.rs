@@ -7,31 +7,31 @@ mod tests {
     #[test]
     fn verify_args_parse() {
         // Verify that the Args struct parses without error.
-        let args = Args::try_parse_from(["alphacode"]);
+        let args = Args::try_parse_from(["r3v_code"]);
         assert!(args.is_ok(), "default args should parse: {:?}", args.err());
     }
 
     #[test]
     fn verify_serve_command() {
-        let args = Args::try_parse_from(["alphacode", "serve"]).unwrap();
+        let args = Args::try_parse_from(["r3v_code", "serve"]).unwrap();
         assert!(matches!(args.command, Some(Command::Serve { .. })));
     }
 
     #[test]
     fn verify_version_command() {
-        let args = Args::try_parse_from(["alphacode", "version"]).unwrap();
+        let args = Args::try_parse_from(["r3v_code", "version"]).unwrap();
         assert!(matches!(args.command, Some(Command::Version { .. })));
     }
 
     #[test]
     fn verify_run_command() {
-        let args = Args::try_parse_from(["alphacode", "run", "hello"]).unwrap();
+        let args = Args::try_parse_from(["r3v_code", "run", "hello"]).unwrap();
         assert!(matches!(args.command, Some(Command::Run { .. })));
     }
 
     #[test]
     fn verify_repl_command() {
-        let args = Args::try_parse_from(["alphacode", "repl"]).unwrap();
+        let args = Args::try_parse_from(["r3v_code", "repl"]).unwrap();
         assert!(matches!(args.command, Some(Command::Repl)));
     }
 
@@ -41,7 +41,7 @@ mod tests {
         // whose clap id collided with the global `resume: Option<String>`,
         // panicking clap's downcast on every orchestrate invocation.
         let args = Args::try_parse_from([
-            "alphacode",
+            "r3v_code",
             "bug-bounty",
             "orchestrate",
             "http://localhost:3000",
@@ -68,28 +68,28 @@ mod tests {
 
     #[test]
     fn verify_update_command() {
-        let args = Args::try_parse_from(["alphacode", "update"]).unwrap();
+        let args = Args::try_parse_from(["r3v_code", "update"]).unwrap();
         assert!(matches!(args.command, Some(Command::Update)));
     }
 
     #[test]
     fn verify_provider_flag() {
-        let args = Args::try_parse_from(["alphacode", "--provider", "openai"]).unwrap();
+        let args = Args::try_parse_from(["r3v_code", "--provider", "openai"]).unwrap();
         assert_eq!(args.provider, ProviderChoice::Openai);
     }
 
     #[test]
     fn verify_model_flag() {
-        let args = Args::try_parse_from(["alphacode", "--model", "gpt-4"]).unwrap();
+        let args = Args::try_parse_from(["r3v_code", "--model", "gpt-4"]).unwrap();
         assert_eq!(args.model.as_deref(), Some("gpt-4"));
     }
 
     #[test]
     fn verify_resume_flag() {
-        let args = Args::try_parse_from(["alphacode", "--resume"]).unwrap();
+        let args = Args::try_parse_from(["r3v_code", "--resume"]).unwrap();
         assert_eq!(args.resume.as_deref(), Some(""));
 
-        let args = Args::try_parse_from(["alphacode", "--resume", "session-123"]).unwrap();
+        let args = Args::try_parse_from(["r3v_code", "--resume", "session-123"]).unwrap();
         assert_eq!(args.resume.as_deref(), Some("session-123"));
     }
 
@@ -122,7 +122,7 @@ mod tests {
 
     #[test]
     fn verify_telemetry_command() {
-        let args = Args::try_parse_from(["alphacode", "telemetry", "status"]).unwrap();
+        let args = Args::try_parse_from(["r3v_code", "telemetry", "status"]).unwrap();
         assert!(matches!(args.command, Some(Command::Telemetry(_))));
     }
 }

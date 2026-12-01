@@ -1,8 +1,8 @@
 # Alphacode Model Picker & TUI UX/UI 100× Improvement Plan
 
-**Scope:** full audit of the `/model` selection flow, catalog loading, terminal theming, and brand identity. Recommendations are ordered by impact × effort. Every change preserves existing public config (`/theme`, `/colors`, `[display]`, `[provider]`) and the 2500+ unit tests under `src/alphacode_tui/tui/app/tests/`.
+**Scope:** full audit of the `/model` selection flow, catalog loading, terminal theming, and brand identity. Recommendations are ordered by impact × effort. Every change preserves existing public config (`/theme`, `/colors`, `[display]`, `[provider]`) and the 2500+ unit tests under `src/r3v_code_tui/tui/app/tests/`.
 
-**Author basis:** Read-through of `src/alphacode_tui/tui/inline_interactive.rs`, `ui_inline_interactive.rs`, `smart_model_picker.rs`, `brand_ux.rs`, `theme_detect.rs`, `commands_theme.rs`, `perf.rs`, `model_context.rs`, `inline_picker.rs`, plus the `state_model_poke_*` and `remote_startup_input_*` test suites. No assumptions — every complaint below is grounded in code that exists today.
+**Author basis:** Read-through of `src/r3v_code_tui/tui/inline_interactive.rs`, `ui_inline_interactive.rs`, `smart_model_picker.rs`, `brand_ux.rs`, `theme_detect.rs`, `commands_theme.rs`, `perf.rs`, `model_context.rs`, `inline_picker.rs`, plus the `state_model_poke_*` and `remote_startup_input_*` test suites. No assumptions — every complaint below is grounded in code that exists today.
 
 ---
 
@@ -19,7 +19,7 @@
 | 7 | **Streaming skeleton picker**: skeleton rows while catalog is `pending`, fade-in over 200 ms, never block input | 🟢 high | S |
 | 8 | **Provider filter chips** at top of picker (Anthropic / OpenAI / Gemini / OpenRouter / All) with counts; single-key shortcuts `1..9` | 🟢 high | S |
 | 9 | **Cost & capability badges** per row: `200k`, `tools`, `vision`, `fast`, `free` — derived once, cached in the route table | 🟢 high | S |
-| 10 | Add `alphacode-tui-style` font weight system: `mono` (default), `sans` (compact), `dyslexic` (OpenDyslexic) — pickable via `/font` | 🟡 medium | M |
+| 10 | Add `r3v_code-tui-style` font weight system: `mono` (default), `sans` (compact), `dyslexic` (OpenDyslexic) — pickable via `/font` | 🟡 medium | M |
 
 Everything else below is supporting work.
 
@@ -29,7 +29,7 @@ Everything else below is supporting work.
 
 ### 1.1 Root causes (evidence from code)
 
-**a) Synchronous catalog construction on the UI thread.** `open_model_picker_inner` (`src/alphacode_tui/tui/app/inline_interactive.rs:1033-1194`) takes three different code paths, but **all of them** build a `Vec<ModelRoute>` on the calling thread first, *then* call `open_model_picker_with_routes` which builds the entries, then starts an async route load on a `tokio::runtime::Handle::spawn_blocking`. The first paint of the picker waits for `provider.model_routes()` to finish.
+**a) Synchronous catalog construction on the UI thread.** `open_model_picker_inner` (`src/r3v_code_tui/tui/app/inline_interactive.rs:1033-1194`) takes three different code paths, but **all of them** build a `Vec<ModelRoute>` on the calling thread first, *then* call `open_model_picker_with_routes` which builds the entries, then starts an async route load on a `tokio::runtime::Handle::spawn_blocking`. The first paint of the picker waits for `provider.model_routes()` to finish.
 
 For the local provider path:
 ```rust
@@ -80,7 +80,7 @@ That is **four** gradient stops in one picker, on a 16-stop rainbow. On `windows
 
 ### 2.1 New type: `PickerLayout` (replaces 13 branches)
 
-In `src/alphacode_tui/tui/ui_inline_interactive.rs` (and the picker entry-state machine), introduce a single `enum PickerLayout { ModelBrowser, AccountGrid, UsageList, AgentModel }` and one render function per layout. Each render function owns its own column math, its own hotkey legend, and its own empty state. The current 84-line `picker_render_width` becomes:
+In `src/r3v_code_tui/tui/ui_inline_interactive.rs` (and the picker entry-state machine), introduce a single `enum PickerLayout { ModelBrowser, AccountGrid, UsageList, AgentModel }` and one render function per layout. Each render function owns its own column math, its own hotkey legend, and its own empty state. The current 84-line `picker_render_width` becomes:
 
 ```rust
 fn picker_render_width(picker: &InlineInteractiveState, max: usize) -> usize {
@@ -147,7 +147,7 @@ Each helper is <30 lines and only knows about its own picker kind. This alone cu
 
 ### 2.3 Speculative-open pipeline (replaces the cache-only path)
 
-New file: `src/alphacode_tui/tui/app/inline_interactive/model_browser_open.rs`.
+New file: `src/r3v_code_tui/tui/app/inline_interactive/model_browser_open.rs`.
 
 ```rust
 pub(super) fn open_model_browser(&mut self) {
@@ -181,7 +181,7 @@ Cache key changes from a 5-tuple to a content hash of `(routes, current_model, c
 
 The 4 facet dimensions are derived from `BrowserRow` data, not from separate index structures. Adding a new facet (e.g. "context window ≥ 100k") is a one-line closure added to `FacetState::recompute`. Facet counts are recomputed on every facet toggle, not on every keystroke (debounced 80 ms).
 
-The fuzzy text search is upgraded from the current subsequence scan (`smart_model_picker.rs:374-386`) to a `nucleo` matcher (already in the dep tree for fuzzy file picker, see `alphacode-fuzzy`). It is ~10× faster and supports proper fuzzy ordering.
+The fuzzy text search is upgraded from the current subsequence scan (`smart_model_picker.rs:374-386`) to a `nucleo` matcher (already in the dep tree for fuzzy file picker, see `r3v_code-fuzzy`). It is ~10× faster and supports proper fuzzy ordering.
 
 ### 2.5 Detail panel — moved out of render
 
@@ -205,7 +205,7 @@ This is ~12 fewer allocations per visible row per paint. On a 30-row picker that
 
 Look at `brand_ux.rs:81-100` — a 16-stop gradient that runs violet → indigo → blue → sky → cyan → teal → mint → green → lime → amber → soft amber → peach → rose → pink → purple → deep violet. That is the **entire visible spectrum** in 16 stops. It is then used for:
 
-- A splash screen `ALPHACODE` wordmark (fine)
+- A splash screen `R3V_CODE` wordmark (fine)
 - The status bar's `◆` marker (fine)
 - Spinner color cycling (fine)
 - The model picker's column focus + selected row + favorite row + bottom hint (bad — four different stops in 24 px of vertical space)
@@ -216,7 +216,7 @@ The user complaint is right. It looks like a kid's first SVG. The fix is **disci
 
 ### 3.2 New color token system
 
-New file: `src/alphacode_tui_style/tokens.rs`. Replaces 200+ `rgb(...)` literals with semantic tokens:
+New file: `src/r3v_code_tui_style/tokens.rs`. Replaces 200+ `rgb(...)` literals with semantic tokens:
 
 ```rust
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -246,14 +246,14 @@ impl ColorToken {
 Every `rgb(118, 92, 226)` in the codebase becomes `ColorToken::Accent.resolve(&palette)`. A 2-week grep-and-replace:
 
 ```bash
-rg "rgb\(\d+, \d+, \d+\)" -l src/alphacode_tui/ | xargs -I{} sed -i 's/rgb(\([0-9]\+\), \([0-9]\+\), \([0-9]\+\))/ColorToken::Accent.resolve(palette)/g' {}
+rg "rgb\(\d+, \d+, \d+\)" -l src/r3v_code_tui/ | xargs -I{} sed -i 's/rgb(\([0-9]\+\), \([0-9]\+\), \([0-9]\+\))/ColorToken::Accent.resolve(palette)/g' {}
 ```
 
 This is mechanical, but it has to be done together with the preset refactor (next section) so a `/theme tokyo-night` actually retunes the model picker, the chat composer, *and* the status bar.
 
 ### 3.3 Three built-in themes + the gradient stays, but only as one accent
 
-The 39 existing presets in `src/alphacode_tui_style/presets.rs` are great. Keep them. Add **three** "branded" presets that are the new defaults:
+The 39 existing presets in `src/r3v_code_tui_style/presets.rs` are great. Keep them. Add **three** "branded" presets that are the new defaults:
 
 | ID | Name | Mood | Notes |
 |---|---|---|---|
@@ -344,8 +344,8 @@ The user complaint is "slow loading models of logged-in provider." That is *not*
 
 ### Phase 3 (1 week) — color token migration
 
-- [ ] Add `ColorToken` enum to `alphacode_tui_style::tokens`
-- [ ] Mechanically replace `rgb(...)` literals in `alphacode_tui/tui/**` with `ColorToken::*.resolve(palette)`
+- [ ] Add `ColorToken` enum to `r3v_code_tui_style::tokens`
+- [ ] Mechanically replace `rgb(...)` literals in `r3v_code_tui/tui/**` with `ColorToken::*.resolve(palette)`
 - [ ] Wire `palette` into every widget's render context
 - [ ] Verify `/theme` swaps the model picker colors live
 - [ ] Add `prefers-color-scheme` detection so `aurora-pro` becomes `solar-dawn` on light-bg terminals
@@ -368,7 +368,7 @@ The user complaint is "slow loading models of logged-in provider." That is *not*
 
 ## 6. Testing strategy
 
-The existing 2500+ unit tests in `src/alphacode_tui/tui/app/tests/` cover behavior, not visuals. Add:
+The existing 2500+ unit tests in `src/r3v_code_tui/tui/app/tests/` cover behavior, not visuals. Add:
 
 1. **Visual snapshot tests** for the browser layout at 5 widths (60, 80, 100, 120, 160) × 4 picker kinds × 3 themes = 60 snapshots. Use the existing `TestBackend` from `ui_tests/inline_picker.rs`. Store snapshots in `tests/snapshots/`.
 2. **Perf tests** as above. Gate the build on `cargo test --release --test perf`.
@@ -415,7 +415,7 @@ That is the 100×. Same hardware, same tests, same config. The wins are all in *
 1. Read this plan with the team. Confirm the 3-phase timeline.
 2. Phase 1 starts Monday. The `route_detail_*` move and the brand gradient audit are both <1 day each, ship behind no flag.
 3. The new `ModelBrowser` lands behind a `simplified_model_picker` flag flip (rename to `model_browser_v2`) so it can be A/B'd in the field before becoming the default.
-4. `aurora-pro` becomes the default theme in the same release as the browser; `/theme alphacode` restores the old look for users who want it.
+4. `aurora-pro` becomes the default theme in the same release as the browser; `/theme r3v_code` restores the old look for users who want it.
 5. After Phase 5, the 100× claim is measurable: cached-open <16 ms, cold-open <100 ms, sort-change <5 ms, paint <4 ms. Wire those numbers into the release notes.
 
 ---

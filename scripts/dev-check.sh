@@ -26,17 +26,17 @@
 #   scripts/dev-check.sh av <file>  # AV-trigger string check (release guard)
 #   scripts/dev-check.sh meta <file> # overlay + VERSIONINFO check (release guard)
 #
-# Every run appends to `.alphacode/scratch/dev-check.log` and prints the tail.
+# Every run appends to `.r3v_code/scratch/dev-check.log` and prints the tail.
 set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO"
-LOG="$REPO/.alphacode/scratch/dev-check.log"
+LOG="$REPO/.r3v_code/scratch/dev-check.log"
 mkdir -p "$(dirname "$LOG")"
 exec > >(tee "$LOG") 2>&1
 
 # Dedicated target dir so we never block on another cargo's package-cache lock.
-: "${CARGO_TARGET_DIR:=${TMPDIR:-/tmp}/alphacode-target}"
+: "${CARGO_TARGET_DIR:=${TMPDIR:-/tmp}/r3v_code-target}"
 export CARGO_TARGET_DIR
 
 # Does this shell need a Windows command shim? Git Bash on Windows does.

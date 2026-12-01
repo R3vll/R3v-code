@@ -10,7 +10,7 @@ Tier rules themselves are documented in `docs/branding.md`.
 The plan's premise — that surfaces "may not render the shared art" — was still
 true in three places, and one of them was worse than drift:
 
-1. **A dead, ragged private banner in core.** `alphacode_core::output_style`
+1. **A dead, ragged private banner in core.** `r3v_code_core::output_style`
    carried `startup_banner` and `compact_header` with their own hand-assembled
    box-drawing wordmark. Measured, its three art rows were 33, 32 and 41 cells
    wide: it spelled nothing, and would have rendered as `╔═╗╔═╗╔╦╗` garbage.
@@ -19,10 +19,10 @@ true in three places, and one of them was worse than drift:
 2. **The TUI header kept a private tier list** (`ALPHA_BANNERS`) and re-ran the
    width comparison itself instead of calling the shared selector.
 3. **The interactive REPL showed no wordmark at all**, only
-   `AlphaCode - Coding Agent`.
+   `R3v-code - Coding Agent`.
 
 Three more surfaces had drifted on the *name* rather than the art, all producing
-`AlphaCode · alphacode Fox` — the product named twice, the second time in the
+`R3v-code · r3v_code Fox` — the product named twice, the second time in the
 lowercase slug: the resume-window path, the live TUI window-title sync, and the
 TUI's own private copy of `resumed_window_title`. The window title is the one
 piece of chrome that escapes the terminal (tab bars, window switchers, menubar),
@@ -36,21 +36,21 @@ fixed `> 55`/else split, while the minimal wordmark needs only 13.
 
 - Deleted `compact_header` and `startup_banner` from core along with the five
   colour constants only they used, and removed `compact_header` from the
-  `alphacode_base` re-export list.
+  `r3v_code_base` re-export list.
 - `core::output_style::startup_banner` is now the **only** banner implementation
   (with `startup_banner_with_unicode` as its testable seam). `cli::output`
   re-exports it, so the `run` banner, the REPL and any future entry point share
   one renderer. The `app_core` REPL calls core directly — `app_core` must not
   depend on `cli`.
 - The REPL prints the shared banner, falling back to
-  `AlphaCode - Coding Agent` when no tier fits.
-- `build_alpha_banner` calls `alphacode_brand::compact_wordmark_for`.
+  `R3v-code - Coding Agent` when no tier fits.
+- `build_alpha_banner` calls `r3v_code_brand::compact_wordmark_for`.
 - Added `process_title::terminal_fallback_label`, which deliberately omits the
   product name because `terminal_window_title` already adds it. The resume path,
   the live TUI sync and the TUI helper all call it; the TUI's duplicate
   `resumed_window_title` was deleted in favour of the shared one.
 - Window titles for new sessions and desktop notification titles use
-  `alphacode_brand::DISPLAY_NAME`.
+  `r3v_code_brand::DISPLAY_NAME`.
 - The header wordmark now uses `BrandTheme::gradient_rows` (the splash's
   continuous ramp) instead of sampling the 16-stop array per row, which gave a
   multi-row logo only a few distinct colours and drew hard bands.
@@ -60,7 +60,7 @@ fixed `> 55`/else split, while the minimal wordmark needs only 13.
 
 ## Tests added or corrected
 
-- `alphacode_brand`: `wordmark_for` and `compact_wordmark_for` never return a
+- `r3v_code_brand`: `wordmark_for` and `compact_wordmark_for` never return a
   tier wider than requested, swept over every width 0..=200; the persistent
   selector never exceeds the splash selection; existing ladder tests unchanged.
 - `brand_ux`: `splash_rows_fit_every_width_from_0_to_200` and
@@ -80,17 +80,17 @@ Syntax and formatting of every edited file were checked with
 a deliberately malformed file to confirm it exits non-zero on parse errors.
 
 ```text
-rustfmt --edition 2024 --check src/alphacode_brand.rs                                  exit=0
-rustfmt --edition 2024 --check src/alphacode_core/output_style.rs                      exit=0
-rustfmt --edition 2024 --check src/alphacode_base/output_style.rs                      exit=0
-rustfmt --edition 2024 --check src/alphacode_base/process_title.rs                     exit=0
-rustfmt --edition 2024 --check src/alphacode_app_core/session_launch.rs                exit=0
-rustfmt --edition 2024 --check src/alphacode_app_core/agent/turn_execution.rs          exit=0
-rustfmt --edition 2024 --check src/alphacode_tui/tui/app/helpers.rs                    exit=0
-rustfmt --edition 2024 --check src/alphacode_tui/tui/app/tui_lifecycle_runtime.rs      exit=0
-rustfmt --edition 2024 --check src/alphacode_tui/tui/app/turn_notify.rs                exit=0
-rustfmt --edition 2024 --check src/alphacode_tui/tui/ui_header.rs                      exit=0
-rustfmt --edition 2024 --check src/alphacode_tui/tui/brand_ux.rs                       exit=0
+rustfmt --edition 2024 --check src/r3v_code_brand.rs                                  exit=0
+rustfmt --edition 2024 --check src/r3v_code_core/output_style.rs                      exit=0
+rustfmt --edition 2024 --check src/r3v_code_base/output_style.rs                      exit=0
+rustfmt --edition 2024 --check src/r3v_code_base/process_title.rs                     exit=0
+rustfmt --edition 2024 --check src/r3v_code_app_core/session_launch.rs                exit=0
+rustfmt --edition 2024 --check src/r3v_code_app_core/agent/turn_execution.rs          exit=0
+rustfmt --edition 2024 --check src/r3v_code_tui/tui/app/helpers.rs                    exit=0
+rustfmt --edition 2024 --check src/r3v_code_tui/tui/app/tui_lifecycle_runtime.rs      exit=0
+rustfmt --edition 2024 --check src/r3v_code_tui/tui/app/turn_notify.rs                exit=0
+rustfmt --edition 2024 --check src/r3v_code_tui/tui/ui_header.rs                      exit=0
+rustfmt --edition 2024 --check src/r3v_code_tui/tui/brand_ux.rs                       exit=0
 rustfmt --edition 2024 --check src/cli/output.rs                                       exit=0
 ```
 
@@ -106,7 +106,7 @@ remain unconfirmed by execution:
 
 - that the workspace compiles (rustfmt only proves each file parses);
 - that the new tests pass, in particular the 0..=200 sweeps;
-- clippy cleanliness, including whether the loosened `alphacode_base`
+- clippy cleanliness, including whether the loosened `r3v_code_base`
   re-export list leaves any unused import.
 
 Recommended gate before merge:
@@ -114,7 +114,7 @@ Recommended gate before merge:
 ```text
 cargo fmt --all -- --check
 cargo check --workspace --tests
-cargo test --lib alphacode_brand brand_ux process_title ui_header turn_notify
+cargo test --lib r3v_code_brand brand_ux process_title ui_header turn_notify
 cargo clippy --lib -- -D warnings
 ```
 
@@ -124,5 +124,5 @@ cargo clippy --lib -- -D warnings
   and two test fixtures in `terminal_launch`) still use the lowercase slug;
   those are process/window-manager labels rather than in-app branding and were
   left alone deliberately.
-- `process_title::initial_title` keeps the `alphacode:*` process-title prefixes
+- `process_title::initial_title` keeps the `r3v_code:*` process-title prefixes
   in lowercase. Those are protocol values parsed elsewhere, not display chrome.

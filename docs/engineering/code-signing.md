@@ -10,7 +10,7 @@ Signing is the last structural input to Windows reputation remaining after the
 |---|---|
 | SignPath Foundation OSS application | **accepted** |
 | SignPath account + organization | **done** (`f351ad44-52ab-4630-9179-ad04db6dd730`) |
-| Project `alphacode` (slug `alphacode`) | **VALID**, repo URL set |
+| Project `r3v_code` (slug `r3v_code`) | **VALID**, repo URL set |
 | Signing policies | `test-signing` **VALID**; `release-signing` **CSR PENDING** |
 | Artifact configuration `windows-release` | **created, VALID, default** |
 | CI user + API token | **created**, token in `SIGNPATH_API_TOKEN` |
@@ -47,7 +47,7 @@ Checklist state at that point (all verified against the API, not the UI):
 |---|---|
 | Organization invitation accepted | done (notification 2026-11-25 11:04) |
 | CI user notification address confirmed | done -- `confirmedEmail` set, `status: Active` |
-| Project `alphacode` | `Valid` |
+| Project `r3v_code` | `Valid` |
 | Artifact configuration `windows-release` | `isDefault: true`, matches the repo XML |
 | GitHub trusted build system linked | `Active` |
 | GitHub Actions integration exercised | **not yet -- every signing request is `Failed`** |
@@ -56,7 +56,7 @@ Checklist state at that point (all verified against the API, not the UI):
 
 The three failed requests on record are a 250-byte probe and two upload probes
 of invalid PE data, run to prove token/slugs/configuration. None of them
-contained the `alphacode.exe` + `AlphaCode.Desktop.exe` pair the artifact
+contained the `r3v_code.exe` + `R3v-code.Desktop.exe` pair the artifact
 configuration names, so none exercised the real path.
 
 `.github/workflows/signpath-rehearsal.yml` exists to produce that missing
@@ -75,7 +75,7 @@ Read directly from the signed-in account rather than inferred:
 
 | Object | State |
 |---|---|
-| Project `alphacode` | `VALID` |
+| Project `r3v_code` | `VALID` |
 | Policy `test-signing` | valid, Test certificate 2026 (`CN=Test certificate for 'Alphacode [OSS]'`, expires 2029-11-25, software key store) |
 | Policy `release-signing` | `INVALID` -- certificate is `CSR PENDING` |
 | Certificate `release_certificate_2026` | `X.509`, HSM key store, method "CA-issued certificate (from CSR)", RSA 4096, **no** `Valid from` / `Valid to` |
@@ -84,7 +84,7 @@ Nothing on our side is misconfigured. `release-signing` already carries every
 restriction the Foundation requires:
 
 - Require trusted build system: on (GitHub.com is linked to the project)
-- Verify origin policy: on, repository `https://github.com/dragonked2/alphacode.git`
+- Verify origin policy: on, repository `https://github.com/dragonked2/r3v_code.git`
 - Allowed branch names: `**` -- this is wider than the docs' recommendation of
   `main` or `release/*`. Narrowing it later is good hygiene, but it is not what
   is broken and changing it now would add a variable to a blocked path.
@@ -279,19 +279,19 @@ source `25e21c7`) completed every step:
 Both signed binaries pass every structural guard *after* signing:
 
 ```
-OK: signed-check/alphacode.exe has no overlay and complete VERSIONINFO
-OK: signed-check/alphacode.exe contains 1 PE image
-OK: alphacode.exe contains none of the known AV trigger strings
-OK: signed-check/AlphaCode.Desktop.exe has no overlay and complete VERSIONINFO
-OK: signed-check/AlphaCode.Desktop.exe contains 1 PE image
-OK: AlphaCode.Desktop.exe contains none of the known AV trigger strings
+OK: signed-check/r3v_code.exe has no overlay and complete VERSIONINFO
+OK: signed-check/r3v_code.exe contains 1 PE image
+OK: r3v_code.exe contains none of the known AV trigger strings
+OK: signed-check/R3v-code.Desktop.exe has no overlay and complete VERSIONINFO
+OK: signed-check/R3v-code.Desktop.exe contains 1 PE image
+OK: R3v-code.Desktop.exe contains none of the known AV trigger strings
 ```
 
 and both report a signer:
 
 ```
-alphacode.exe        : signer=CN=Test certificate for 'Alphacode [OSS]'
-AlphaCode.Desktop.exe: signer=CN=Test certificate for 'Alphacode [OSS]'
+r3v_code.exe        : signer=CN=Test certificate for 'Alphacode [OSS]'
+R3v-code.Desktop.exe: signer=CN=Test certificate for 'Alphacode [OSS]'
 ```
 
 `Get-AuthenticodeSignature` reports `UnknownError` rather than `Valid` because
@@ -309,28 +309,28 @@ The first real submission through the connector (request `ee6df7d7`) was
 accepted, passed the malware scan, then failed in processing:
 
 > Expected path to match exactly 1 item, but found 0. [...] An error occurred
-> while processing `rehearsal-unsigned-alphacode-windows-x86_64.zip` as
+> while processing `rehearsal-unsigned-r3v_code-windows-x86_64.zip` as
 > specified in line 4, position 6 of your artifact configuration
-> (`<pe-file path="alphacode.exe">`).
+> (`<pe-file path="r3v_code.exe">`).
 
 The upload step had used `actions/upload-artifact@v4` with `archive: false` and
-`path: alphacode-windows-x86_64.zip`, on the assumption that this sends the zip
+`path: r3v_code-windows-x86_64.zip`, on the assumption that this sends the zip
 as-is. It does not. **GitHub always stores an artifact inside its own ZIP**, so
 the artifact SignPath received was a zip containing one entry:
 
 ```
-rehearsal-unsigned-alphacode-windows-x86_64.zip   <- GitHub's container = <zip-file> root
-  alphacode-windows-x86_64.zip                    <- the archive we uploaded
-    alphacode.exe
-    AlphaCode.Desktop.exe
+rehearsal-unsigned-r3v_code-windows-x86_64.zip   <- GitHub's container = <zip-file> root
+  r3v_code-windows-x86_64.zip                    <- the archive we uploaded
+    r3v_code.exe
+    R3v-code.Desktop.exe
 ```
 
-`<pe-file path="alphacode.exe">` is a root-level match, so it found 0 items.
+`<pe-file path="r3v_code.exe">` is a root-level match, so it found 0 items.
 
 How this was established rather than guessed: the artifact was downloaded back
 from the run and its SHA-256 was **byte-identical** to the `8f379e6d...` that
 SignPath recorded for the received artifact, and that download contained exactly
-one entry, `alphacode-windows-x86_64.zip`.
+one entry, `r3v_code-windows-x86_64.zip`.
 
 **The fix is to upload the binaries loose**, and let GitHub's container be the
 single `<zip-file>` root:
@@ -338,10 +338,10 @@ single `<zip-file>` root:
 ```yaml
 - uses: actions/upload-artifact@v4
   with:
-    name: unsigned-alphacode-windows-x86_64
+    name: unsigned-r3v_code-windows-x86_64
     path: |
-      target/<triple>/release/alphacode.exe
-      target/<triple>/release/AlphaCode.Desktop.exe
+      target/<triple>/release/r3v_code.exe
+      target/<triple>/release/R3v-code.Desktop.exe
 ```
 
 That is exactly what SignPath's onboarding mail means by *"GitHub requires you
@@ -366,7 +366,7 @@ the server's own answer:
 
 | Object | Server answer |
 |---|---|
-| `alphacode` project | `status: Valid`, repo URL set |
+| `r3v_code` project | `status: Valid`, repo URL set |
 | `release-signing` policy | **`status: Invalid`** (certificate `CSR PENDING`) |
 | `test-signing` policy | `status: Valid` |
 | `windows-release` artifact configuration | `isDefault: true`, XML **byte-identical** to `scripts/signpath/artifact-configuration.xml` apart from comments |
@@ -458,13 +458,13 @@ shipping it would gain nothing while looking signed.
 leave it as the project default and omit the slug at call sites.
 
 The configuration is a `<zip-file>` root with two `<pe-file>` entries,
-`alphacode.exe` and `AlphaCode.Desktop.exe`, each `<authenticode-sign/>`. It
+`r3v_code.exe` and `R3v-code.Desktop.exe`, each `<authenticode-sign/>`. It
 matches the exact two-file layout the Windows release archive has had since
 1.1.22 (see the packaging step in
 `.github/workflows/release.yml`).
 
 > If the portal offers **Update from an artifact sample**, you may instead
-> upload `dist/alphacode-windows-x86_64.zip` and let SignPath generate the
+> upload `dist/r3v_code-windows-x86_64.zip` and let SignPath generate the
 > configuration, then replace the generated paths with the explicit two-file
 > version. The explicit list is deliberate: a future change that re-embeds or
 > adds a binary fails the signing request rather than silently signing the wrong
@@ -478,7 +478,7 @@ that a signing request came from a real GitHub Actions run instead of anyone
 holding the API token.
 
 Then install the **SignPath GitHub App** (<https://github.com/apps/signpath>)
-and grant it access to the `dragonked2/alphacode` repository. This is required
+and grant it access to the `dragonked2/r3v_code` repository. This is required
 for origin/audit-log evaluation for OSS projects.
 
 ### 4. CI user and API token
@@ -517,13 +517,13 @@ $env:SIGNPATH_API_TOKEN        = '<token>'
 $env:SIGNPATH_ORGANIZATION_ID  = 'f351ad44-52ab-4630-9179-ad04db6dd730'
 $env:SIGNPATH_PROJECT_SLUG     = '<project-slug>'
 ./scripts/signpath/submit-signing-request.ps1 `
-    -ArtifactPath dist/alphacode-windows-x86_64.zip `
+    -ArtifactPath dist/r3v_code-windows-x86_64.zip `
     -SigningPolicySlug test-signing
 ```
 
 This calls SignPath's REST API directly (`SubmitWithArtifact`, then polls
 `Status`, then downloads `SignedArtifact`). It writes
-`dist/alphacode-windows-x86_64-signed.zip` and prints the
+`dist/r3v_code-windows-x86_64-signed.zip` and prints the
 `Get-AuthenticodeSignature` status of both binaries inside it. Under the
 self-signed test certificate the status is not `Valid` because the chain is
 untrusted; a non-empty signer is the success condition at this phase.
@@ -540,7 +540,7 @@ Once the secret and variables are set, push a version tag. The pipeline will:
 1. build and structurally verify the unsigned Windows archive;
 2. upload it as a GitHub Actions artifact and submit it to SignPath through the
    GitHub connector (`scripts/signpath/artifact-configuration.xml` signs both
-   `alphacode.exe` and `AlphaCode.Desktop.exe`);
+   `r3v_code.exe` and `R3v-code.Desktop.exe`);
 3. re-run the structural guards on the *signed* bytes;
 4. assert an Authenticode signature is present on both binaries;
 5. replace the archive with the signed one and recompute its `.sha256`;
@@ -583,7 +583,7 @@ passes. This is verified two ways:
 - The GitHub connector requires that every job leading up to the signing request
   run on GitHub-hosted runners for OSS projects. `release.yml` builds Windows on
   `windows-latest`, so this holds; a self-hosted runner would break it.
-- Sign `AlphaCode.Desktop.exe`, the Windows shortcut launcher shipped beside the CLI.
+- Sign `R3v-code.Desktop.exe`, the Windows shortcut launcher shipped beside the CLI.
 - The signing steps run in the same job that builds the archive, before the
   asset is uploaded, so a signed release has no unsigned window. This could not
   be exercised before the SignPath account was configured; the first tagged

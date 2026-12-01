@@ -2,7 +2,7 @@
 
 **Scope:** performance, speed, accuracy, UI/UX, TUI, output, input, animations, content, agents, harness, logic, tools.
 
-**Basis:** read-through of the agent turn loop (`turn_loops.rs`, `turn_execution.rs`, `turn_streaming_mpsc.rs`, `agent.rs`), tool registry (`tool/mod.rs`), TUI run loop (`app/run_shell.rs`, `redraw_schedule.rs`, `ui_smoothness.rs`, `stream_buffer.rs`, `ui_animations.rs`, `improved_input.rs`), config defaults (`alphacode_config_types/display.rs`, `alphacode_base/config/default_file.rs`), prompt content (`system_prompt.md`, `swarm_prompt.md`), swarm core, and the existing `docs/tui-model-picker-100x-review.md`.
+**Basis:** read-through of the agent turn loop (`turn_loops.rs`, `turn_execution.rs`, `turn_streaming_mpsc.rs`, `agent.rs`), tool registry (`tool/mod.rs`), TUI run loop (`app/run_shell.rs`, `redraw_schedule.rs`, `ui_smoothness.rs`, `stream_buffer.rs`, `ui_animations.rs`, `improved_input.rs`), config defaults (`r3v_code_config_types/display.rs`, `r3v_code_base/config/default_file.rs`), prompt content (`system_prompt.md`, `swarm_prompt.md`), swarm core, and the existing `docs/tui-model-picker-100x-review.md`.
 
 **Honest framing first:** Alphacode already ships unusually good engineering in several of these areas — partial-repaint fast paths, a semantic stream buffer, perf tiers, smart output truncation, prefix-hash cache tracking, smoothness recording, health monitoring. Several "obvious 10×" wins are already taken. The plan below targets what is *actually* still slow, inaccurate, or friction-y, verified against code that exists today. Each item lists evidence, expected gain, and effort. Nothing requires new dependencies.
 
@@ -31,7 +31,7 @@
 
 ## A1. Parallelize independent tool calls in one assistant message
 
-**Evidence.** `Agent::run_turn` (`src/alphacode_app_core/agent/turn_loops.rs:966+`) executes `tool_calls` strictly sequentially:
+**Evidence.** `Agent::run_turn` (`src/r3v_code_app_core/agent/turn_loops.rs:966+`) executes `tool_calls` strictly sequentially:
 
 ```rust
 for tc in tool_calls {
@@ -78,9 +78,9 @@ Add a config kill-switch: `[agent] parallel_readonly_tools = true` (default on),
 ## A4. Config truth: animation FPS contradictions
 
 **Evidence.** Three sources disagree:
-- `alphacode_config_types/display.rs:170` — `animation_fps: 20` (the real default).
+- `r3v_code_config_types/display.rs:170` — `animation_fps: 20` (the real default).
 - `display.rs:73` doc comment — "(default: 60)".
-- `alphacode_base/config/default_file.rs:243` — "Animation FPS (idle animation): 1-120 (default: 60)" and a commented `animation_fps = 60`, while 30 lines above it claims "The shipped default is 20 FPS".
+- `r3v_code_base/config/default_file.rs:243` — "Animation FPS (idle animation): 1-120 (default: 60)" and a commented `animation_fps = 60`, while 30 lines above it claims "The shipped default is 20 FPS".
 - `redraw_schedule.rs` caps decorative animation at 30 fps with measured data; the calm-defaults regression test (`default_file.rs:717`) asserts ≤30.
 
 Users reading the generated config file are told the wrong default, and if they uncomment `animation_fps = 60` they get *worse* smoothness than the cap silently allows (cap 30) — a config value that lies.
@@ -132,7 +132,7 @@ Keep hints ≤2 lines. Measure via `telemetry::waste_metrics` whether repeated-i
 
 ## B3. Todo-gate noise budget
 
-**Evidence.** `alphacode_base/todo.rs` continuation messages are long, repeated on every failing gate, and the digest prefix (`TODO_GATE_DIGEST_PREFIX`) plus completion gate (max 5 attempts) plus spike detection can chain into multiple consecutive automated messages. On small models this produces observable loops (the code itself caps attempts, which is the tell).
+**Evidence.** `r3v_code_base/todo.rs` continuation messages are long, repeated on every failing gate, and the digest prefix (`TODO_GATE_DIGEST_PREFIX`) plus completion gate (max 5 attempts) plus spike detection can chain into multiple consecutive automated messages. On small models this produces observable loops (the code itself caps attempts, which is the tell).
 
 **Design.** Track per-gate repeat count; after 2 identical gate messages in a row, inject a *short* variant ("completion confidence still low: name the concrete evidence per todo, 1 line each") instead of the full paragraph. Keep the first message full-length.
 
@@ -160,7 +160,7 @@ Keep hints ≤2 lines. Measure via `telemetry::waste_metrics` whether repeated-i
 
 ## C2. Slash-command palette
 
-**Evidence.** There are 100+ slash commands (`commands.rs`, `commands_improve.rs`, debug commands). Discovery today = `/help` (a long list) or knowing the name. Fuzzy matching exists (`alphacode_fuzzy`, with typo tolerance for `/conifg` → `/config`) but only *after* the user types a full candidate. The keybinding-hints system (`shortcut_hints.rs`) already teaches shortcuts after the fact — it proves the appetite for teachable UI.
+**Evidence.** There are 100+ slash commands (`commands.rs`, `commands_improve.rs`, debug commands). Discovery today = `/help` (a long list) or knowing the name. Fuzzy matching exists (`r3v_code_fuzzy`, with typo tolerance for `/conifg` → `/config`) but only *after* the user types a full candidate. The keybinding-hints system (`shortcut_hints.rs`) already teaches shortcuts after the fact — it proves the appetite for teachable UI.
 
 **Design.** Typing `/` with an empty query opens a ranked overlay (rank: recently used > alphabet), each row showing name + one-line description + shortcut if any. Reuse the existing session-picker overlay rendering (arrow keys, fuzzy filter, Enter). The overlay infra (`session_picker_overlay`, `account_picker`) is general enough; `fuzzy_match_positions` already returns highlight indices.
 
@@ -207,7 +207,7 @@ Today's `/help` is a flat wall. Regroup: **Core** (model, sessions, todos, diff)
 
 ## D2. Error messages for humans
 
-The README troubleshooting section is good; mirror it in-app. The 6 most common failure states (no provider configured, 401/403, rate-limit, no network, binary file read, WSL terminal quirks) should render a short human line + the exact fix command (e.g. "Run `alphacode login` or set `ALPHACODE_OPENAI_API_KEY`"). `setup_hints.rs` already has this pattern for terminals — extend to provider errors.
+The README troubleshooting section is good; mirror it in-app. The 6 most common failure states (no provider configured, 401/403, rate-limit, no network, binary file read, WSL terminal quirks) should render a short human line + the exact fix command (e.g. "Run `r3v_code login` or set `R3V_CODE_OPENAI_API_KEY`"). `setup_hints.rs` already has this pattern for terminals — extend to provider errors.
 
 ## D3. Onboarding: show, don't tell
 

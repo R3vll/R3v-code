@@ -1,0 +1,1385 @@
+use super::{Registry, Tool, ToolContext, ToolOutput};
+use crate::r3v_code_app_core::engagement_runtime::{
+    self as runtime, EngagementRuntime, PlannedCall,
+};
+use crate::r3v_code_security_core::investigation::{
+    ExperimentAttempt, ExperimentPlan, InvestigationEvidence, InvestigationLead,
+    InvestigationStatus, NegativeCause, ReassessmentDisposition,
+};
+use crate::r3v_code_security_core::{DedupCandidate, ProofObject};
+use anyhow::{Result, ensure};
+use async_trait::async_trait;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sha2::Digest;
+use std::sync::{Arc, Weak};
+use tokio::sync::RwLock;
+
+fn normalized_headers(input: &Value) -> serde_json::Map<String, Value> {
+    input
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(key, value)| (key.to_ascii_lowercase(), value.clone()))
+        .collect()
+}
+
+static HUNT_POOL: std::sync::LazyLock<crate::r3v_code_security_core::probe_runtime::ProbePool> =
+    std::sync::LazyLock::new(|| {
+        crate::r3v_code_security_core::probe_runtime::ProbePool::new(6).expect("positive limit")
+    });
+
+pub struct InvestigationTool {
+    tools: Weak<RwLock<std::collections::HashMap<String, Arc<dyn Tool>>>>,
+    skills: Weak<RwLock<crate::skill::SkillRegistry>>,
+    compaction: Weak<RwLock<crate::compaction::CompactionManager>>,
+}
+
+#[derive(Deserialize)]
+struct Priority {
+    information_gain: u32,
+    impact_potential: u32,
+    cost: u32,
+    risk: u32,
+}
+
+fn dispatch_readiness(state: &EngagementRuntime, lead: &InvestigationLead) -> Result<()> {
+    ensure!(
+        !state.parked.contains_key(&lead.id),
+        "hypothesis parked; record new discriminating evidence and propose a distinct experiment meeting its reopen condition"
+    );
+    ensure!(
+        state.plans.contains_key(&lead.id),
+        "lead needs an executable plan"
+    );
+    ensure!(
+        !lead.research.reassessment_pending(),
+        "resolve pending reassessment before another dispatch"
+    );
+    ensure!(
+        !state.in_flight.contains_key(&lead.id),
+        "prior experiment needs interpretation or outcome reconciliation"
+    );
+    ensure!(
+        state.controls.should_continue(&lead.asset, &lead.category),
+        "control question is closed; no further probe budget"
+    );
+    if state.session_guard.is_some() {
+        ensure!(
+            matches!(
+                runtime::hunt_phase(&state.research.session_id)?.phase(),
+                crate::r3v_code_security_core::engagement::HuntPhase::Probe
+                    | crate::r3v_code_security_core::engagement::HuntPhase::Validate
+                    | crate::r3v_code_security_core::engagement::HuntPhase::Chain
+            ),
+            "guarded dispatch runs only during PROBE, VALIDATE or CHAIN"
+        );
+        ensure!(
+            state.active_queue.contains(&lead.id),
+            "lead is not in the ranked top-twelve queue; retain it for a later phase"
+        );
+        ensure!(
+            lead.research.plan.is_some(),
+            "guarded hunts require a structured experiment with an oracle, controls and reopen condition"
+        );
+    }
+    if let Some(experiment) = &lead.research.plan {
+        let suffix = format!(":{}:experiment", lead.id);
+        let dispatched = state
+            .calls
+            .keys()
+            .filter(|id| id.ends_with(&suffix))
+            .count();
+        ensure!(
+            dispatched.max(state.dispatch_attempts.get(&lead.id).copied().unwrap_or(0) as usize)
+                < usize::from(experiment.attempt_budget),
+            "structured experiment dispatch budget exhausted; reassess or propose a distinct experiment"
+        );
+        ensure!(
+            lead.research
+                .reassessments
+                .last()
+                .is_none_or(|review| review.disposition == ReassessmentDisposition::Continue),
+            "reassessment chose a different frontier or stop condition"
+        );
+    }
+    Ok(())
+}
+
+#[derive(Deserialize)]
+struct Input {
+    action: String,
+    #[serde(default)]
+    in_scope: Vec<String>,
+    #[serde(default)]
+    out_of_scope: Vec<String>,
+    #[serde(default)]
+    objective: String,
+    #[serde(default)]
+    lead_id: String,
+    #[serde(default)]
+    asset: String,
+    #[serde(default)]
+    category: String,
+    #[serde(default)]
+    claim: String,
+    #[serde(default)]
+    expected: String,
+    #[serde(default)]
+    steps: Vec<String>,
+    #[serde(default)]
+    tool: String,
+    #[serde(default)]
+    input: Value,
+    #[serde(default)]
+    evidence_id: String,
+    #[serde(default)]
+    supports: bool,
+    #[serde(default)]
+    reason: String,
+    status: Option<InvestigationStatus>,
+    proof: Option<ProofObject>,
+    root: Option<DedupCandidate>,
+    experiment: Option<ExperimentPlan>,
+    attempt: Option<ExperimentAttempt>,
+    #[serde(default)]
+    reviewed_attempts: std::collections::BTreeSet<String>,
+    cause: Option<NegativeCause>,
+    disposition: Option<ReassessmentDisposition>,
+    max_cost: Option<u32>,
+    max_risk: Option<u32>,
+    priority: Option<Priority>,
+    session_guard: Option<runtime::SessionGuard>,
+    outcome: Option<crate::r3v_code_security_core::control_ledger::ControlOutcome>,
+    #[serde(default)]
+    artifact_name: String,
+    #[serde(default)]
+    artifact: Value,
+    finding: Option<crate::r3v_code_security_core::Finding>,
+    edge: Option<crate::r3v_code_security_core::investigation::VerifiedTransition>,
+}
+
+impl InvestigationTool {
+    pub fn for_registry(registry: &Registry) -> Self {
+        Self {
+            tools: Arc::downgrade(&registry.tools),
+            skills: Arc::downgrade(&registry.skills),
+            compaction: Arc::downgrade(&registry.compaction),
+        }
+    }
+
+    fn phase_remaining(
+        &self,
+        guard: &runtime::SessionGuard,
+        ctx: &ToolContext,
+    ) -> Result<std::time::Duration> {
+        let state =
+            runtime::read(&ctx.session_id)?.ok_or_else(|| anyhow::anyhow!("missing engagement"))?;
+        let phase = runtime::hunt_phase(&ctx.session_id)?.phase();
+        let elapsed = state
+            .phase_started_at
+            .map(|at| {
+                chrono::Utc::now()
+                    .signed_duration_since(at)
+                    .num_seconds()
+                    .max(0) as u64
+            })
+            .unwrap_or(u64::MAX);
+        let remaining = phase
+            .time_cap_seconds(guard.time_budget_seconds)
+            .saturating_sub(elapsed);
+        ensure!(
+            remaining > 0,
+            "phase time cap reached; session measurement is invalid"
+        );
+        Ok(std::time::Duration::from_secs(remaining))
+    }
+
+    async fn check_session(
+        &self,
+        guard: &runtime::SessionGuard,
+        ctx: &ToolContext,
+        id: &str,
+        allow_refresh: bool,
+    ) -> Result<()> {
+        guard.validate()?;
+        for pass in 0..2 {
+            let registry = self.registry()?;
+            let mut canary_input = guard.canary.input.clone();
+            canary_input["headers"] = json!(normalized_headers(&canary_input["headers"]));
+            let session = canary_input["session"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned();
+            if let Some(state) = runtime::read(&ctx.session_id)?
+                && let Some(headers) = state.session_headers.get(&session)
+            {
+                let mut merged = normalized_headers(&canary_input["headers"]);
+                for (name, value) in headers {
+                    merged.insert(name.clone(), json!(value));
+                }
+                canary_input["headers"] = json!(merged);
+            }
+            let output = tokio::time::timeout(
+                self.phase_remaining(guard, ctx)?,
+                Box::pin(registry.execute(
+                    "httpflow",
+                    canary_input,
+                    ctx.for_subcall(format!("{id}:canary:{pass}")),
+                )),
+            )
+            .await
+            .map_err(|_| anyhow::anyhow!("phase deadline elapsed during canary"))??;
+            let exchange = crate::r3v_code_security_core::HttpExchange::parse_http_transcript(
+                "httpflow",
+                &guard.canary.input,
+                &output.output,
+            );
+            let expected_identity = guard.provision.identities.iter().find(|identity| {
+                guard.canary.input["session"].as_str() == Some(identity.session_reference.as_str())
+            });
+            if exchange.as_ref().is_some_and(|e| {
+                let identity_matches = e
+                    .response_body
+                    .as_ref()
+                    .and_then(|body| serde_json::from_str::<Value>(body).ok())
+                    .and_then(|body| body.pointer(&guard.identity_pointer).cloned())
+                    .is_some_and(|identity| {
+                        expected_identity.is_some_and(|expected| match &identity {
+                            Value::String(id) => id == &expected.identity_id,
+                            Value::Number(id) => expected
+                                .identity_id
+                                .parse::<serde_json::Number>()
+                                .is_ok_and(|value| *id == value),
+                            _ => false,
+                        })
+                    });
+                identity_matches
+                    && e.status == guard.expected_status
+                    && e.response_body
+                        .as_ref()
+                        .is_some_and(|body| body.contains(&guard.body_contains))
+            }) {
+                return Ok(());
+            }
+            if allow_refresh
+                && pass == 0
+                && let Some(refresh) = &guard.refresh
+            {
+                let mut refresh_input = refresh.input.clone();
+                if let Some(totp) = &guard.totp {
+                    let unix = chrono::Utc::now()
+                        .timestamp()
+                        .try_into()
+                        .map_err(|_| anyhow::anyhow!("clock predates Unix epoch"))?;
+                    let code = totp.code(unix).map_err(anyhow::Error::msg)?;
+                    refresh_input["body"] = json!(
+                        refresh_input["body"]
+                            .as_str()
+                            .unwrap_or("")
+                            .replace("{{TOTP}}", &code)
+                    );
+                }
+                let refreshed = tokio::time::timeout(
+                    self.phase_remaining(guard, ctx)?,
+                    Box::pin(registry.execute(
+                        "httpflow",
+                        refresh_input,
+                        ctx.for_subcall(format!("{id}:refresh")),
+                    )),
+                )
+                .await
+                .map_err(|_| {
+                    anyhow::anyhow!("phase deadline elapsed during refresh; reconcile outcome")
+                })??;
+                if let Some(pointer) = &guard.refresh_token_pointer {
+                    let exchange =
+                        crate::r3v_code_security_core::HttpExchange::parse_http_transcript(
+                            "httpflow",
+                            &refresh.input,
+                            &refreshed.output,
+                        )
+                        .ok_or_else(|| {
+                            anyhow::anyhow!("refresh did not return a typed HTTP exchange")
+                        })?;
+                    ensure!(
+                        (200..300).contains(&exchange.status),
+                        "refresh endpoint rejected login"
+                    );
+                    let body: Value =
+                        serde_json::from_str(exchange.response_body.as_deref().unwrap_or(""))?;
+                    let token = body
+                        .pointer(pointer)
+                        .and_then(Value::as_str)
+                        .filter(|token| !token.is_empty())
+                        .ok_or_else(|| {
+                            anyhow::anyhow!("refresh response has no token at configured pointer")
+                        })?;
+                    let header = guard
+                        .refresh_token_header
+                        .as_deref()
+                        .unwrap_or("authorization")
+                        .to_ascii_lowercase();
+                    let value = format!("{}{token}", guard.refresh_token_prefix);
+                    runtime::update(&ctx.session_id, |state| {
+                        state
+                            .session_headers
+                            .entry(session.clone())
+                            .or_default()
+                            .insert(header, value);
+                        Ok(())
+                    })?;
+                }
+            } else {
+                break;
+            }
+        }
+        anyhow::bail!(
+            "INVALID measurement: session canary failed; reconcile fixtures before probing"
+        )
+    }
+
+    fn registry(&self) -> Result<Registry> {
+        Ok(Registry {
+            tools: self
+                .tools
+                .upgrade()
+                .ok_or_else(|| anyhow::anyhow!("registry closed"))?,
+            skills: self
+                .skills
+                .upgrade()
+                .ok_or_else(|| anyhow::anyhow!("skill registry closed"))?,
+            compaction: self
+                .compaction
+                .upgrade()
+                .ok_or_else(|| anyhow::anyhow!("context manager closed"))?,
+        })
+    }
+}
+
+#[async_trait]
+impl Tool for InvestigationTool {
+    fn name(&self) -> &str {
+        "investigation"
+    }
+    fn description(&self) -> &str {
+        "Shared security engagement state. Start/status, propose hypotheses, plan controlled experiments with attempt ceilings, select next, execute through normal scope/permission/budget gates, attach actual evidence, record attempts, reassess stalled work, check proof, group roots, retest and export. No action grants authorization."
+    }
+    fn parameters_schema(&self) -> Value {
+        json!({"type":"object","required":["action"],"properties":{
+            "intent":super::intent_schema_property(),
+            "action":{"type":"string","enum":["start","status","configure_session","hunt_status","rank","hunt_artifact","hunt_advance","finalize_finding","chain","classify_control","propose","plan","prioritize","next","execute","attach","record_attempt","reassess","resolve_reassessment","transition","verify","group_root","retest","export"]},
+            "finding":{"type":"object","description":"finalize_finding: complete Finding tied to a proof-checked lead; all seven existing validation gates must pass"},
+            "edge":{"type":"object","description":"chain: VerifiedTransition with distinct validated endpoints, independent proof and evidence receipts"},
+            "artifact_name":{"type":"string","description":"hunt_artifact: declared exit artifact for the current phase"},
+            "artifact":{"description":"JSON value or Markdown text for hunt_artifact"},
+            "outcome":{"type":"string","enum":["control_works","control_bypassed","finding","invalid","observation"]},
+            "session_guard":{"type":"object","description":"configure_session: two owned fixtures, read-only httpflow canary with a named owned session, expected_status, body_contains, identity_pointer (JSON pointer for account id), optional httpflow cookie-session refresh. Never use setup/rotate/reset as refresh."},
+            "objective":{"type":"string"},"lead_id":{"type":"string"},"asset":{"type":"string"},
+            "in_scope":{"type":"array","items":{"type":"string"},"description":"Assets to record for this engagement. This never installs or widens scope: it is accepted only when the session already has an operator-installed engagement scope, and the installed policy alone decides what is authorized."},
+            "out_of_scope":{"type":"array","items":{"type":"string"}},
+            "category":{"type":"string"},"claim":{"type":"string"},"expected":{"type":"string"},
+            "steps":{"type":"array","items":{"type":"string"}},"tool":{"type":"string"},"input":{"type":"object"},
+            "evidence_id":{"type":"string","description":"Actual tool-call receipt ID, returned by execute."},
+            "supports":{"type":"boolean"},"reason":{"type":"string"},
+            "status":{"type":"string","enum":["hypothesized","investigating","blocked","rejected","inconclusive","paused","supported"]},
+            "proof":{"type":"object","description":"ProofObject referencing exchanges captured by this engagement; assertions alone cannot pass."},
+            "root":{"type":"object","description":"DedupCandidate; finding_id must be a proof-checked lead ID."},
+            "max_cost":{"type":"integer","minimum":0,"description":"Optional next-selection utility-cost ceiling; does not alter authorization or engagement budgets."},
+            "max_risk":{"type":"integer","minimum":0,"description":"Optional next-selection risk ceiling."},
+            "priority":{"type":"object","description":"Action=prioritize: relative planning estimates only, never evidence confidence or authorization.","required":["information_gain","impact_potential","cost","risk"],"properties":{
+                "information_gain":{"type":"integer","minimum":0,"maximum":10000},"impact_potential":{"type":"integer","minimum":0,"maximum":10000},
+                "cost":{"type":"integer","minimum":0,"maximum":10000},"risk":{"type":"integer","minimum":0,"maximum":10000}
+            }},
+            "experiment":{"type":"object","description":"Optional structured plan on action=plan. Records controls and caps actual planned dispatches before execution; keep expected identical to expected_secure_behavior.","required":["expected_secure_behavior","positive_control","negative_control","success_oracle","reopen_condition","request","attempt_budget"],"properties":{
+                "expected_secure_behavior":{"type":"string"},"positive_control":{"type":"string"},"negative_control":{"type":"string"},"success_oracle":{"type":"string"},"reopen_condition":{"type":"string"},
+                "attempt_budget":{"type":"integer","minimum":1,"maximum":32},
+                "request":{"type":"object","required":["method","workflow_state","dimension"],"properties":{
+                    "method":{"type":"string"},"actor_label":{"type":["string","null"]},"object_owner_label":{"type":["string","null"]},"workflow_state":{"type":"string"},
+                    "dimension":{"type":"string","enum":["identity","ownership","tenant","method","api_version","workflow_state","content_type","cache"]}
+                }}
+            }},
+            "attempt":{"type":"object","description":"Action=record_attempt: interpretation of a completed experiment, not independent proof. Evidence IDs must already be attached from real completed receipts.","required":["id","request_fingerprint","outcome","observation","evidence_ids","at"],"properties":{
+                "id":{"type":"string"},"request_fingerprint":{"type":"string","description":"SHA-256 of the redacted request capture; does not authenticate supplied interpretations."},
+                "outcome":{"type":"string","enum":["supports","contradicts","inconclusive","blocked","paused"]},"observation":{"type":"string"},
+                "evidence_ids":{"type":"array","items":{"type":"string"}},"negative_cause":{"type":["string","null"],"enum":["expected_behavior","control_not_reached","authentication_unavailable","rate_limited","tool_failure","cache_or_routing","other",null]},"at":{"type":"string"}
+            }},
+            "reviewed_attempts":{"type":"array","items":{"type":"string"}},
+            "cause":{"type":"string","enum":["expected_behavior","control_not_reached","authentication_unavailable","rate_limited","tool_failure","cache_or_routing","other"]},
+            "disposition":{"type":"string","enum":["continue","new_experiment","pivot","pause","block","close"]}
+        }})
+    }
+
+    async fn execute(&self, input: Value, ctx: ToolContext) -> Result<ToolOutput> {
+        let _guard = HUNT_POOL
+            .acquire(Some(&ctx.session_id))
+            .await
+            .map_err(anyhow::Error::msg)?;
+        ensure!(
+            input.to_string().len() <= 2 * 1024 * 1024,
+            "investigation input too large"
+        );
+        let params: Input = serde_json::from_value(input)?;
+        if params.action == "start" {
+            ensure!(
+                !params.objective.trim().is_empty(),
+                "start requires objective"
+            );
+            runtime::ensure_started(&ctx.session_id, &params.objective)?;
+            if !params.in_scope.is_empty() || !params.out_of_scope.is_empty() {
+                // `in_scope` is model-supplied tool input. Installing a session
+                // policy from it let the model authorize its own engagement:
+                // `investigation start` with `in_scope: ["0.0.0.0/0"]` turned a
+                // session with no authorization into a fail-closed gate that
+                // permitted every address, and later prompts then reported an
+                // installed scope to the model as fact.
+                //
+                // Scope is installed only by paths that carry the operator's own
+                // instruction (`bugbounty_executor`, which derives it from the
+                // target the user passed on the command line) or by restoring a
+                // previously authorized engagement. Tool arguments may record
+                // what the operator authorized, but can neither create nor
+                // widen a policy, and `out_of_scope` is deliberately *not*
+                // applied as a narrowing filter here: silently subtracting
+                // rules would let the model shrink what the operator granted
+                // and then report the result as the engagement's real boundary.
+                // An authorization decision never originates in model output.
+                let installed = super::scope::session_scope_policy(&ctx.session_id);
+                ensure!(
+                    installed.is_some(),
+                    "no engagement scope is installed for this session, so `in_scope` cannot \
+                     grant one. Scope comes from the operator (for example an explicit \
+                     `r3v_code bugbounty` target) or from a saved engagement. Continue with \
+                     offline analysis, or ask the operator to start an authorized engagement."
+                );
+                // Recording the operator-visible asset list is still useful, and
+                // is checked against the installed policy below rather than
+                // trusted as policy.
+                runtime::update(&ctx.session_id, |state| {
+                    state.research.scope = params.in_scope.clone();
+                    Ok(())
+                })?;
+            }
+        }
+        let policy = super::scope::session_scope_policy(&ctx.session_id).unwrap_or_default();
+        let response = match params.action.as_str() {
+            "start" | "status" | "export" => {
+                let state = runtime::read(&ctx.session_id)?
+                    .ok_or_else(|| anyhow::anyhow!("start an investigation first"))?;
+                if params.action == "export" {
+                    let root = runtime::hunt_directory(&ctx.session_id)?;
+                    state.coverage.write_gaps(&root.join("gaps.md"))?;
+                    crate::r3v_code_security_core::research_session::write_private_atomic(
+                        &root.join("engagement.json"),
+                        &serde_json::to_vec_pretty(&state.summary())?,
+                    )?;
+                }
+                state.summary()
+            }
+            "rank" => {
+                runtime::refresh_hunt_queue(&ctx.session_id, &policy)?;
+                let state = runtime::read(&ctx.session_id)?
+                    .ok_or_else(|| anyhow::anyhow!("missing engagement"))?;
+                json!({"queue":state.active_queue,"attempts":state.dispatch_attempts,"timer":"unchanged"})
+            }
+            "hunt_status" => {
+                let phase = runtime::hunt_phase(&ctx.session_id)?;
+                json!({"phase":phase.phase(),"required_exit_artifacts":phase.phase().artifacts(),"time_cap_seconds":phase.phase().time_cap_seconds(runtime::read(&ctx.session_id)?.and_then(|state| state.session_guard.map(|guard| guard.time_budget_seconds)).unwrap_or(10800))})
+            }
+            "hunt_artifact" => {
+                let phase = runtime::hunt_phase(&ctx.session_id)?;
+                let bytes = if let Some(text) = params.artifact.as_str() {
+                    text.as_bytes().to_vec()
+                } else {
+                    serde_json::to_vec_pretty(&params.artifact)?
+                };
+                phase.write_artifact(&params.artifact_name, &bytes)?;
+                json!({"written":params.artifact_name,"phase":phase.phase()})
+            }
+            "hunt_advance" => {
+                let mut phase = runtime::hunt_phase(&ctx.session_id)?;
+                use crate::r3v_code_security_core::engagement::HuntPhase;
+                let state = runtime::read(&ctx.session_id)?
+                    .ok_or_else(|| anyhow::anyhow!("missing engagement"))?;
+                if phase.phase() == HuntPhase::Provision {
+                    let guard = state.session_guard.as_ref().ok_or_else(|| {
+                        anyhow::anyhow!("configure_session before provisioning exit")
+                    })?;
+                    let probe_id = format!("{}:provision:experiment", ctx.tool_call_id);
+                    runtime::update(&ctx.session_id, |state| {
+                        ensure!(state.in_flight.is_empty(), "experiment in flight");
+                        state.in_flight.insert("provision".into(), probe_id.clone());
+                        Ok(())
+                    })?;
+                    let mut outcome = Ok(());
+                    for (index, identity) in guard.provision.identities.iter().enumerate() {
+                        let fixture = guard.for_session(&identity.session_reference)?;
+                        let fixture_id = format!("{probe_id}:{index}");
+                        runtime::update(&ctx.session_id, |state| {
+                            state
+                                .in_flight
+                                .insert("provision".into(), fixture_id.clone());
+                            Ok(())
+                        })?;
+                        let result = self
+                            .check_session(&fixture, &ctx, &format!("{fixture_id}:before"), true)
+                            .await;
+                        // Every identity has a unique receipt namespace.
+                        if result.is_err() {
+                            outcome = result;
+                            break;
+                        }
+                    }
+                    runtime::update(&ctx.session_id, |state| {
+                        state.in_flight.remove("provision");
+                        Ok(())
+                    })?;
+                    outcome?;
+                    phase.write_artifact("creds.json", &serde_json::to_vec(&guard.provision)?)?;
+                    phase.write_artifact(
+                        "harness-self-test.json",
+                        b"{\"passed\":true,\"source\":\"live owned fixture canaries\"}",
+                    )?;
+                }
+                if phase.phase() == HuntPhase::Map {
+                    let mut endpoints = state.bundles.endpoints.clone();
+                    let mut hosts = state.bundles.hosts.clone();
+                    for asset in state.research.investigation.assets().values() {
+                        endpoints.insert(asset.locator.clone());
+                        if let Ok(url) = url::Url::parse(&asset.locator)
+                            && let Some(host) = url.host_str()
+                        {
+                            hosts.insert(host.to_owned());
+                        }
+                    }
+                    phase.write_artifact("endpoints.json", &serde_json::to_vec(&endpoints)?)?;
+                    phase.write_artifact("hosts.json", &serde_json::to_vec(&hosts)?)?;
+
+                    phase.write_artifact(
+                        "flows.json",
+                        &serde_json::to_vec(&state.bundles.state_bearing_verbs)?,
+                    )?;
+                    let mut audit = state.coverage.clone();
+                    for surface in endpoints.iter().chain(hosts.iter()) {
+                        audit.plan_surface(surface);
+                    }
+                    phase.write_artifact(
+                        "coverage-plan.json",
+                        &serde_json::to_vec(&audit.planned_cells())?,
+                    )?;
+                    phase.write_artifact("gaps.md", audit.to_markdown().as_bytes())?;
+                    runtime::update(&ctx.session_id, |state| {
+                        state.coverage = audit;
+                        Ok(())
+                    })?;
+                }
+                runtime::publish_hunt_phase(&state, &phase, &policy)?;
+                let next = phase.advance().map_err(anyhow::Error::msg)?;
+                runtime::update(&ctx.session_id, |state| {
+                    if next == HuntPhase::Validate {
+                        for id in &state.active_queue {
+                            let lead = &state.research.investigation.leads()[id];
+                            if state.dispatch_attempts.get(id).copied().unwrap_or(0) > 0
+                                && state.controls.should_continue(&lead.asset, &lead.category)
+                            {
+                                state
+                                    .parked
+                                    .entry(id.clone())
+                                    .or_insert_with(chrono::Utc::now);
+                            }
+                        }
+                    }
+                    if next == HuntPhase::Probe {
+                        let queue: Vec<crate::r3v_code_security_core::probe_runtime::ProbeBudget> =
+                            serde_json::from_slice(&std::fs::read(
+                                phase.root().join("hypotheses.json"),
+                            )?)?;
+                        state.active_queue =
+                            queue.into_iter().map(|entry| entry.hypothesis_id).collect();
+                    }
+                    state.phase_started_at = Some(chrono::Utc::now());
+                    Ok(())
+                })?;
+                if matches!(
+                    next,
+                    HuntPhase::Probe | HuntPhase::Validate | HuntPhase::Chain
+                ) {
+                    runtime::refresh_hunt_queue(&ctx.session_id, &policy)?;
+                }
+                json!({"phase":next,"required_exit_artifacts":next.artifacts()})
+            }
+            "configure_session" => runtime::update(&ctx.session_id, |state| {
+                let guard = params
+                    .session_guard
+                    .clone()
+                    .ok_or_else(|| anyhow::anyhow!("session_guard required"))?;
+                guard.validate()?;
+                ensure!(
+                    state.in_flight.is_empty(),
+                    "cannot replace fixtures during an experiment"
+                );
+                if let Some(url) = guard.canary.input["url"].as_str() {
+                    state.coverage.plan_surface(url);
+                }
+                state.session_guard = Some(guard);
+                state.phase_started_at.get_or_insert_with(chrono::Utc::now);
+                Ok(
+                    json!({"session_guard":"configured; actual canaries run before and after dispatch"}),
+                )
+            })?,
+            "chain" => runtime::update(&ctx.session_id, |state| {
+                let edge = params
+                    .edge
+                    .clone()
+                    .ok_or_else(|| anyhow::anyhow!("edge required"))?;
+                let proof = params
+                    .proof
+                    .as_ref()
+                    .ok_or_else(|| anyhow::anyhow!("independent transition proof required"))?;
+                state
+                    .research
+                    .investigation
+                    .verify_chain_transition(edge, proof, &state.exchanges, &policy)
+                    .map_err(anyhow::Error::msg)?;
+                Ok(
+                    json!({"chain":"controlled transition verified; impact interpretation still requires review"}),
+                )
+            })?,
+            "finalize_finding" => runtime::update(&ctx.session_id, |state| {
+                let mut finding = params
+                    .finding
+                    .clone()
+                    .ok_or_else(|| anyhow::anyhow!("finding required"))?;
+                let proof = state
+                    .proofs
+                    .get(&params.lead_id)
+                    .ok_or_else(|| anyhow::anyhow!("proof-checked lead required"))?;
+                let lead = state
+                    .research
+                    .investigation
+                    .leads()
+                    .get(&params.lead_id)
+                    .ok_or_else(|| anyhow::anyhow!("unknown lead"))?;
+                ensure!(
+                    finding.id == lead.id
+                        && finding.endpoint.as_deref() == Some(lead.asset.as_str()),
+                    "finding must identify the proof-checked endpoint and lead"
+                );
+                ensure!(
+                    proof.verify_against(&state.exchanges).verified,
+                    "finding proof no longer matches observed exchanges"
+                );
+                finding.proof = Some(proof.clone());
+                // Record the auth context the proof exchange was actually
+                // performed under, so the stored finding carries it for the
+                // report surfaces (severity preconditions, the adversarial
+                // review in the decision path below).
+                finding.populate_auth_context_from_proof();
+                // The gates, adversarial review, arbitration and severity
+                // assessment run through the one decision path the
+                // Validate and Report phases consume
+                // (`decide_hunt_finding`); this arm used to duplicate
+                // that sequence inline, so a finding finalized here could
+                // pass gates the report phase then failed. The proof and
+                // scope gates live inside that path, and the error
+                // contract is unchanged: a finding whose gates fail still
+                // errors out here.
+                let decision = runtime::decide_hunt_finding(state, &finding, &policy)?;
+                ensure!(
+                    decision.validation.overall_passed,
+                    "finding failed mandatory validation gates: {}",
+                    serde_json::to_string(&decision.validation)?
+                );
+                state.research.findings.retain(|old| old.id != finding.id);
+                state.research.findings.push(finding);
+                Ok(
+                    json!({"validation":decision.validation,"arbitration":decision.arbitration,"severity_assessment":decision.severity_assessment,"report":"requires one independently evidenced impact edge and gap audit"}),
+                )
+            })?,
+            "classify_control" => runtime::update(&ctx.session_id, |state| {
+                let lead = state
+                    .research
+                    .investigation
+                    .leads()
+                    .get(&params.lead_id)
+                    .ok_or_else(|| anyhow::anyhow!("unknown lead"))?;
+                let receipt = state
+                    .calls
+                    .get(&params.evidence_id)
+                    .ok_or_else(|| anyhow::anyhow!("actual experiment receipt required"))?;
+                ensure!(
+                    receipt.finished
+                        && !receipt.failed
+                        && !state.invalid_measurements.contains(&params.evidence_id)
+                        && params
+                            .evidence_id
+                            .ends_with(&format!(":{}:experiment", params.lead_id)),
+                    "only a valid experiment may classify its control"
+                );
+                ensure!(
+                    !params.reason.trim().is_empty(),
+                    "classification reason required"
+                );
+                let outcome = params
+                    .outcome
+                    .ok_or_else(|| anyhow::anyhow!("outcome required"))?;
+                if outcome.is_terminal() || outcome.is_candidate() {
+                    state.parked.remove(&params.lead_id);
+                }
+                state.in_flight.remove(&params.lead_id);
+                if outcome
+                    == crate::r3v_code_security_core::control_ledger::ControlOutcome::Invalid
+                {
+                    state
+                        .parked
+                        .insert(params.lead_id.clone(), chrono::Utc::now());
+                }
+                state
+                    .controls
+                    .classify(&lead.asset, &lead.category, outcome, &params.reason);
+                use crate::r3v_code_security_core::{
+                    AuditCell, CellState,
+                    effort_planner::{ImpactTier, OracleStrength, StateDepth},
+                };
+                state.coverage.ingest_control(
+                    &state.controls,
+                    AuditCell::new(
+                        &lead.asset,
+                        &lead.category,
+                        CellState::Unreached,
+                        ImpactTier::Serious,
+                        StateDepth::Authenticated,
+                        OracleStrength::StateReadback,
+                    ),
+                );
+                Ok(
+                    json!({"control":outcome,"finding":"interpretation only; independent proof and impact gates still required"}),
+                )
+            })?,
+            "propose" => runtime::update(&ctx.session_id, |state| {
+                ensure!(
+                    state.research.investigation.leads().len() < 1000,
+                    "lead limit reached"
+                );
+                ensure!(
+                    matches!(
+                        crate::r3v_code_security_core::scope_gate::decide(&policy, &params.asset),
+                        crate::r3v_code_security_core::ScopeDecision::Allowed { .. }
+                    ),
+                    "asset requires an explicit installed scope rule"
+                );
+                state
+                    .research
+                    .investigation
+                    .discover(&params.asset, "hypothesis");
+                state.coverage.plan_surface(&params.asset);
+                let id = state
+                    .research
+                    .investigation
+                    .propose(&params.asset, &params.category, &params.claim)
+                    .map_err(anyhow::Error::msg)?;
+                Ok(json!({"lead_id":id,"status":"discovered"}))
+            })?,
+            "plan" => runtime::update(&ctx.session_id, |state| {
+                ensure!(
+                    state.session_guard.is_none() || !state.active_queue.contains(&params.lead_id),
+                    "ranked guarded plan is immutable; propose a distinct experiment and re-rank"
+                );
+                ensure!(
+                    !state.in_flight.contains_key(&params.lead_id),
+                    "cannot change an in-flight experiment"
+                );
+                if state
+                    .research
+                    .investigation
+                    .leads()
+                    .get(&params.lead_id)
+                    .is_some_and(|lead| lead.research.plan.is_some())
+                {
+                    let suffix = format!(":{}:experiment", params.lead_id);
+                    ensure!(
+                        !state.calls.keys().any(|id| id.ends_with(&suffix)),
+                        "a dispatched structured experiment is immutable; propose a distinct lead for a changed experiment"
+                    );
+                }
+                ensure!(
+                    !matches!(
+                        params.tool.as_str(),
+                        "investigation" | "batch" | "bg" | "swarm"
+                    ) && !params.tool.is_empty(),
+                    "plan needs one direct tool, not recursive/background orchestration"
+                );
+                if let Some(experiment) = &params.experiment {
+                    ensure!(
+                        params.expected == experiment.expected_secure_behavior,
+                        "structured plan and expected secure behavior must agree"
+                    );
+                    state
+                        .research
+                        .investigation
+                        .set_experiment_plan(&params.lead_id, experiment.clone())
+                        .map_err(anyhow::Error::msg)?;
+                }
+                state
+                    .research
+                    .investigation
+                    .plan(
+                        &params.lead_id,
+                        params.expected.clone(),
+                        params.steps.clone(),
+                        None,
+                        Vec::new(),
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                if state.research.investigation.leads()[&params.lead_id].status
+                    != InvestigationStatus::Hypothesized
+                {
+                    state
+                        .research
+                        .investigation
+                        .transition(
+                            &params.lead_id,
+                            InvestigationStatus::Hypothesized,
+                            "experiment planned",
+                            &policy,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                }
+                state.plans.insert(
+                    params.lead_id.clone(),
+                    PlannedCall {
+                        tool: params.tool.clone(),
+                        input: params.input.clone(),
+                    },
+                );
+                Ok(json!({"lead_id":params.lead_id,"status":"hypothesized"}))
+            })?,
+            "prioritize" => runtime::update(&ctx.session_id, |state| {
+                let p = params
+                    .priority
+                    .as_ref()
+                    .ok_or_else(|| anyhow::anyhow!("prioritize requires priority estimates"))?;
+                ensure!(
+                    [p.information_gain, p.impact_potential, p.cost, p.risk]
+                        .iter()
+                        .all(|value| *value <= 10_000),
+                    "planning estimates exceed 10000 units"
+                );
+                state
+                    .research
+                    .investigation
+                    .prioritize(
+                        &params.lead_id,
+                        p.information_gain,
+                        p.impact_potential,
+                        p.cost,
+                        p.risk,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                Ok(
+                    json!({"lead_id":params.lead_id,"priority":"planning estimates updated; evidence unchanged"}),
+                )
+            })?,
+            "next" => runtime::update(&ctx.session_id, |state| {
+                let lead = state.research.investigation.next_matching(
+                    &policy,
+                    params.max_cost.unwrap_or(u32::MAX),
+                    params.max_risk.unwrap_or(u32::MAX),
+                    |lead| dispatch_readiness(state, lead).is_ok(),
+                );
+                let planning_lead = state.research.investigation.next_matching(
+                    &policy,
+                    params.max_cost.unwrap_or(u32::MAX),
+                    params.max_risk.unwrap_or(u32::MAX),
+                    |lead| !state.plans.contains_key(&lead.id),
+                );
+                let gaps: Vec<_> = state
+                    .research
+                    .investigation
+                    .coverage_gaps()
+                    .into_iter()
+                    .take(3)
+                    .map(|a| a.locator.clone())
+                    .collect();
+                let pending_reassessments = state
+                    .research
+                    .investigation
+                    .leads()
+                    .values()
+                    .filter(|l| l.research.reassessment_pending())
+                    .count();
+                Ok(json!({
+                    "lead": lead,
+                    "planned_call": lead.and_then(|lead| state.plans.get(&lead.id)),
+                    "planning_lead": planning_lead,
+                    "budget_exhausted": state.ledger.exhausted(),
+                    "coverage_gap_samples": gaps,
+                    "pending_reassessments": pending_reassessments,
+                    "interpretation": "lead is dispatch-ready; planning_lead needs a plan. A null lead does not mean complete coverage. If no dispatch-ready lead exists, review gaps, blocked/inconclusive leads, and pending reassessments, then plan, resolve, or pivot."
+                }))
+            })?,
+            "execute" => {
+                let call_suffix = format!(":{}:experiment", params.lead_id);
+                let call_id = format!("{}{call_suffix}", ctx.tool_call_id);
+                let plan = runtime::update(&ctx.session_id, |state| {
+                    ensure!(
+                        !state.in_flight.contains_key(&params.lead_id),
+                        "prior experiment has an indeterminate outcome; reconcile it before another execution"
+                    );
+                    let lead = state
+                        .research
+                        .investigation
+                        .leads()
+                        .get(&params.lead_id)
+                        .ok_or_else(|| anyhow::anyhow!("unknown lead"))?;
+                    dispatch_readiness(state, lead)?;
+                    ensure!(
+                        matches!(
+                            crate::r3v_code_security_core::scope_gate::decide(
+                                &policy,
+                                &lead.asset
+                            ),
+                            crate::r3v_code_security_core::ScopeDecision::Allowed { .. }
+                        ),
+                        "lead is outside the current installed scope"
+                    );
+                    let plan = state
+                        .plans
+                        .get(&params.lead_id)
+                        .cloned()
+                        .ok_or_else(|| anyhow::anyhow!("lead has no planned call"))?;
+                    if state.research.investigation.leads()[&params.lead_id].status
+                        != InvestigationStatus::Investigating
+                    {
+                        state
+                            .research
+                            .investigation
+                            .transition(
+                                &params.lead_id,
+                                InvestigationStatus::Investigating,
+                                "planned experiment dispatched through registry",
+                                &policy,
+                            )
+                            .map_err(anyhow::Error::msg)?;
+                    }
+                    let attempts = state
+                        .dispatch_attempts
+                        .entry(params.lead_id.clone())
+                        .or_default();
+                    *attempts = attempts.saturating_add(1);
+                    if state.research.investigation.leads()[&params.lead_id]
+                        .research
+                        .plan
+                        .as_ref()
+                        .is_some_and(|plan| *attempts >= u32::from(plan.attempt_budget))
+                    {
+                        state
+                            .parked
+                            .insert(params.lead_id.clone(), chrono::Utc::now());
+                    }
+                    state
+                        .in_flight
+                        .insert(params.lead_id.clone(), call_id.clone());
+                    Ok(plan)
+                })?;
+                let state = runtime::read(&ctx.session_id)?
+                    .ok_or_else(|| anyhow::anyhow!("missing engagement"))?;
+                let authenticated = plan
+                    .input
+                    .get("session")
+                    .is_some_and(|session| !session.is_null())
+                    || plan.input.get("actor_a").is_some()
+                    || plan
+                        .input
+                        .get("headers")
+                        .and_then(Value::as_object)
+                        .is_some_and(|headers| {
+                            headers.keys().any(|name| {
+                                name.eq_ignore_ascii_case("authorization")
+                                    || name.eq_ignore_ascii_case("cookie")
+                            })
+                        });
+                let guard = state
+                    .session_guard
+                    .as_ref()
+                    .map(|guard| {
+                        let session = plan.input["session"]
+                            .as_str()
+                            .or_else(|| guard.canary.input["session"].as_str())
+                            .ok_or_else(|| anyhow::anyhow!("owned session required"))?;
+                        guard.for_session(session)
+                    })
+                    .transpose()?;
+                let readiness = async {
+                    if guard.is_some() {
+                        ensure!(plan.tool == "httpflow" && plan.input["action"].as_str().is_none_or(|action| action == "request"), "guarded experiments use one typed HTTP request per hypothesis; compare owned identities with distinct planned calls");
+                        use crate::r3v_code_security_core::engagement::HuntPhase;
+                        let phase = runtime::hunt_phase(&ctx.session_id)?;
+                        ensure!(matches!(phase.phase(), HuntPhase::Probe | HuntPhase::Validate | HuntPhase::Chain), "complete scope, provision, map and rank exit gates before guarded dispatch");
+                        let elapsed = state.phase_started_at.map(|at| chrono::Utc::now().signed_duration_since(at).num_seconds()).unwrap_or(i64::MAX);
+                        ensure!(elapsed >= 0 && elapsed as u64 <= phase.phase().time_cap_seconds(guard.as_ref().map(|guard| guard.time_budget_seconds).unwrap_or(10800)), "probe phase time cap reached; park remaining hypotheses and advance to validation");
+                    }
+                    if authenticated { ensure!(guard.is_some(), "authenticated experiments require configure_session with two owned fixtures and a canary"); }
+                    if let Some(guard) = &guard { self.check_session(guard, &ctx, &format!("{call_id}:before"), true).await?; }
+                    Ok::<(), anyhow::Error>(())
+                }.await;
+                if let Err(error) = readiness {
+                    runtime::update(&ctx.session_id, |state| {
+                        state.in_flight.remove(&params.lead_id);
+                        if guard.is_some() {
+                            state
+                                .parked
+                                .insert(params.lead_id.clone(), chrono::Utc::now());
+                            state.invalid_measurements.insert(call_id.clone());
+                            let lead = &state.research.investigation.leads()[&params.lead_id];
+                            state.controls.classify(&lead.asset, &lead.category, crate::r3v_code_security_core::control_ledger::ControlOutcome::Invalid, "fixture/session precondition failed before probe dispatch");
+                            use crate::r3v_code_security_core::{
+                                AuditCell, CellState,
+                                effort_planner::{ImpactTier, OracleStrength, StateDepth},
+                            };
+                            state.coverage.ingest_control(
+                                &state.controls,
+                                AuditCell::new(
+                                    &lead.asset,
+                                    &lead.category,
+                                    CellState::Invalid,
+                                    ImpactTier::Serious,
+                                    StateDepth::Authenticated,
+                                    OracleStrength::None,
+                                ),
+                            );
+                        }
+                        Ok(())
+                    })?;
+                    return Err(error);
+                }
+                let mut request_input = plan.input.clone();
+                if let Some(guard) = &guard
+                    && authenticated
+                {
+                    let session = guard.canary.input["session"].as_str().unwrap_or_default();
+                    let mut headers = normalized_headers(&guard.canary.input["headers"]);
+                    headers.extend(normalized_headers(&plan.input["headers"]));
+                    if let Some(state) = runtime::read(&ctx.session_id)?
+                        && let Some(fresh) = state.session_headers.get(session)
+                    {
+                        for (name, value) in fresh {
+                            headers.insert(name.clone(), json!(value));
+                        }
+                    }
+                    request_input["headers"] = json!(headers);
+                }
+                let registry = self.registry()?;
+                let execution = Box::pin(registry.execute(
+                    &plan.tool,
+                    request_input.clone(),
+                    ctx.for_subcall(call_id.clone()),
+                ));
+                let mut result = if let Some(guard) = &guard {
+                    let elapsed = state
+                        .phase_started_at
+                        .map(|at| {
+                            chrono::Utc::now()
+                                .signed_duration_since(at)
+                                .num_seconds()
+                                .max(0) as u64
+                        })
+                        .unwrap_or(u64::MAX);
+                    let remaining = runtime::hunt_phase(&ctx.session_id)?
+                        .phase()
+                        .time_cap_seconds(guard.time_budget_seconds)
+                        .saturating_sub(elapsed);
+                    tokio::time::timeout(std::time::Duration::from_secs(remaining), execution).await
+                        .unwrap_or_else(|_| Err(anyhow::anyhow!("phase deadline elapsed; request outcome is indeterminate and must be reconciled")))
+                } else {
+                    execution.await
+                };
+                let exchange = result.as_ref().ok().and_then(|output| {
+                    crate::r3v_code_security_core::HttpExchange::parse_http_transcript(
+                        &plan.tool,
+                        &request_input,
+                        &output.output,
+                    )
+                });
+                let post = if let Some(guard) = &guard {
+                    self.check_session(guard, &ctx, &format!("{call_id}:after"), false)
+                        .await
+                } else {
+                    Ok(())
+                };
+                if post.is_err() {
+                    runtime::update(&ctx.session_id, |state| {
+                        state.invalid_measurements.insert(call_id.clone());
+                        let lead = &state.research.investigation.leads()[&params.lead_id];
+                        state.controls.classify(
+                            &lead.asset,
+                            &lead.category,
+                            crate::r3v_code_security_core::control_ledger::ControlOutcome::Invalid,
+                            "session validation failed; no target conclusion",
+                        );
+                        use crate::r3v_code_security_core::{
+                            AuditCell, CellState,
+                            effort_planner::{ImpactTier, OracleStrength, StateDepth},
+                        };
+                        state.coverage.ingest_control(
+                            &state.controls,
+                            AuditCell::new(
+                                &lead.asset,
+                                &lead.category,
+                                CellState::Invalid,
+                                ImpactTier::Serious,
+                                StateDepth::Authenticated,
+                                OracleStrength::None,
+                            ),
+                        );
+                        Ok(())
+                    })?;
+                    result = Err(anyhow::anyhow!(
+                        "INVALID measurement: session expired or post-probe canary failed; this is not a negative result"
+                    ));
+                } else if let Some(exchange) = exchange {
+                    runtime::update(&ctx.session_id, |state| {
+                        if !state
+                            .exchanges
+                            .iter()
+                            .any(|prior| prior.matches_observed(&exchange))
+                        {
+                            state.exchanges.push(exchange);
+                        }
+                        Ok(())
+                    })?;
+                }
+                runtime::update(&ctx.session_id, |state| {
+                    if state
+                        .calls
+                        .get(&call_id)
+                        .is_none_or(|receipt| receipt.finished)
+                    {
+                        if guard.is_some() && result.is_ok() {
+                            state
+                                .in_flight
+                                .insert(params.lead_id.clone(), format!("review:{call_id}"));
+                        } else {
+                            state.in_flight.remove(&params.lead_id);
+                        }
+                    }
+                    Ok(())
+                })?;
+                match result {
+                    Ok(output) => {
+                        json!({"lead_id":params.lead_id,"evidence_id":call_id,"observation":output.output,"disposition":"uninterpreted; attach evidence only after assessing the controls"})
+                    }
+                    Err(error) => {
+                        runtime::update(&ctx.session_id, |state| {
+                            state.research.investigation.transition(&params.lead_id,InvestigationStatus::Blocked,"planned tool failed; inspect receipt and transcript before retry",&policy).map_err(anyhow::Error::msg)
+                        })?;
+                        return Err(error);
+                    }
+                }
+            }
+            "attach" => runtime::update(&ctx.session_id, |state| {
+                if state.session_guard.is_some() {
+                    ensure!(
+                        params
+                            .evidence_id
+                            .ends_with(&format!(":{}:experiment", params.lead_id)),
+                        "canary/refresh traffic is diagnostic, not experiment evidence"
+                    );
+                }
+                let receipt = state
+                    .calls
+                    .get(&params.evidence_id)
+                    .ok_or_else(|| anyhow::anyhow!("unknown tool receipt"))?;
+                ensure!(
+                    receipt.finished
+                        && !receipt.failed
+                        && !state.invalid_measurements.contains(&params.evidence_id),
+                    "failed or indeterminate work cannot support or disprove a finding"
+                );
+                let artifact_path =
+                    runtime::path(&ctx.session_id)?
+                        .with_extension("")
+                        .join(format!(
+                            "{:x}.receipt.json",
+                            sha2::Sha256::digest(params.evidence_id.as_bytes())
+                        ));
+                crate::storage::write_json_fast(&artifact_path, receipt)?;
+                let artifact_bytes = std::fs::read(&artifact_path)?;
+                state
+                    .research
+                    .investigation
+                    .record_evidence(InvestigationEvidence {
+                        id: params.evidence_id.clone(),
+                        source: receipt.tool.clone(),
+                        artifact: artifact_path.display().to_string(),
+                        sha256: format!("{:x}", sha2::Sha256::digest(&artifact_bytes)),
+                        collected_at: receipt.completed_at.clone().ok_or_else(|| {
+                            anyhow::anyhow!("receipt has no completion timestamp")
+                        })?,
+                        redacted: true,
+                    })
+                    .map_err(anyhow::Error::msg)?;
+                state
+                    .research
+                    .investigation
+                    .attach_evidence(&params.lead_id, &params.evidence_id, params.supports)
+                    .map_err(anyhow::Error::msg)?;
+                Ok(json!({"attached":params.evidence_id,"lead_id":params.lead_id}))
+            })?,
+            "record_attempt" => {
+                runtime::update(&ctx.session_id, |state| {
+                    let attempt = params
+                        .attempt
+                        .clone()
+                        .ok_or_else(|| anyhow::anyhow!("record_attempt requires attempt"))?;
+                    for id in &attempt.evidence_ids {
+                        let receipt = state.calls.get(id).ok_or_else(|| {
+                            anyhow::anyhow!("attempt needs an actual tool receipt")
+                        })?;
+                        ensure!(
+                            receipt.finished
+                                && !receipt.failed
+                                && !state.invalid_measurements.contains(id),
+                            "failed, invalid or indeterminate work cannot be evidential support"
+                        );
+                    }
+                    if state.session_guard.is_some() && matches!(attempt.outcome, crate::r3v_code_security_core::investigation::AttemptOutcome::Inconclusive | crate::r3v_code_security_core::investigation::AttemptOutcome::Blocked | crate::r3v_code_security_core::investigation::AttemptOutcome::Paused) {
+                    state.parked.insert(params.lead_id.clone(), chrono::Utc::now());
+                }
+                    if state
+                        .in_flight
+                        .get(&params.lead_id)
+                        .is_some_and(|id| id.starts_with("review:"))
+                    {
+                        state.in_flight.remove(&params.lead_id);
+                    }
+                    state
+                        .research
+                        .investigation
+                        .record_experiment_attempt(&params.lead_id, attempt)
+                        .map_err(anyhow::Error::msg)?;
+                    Ok(
+                        json!({"lead_id":params.lead_id,"attempt":"interpretation recorded; no finding promotion"}),
+                    )
+                })?
+            }
+            "reassess" => runtime::update(&ctx.session_id, |state| {
+                state
+                    .research
+                    .investigation
+                    .request_reassessment(
+                        &params.lead_id,
+                        params.reviewed_attempts.clone(),
+                        params
+                            .cause
+                            .ok_or_else(|| anyhow::anyhow!("reassess requires cause"))?,
+                        params.reason.clone(),
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                Ok(
+                    json!({"lead_id":params.lead_id,"reassessment":"pending; further dispatch paused"}),
+                )
+            })?,
+            "resolve_reassessment" => runtime::update(&ctx.session_id, |state| {
+                state
+                    .research
+                    .investigation
+                    .resolve_reassessment(
+                        &params.lead_id,
+                        params.disposition.ok_or_else(|| {
+                            anyhow::anyhow!("resolve_reassessment requires disposition")
+                        })?,
+                        params.reason.clone(),
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                Ok(json!({"lead_id":params.lead_id,"disposition":params.disposition}))
+            })?,
+            "transition" => runtime::update(&ctx.session_id, |state| {
+                state
+                    .research
+                    .investigation
+                    .transition(
+                        &params.lead_id,
+                        params
+                            .status
+                            .ok_or_else(|| anyhow::anyhow!("transition requires status"))?,
+                        &params.reason,
+                        &policy,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                Ok(json!({"lead_id":params.lead_id,"status":params.status}))
+            })?,
+            "verify" => runtime::update(&ctx.session_id, |state| {
+                ensure!(
+                    !state
+                        .research
+                        .investigation
+                        .leads()
+                        .get(&params.lead_id)
+                        .ok_or_else(|| anyhow::anyhow!("unknown lead"))?
+                        .supporting
+                        .iter()
+                        .any(|id| state.invalid_measurements.contains(id)),
+                    "invalid session measurements cannot validate a finding"
+                );
+                let proof = params
+                    .proof
+                    .as_ref()
+                    .ok_or_else(|| anyhow::anyhow!("verify requires proof"))?;
+                state
+                    .research
+                    .investigation
+                    .validate(&params.lead_id, proof, &state.exchanges, &policy)
+                    .map_err(anyhow::Error::msg)?;
+                state.proofs.insert(params.lead_id.clone(), proof.clone());
+                Ok(
+                    json!({"lead_id":params.lead_id,"proof_gate":"passed","impact":"requires independent review"}),
+                )
+            })?,
+            "group_root" => runtime::update(&ctx.session_id, |state| {
+                state.record_root(
+                    params
+                        .root
+                        .clone()
+                        .ok_or_else(|| anyhow::anyhow!("group_root requires root"))?,
+                )?;
+                Ok(json!({"groups":state.dedup.groups()}))
+            })?,
+            "retest" => runtime::update(&ctx.session_id, |state| {
+                ensure!(
+                    state.proofs.contains_key(&params.lead_id),
+                    "retest requires a prior proof-checked experiment"
+                );
+                let receipt = state
+                    .calls
+                    .get(&params.evidence_id)
+                    .ok_or_else(|| anyhow::anyhow!("retest requires fresh tool evidence"))?;
+                ensure!(
+                    receipt.finished
+                        && !receipt.failed
+                        && !state.invalid_measurements.contains(&params.evidence_id)
+                        && !params.reason.trim().is_empty(),
+                    "retest requires a completed observation and deployment/control interpretation"
+                );
+                ensure!(
+                    !state.research.investigation.leads()[&params.lead_id]
+                        .supporting
+                        .contains(&params.evidence_id),
+                    "original proof evidence is not a fix retest"
+                );
+                state.retests.insert(
+                    params.lead_id.clone(),
+                    format!(
+                        "Observed, not independently verified: {} ({})",
+                        params.reason, params.evidence_id
+                    ),
+                );
+                Ok(
+                    json!({"lead_id":params.lead_id,"retest":"new observation recorded; no automatic fixed verdict"}),
+                )
+            })?,
+            _ => anyhow::bail!("unknown investigation action"),
+        };
+        Ok(ToolOutput::new(serde_json::to_string(&response)?))
+    }
+}

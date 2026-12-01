@@ -13,23 +13,23 @@
     download SignedArtifact), so it needs no GitHub connector and works against
     the self-signed test certificate and the production certificate alike.
 
-    The archive is the same dist/alphacode-windows-x86_64.zip the release emits;
+    The archive is the same dist/r3v_code-windows-x86_64.zip the release emits;
     scripts/signpath/artifact-configuration.xml tells SignPath to sign both
-    alphacode.exe and AlphaCode.Desktop.exe inside it.
+    r3v_code.exe and R3v-code.Desktop.exe inside it.
 
 .PARAMETER ArtifactPath
-    Path to the unsigned release ZIP (must contain alphacode.exe and
-    AlphaCode.Desktop.exe at the root).
+    Path to the unsigned release ZIP (must contain r3v_code.exe and
+    R3v-code.Desktop.exe at the root).
 
 .PARAMETER OutputPath
     Where to write the signed ZIP. Default: <ArtifactPath without .zip>-signed.zip
 
 .PARAMETER OrganizationId
     SignPath organization ID. Defaults to $env:SIGNPATH_ORGANIZATION_ID.
-    The AlphaCode organization ID is f351ad44-52ab-4630-9179-ad04db6dd730.
+    The R3v-code organization ID is f351ad44-52ab-4630-9179-ad04db6dd730.
 
 .PARAMETER ProjectSlug
-    SignPath project slug. Defaults to $env:SIGNPATH_PROJECT_SLUG (alphacode).
+    SignPath project slug. Defaults to $env:SIGNPATH_PROJECT_SLUG (r3v_code).
 
 .PARAMETER SigningPolicySlug
     Signing policy slug. Defaults to $env:SIGNPATH_SIGNING_POLICY_SLUG.
@@ -47,7 +47,7 @@
 
 .EXAMPLE
     $env:SIGNPATH_API_TOKEN = '...'
-    ./scripts/signpath/submit-signing-request.ps1 -ArtifactPath dist/alphacode-windows-x86_64.zip
+    ./scripts/signpath/submit-signing-request.ps1 -ArtifactPath dist/r3v_code-windows-x86_64.zip
 #>
 [CmdletBinding()]
 param(
@@ -58,7 +58,7 @@ param(
 
     [string]$OrganizationId = $env:SIGNPATH_ORGANIZATION_ID,
 
-    [string]$ProjectSlug = $(if ($env:SIGNPATH_PROJECT_SLUG) { $env:SIGNPATH_PROJECT_SLUG } else { 'alphacode' }),
+    [string]$ProjectSlug = $(if ($env:SIGNPATH_PROJECT_SLUG) { $env:SIGNPATH_PROJECT_SLUG } else { 'r3v_code' }),
 
     [string]$SigningPolicySlug = $(if ($env:SIGNPATH_SIGNING_POLICY_SLUG) { $env:SIGNPATH_SIGNING_POLICY_SLUG } else { 'test-signing' }),
 
@@ -114,7 +114,7 @@ try {
     if ($ArtifactConfigurationSlug) {
         $form.Add([System.Net.Http.StringContent]::new($ArtifactConfigurationSlug), 'artifactConfigurationSlug')
     }
-    $form.Add([System.Net.Http.StringContent]::new("AlphaCode $(Split-Path $artifact.Path -Leaf)"), 'description')
+    $form.Add([System.Net.Http.StringContent]::new("R3v-code $(Split-Path $artifact.Path -Leaf)"), 'description')
     $stream = [System.IO.File]::OpenRead($artifact.Path)
     $fileContent = [System.Net.Http.StreamContent]::new($stream)
     $fileContent.Headers.ContentType = [System.Net.Http.Headers.MediaTypeHeaderValue]::Parse('application/zip')
@@ -157,10 +157,10 @@ try {
     Invoke-WebRequest -Method Get -Uri "$base/SigningRequests/$signingRequestId/SignedArtifact" -Headers $headers -OutFile $OutputPath
 
     Write-Host "==> verifying signatures"
-    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("alphacode-signed-" + [guid]::NewGuid())
+    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("r3v_code-signed-" + [guid]::NewGuid())
     Expand-Archive -LiteralPath $OutputPath -DestinationPath $tmp -Force
     $ok = $true
-    foreach ($name in @('alphacode.exe', 'AlphaCode.Desktop.exe')) {
+    foreach ($name in @('r3v_code.exe', 'R3v-code.Desktop.exe')) {
         $path = Join-Path $tmp $name
         if (-not (Test-Path -LiteralPath $path)) { throw "signed archive is missing $name" }
         $sig = Get-AuthenticodeSignature -LiteralPath $path

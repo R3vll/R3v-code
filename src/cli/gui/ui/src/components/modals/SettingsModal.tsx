@@ -1052,7 +1052,7 @@ export function SettingsModal({ onClose, initialSection, onSelectWorkspace, work
                       {isAr ? 'إعدادات المحرك وتشكيل العربية (/config)' : 'Engine Configuration & Arabic Shaping (/config)'}
                     </h3>
                     <p className="text-xs text-[var(--ac-text-muted)] mt-0.5">
-                      {isAr ? 'حفظ التفضيلات مباشرة في ملف إعدادات AlphaCode' : 'Inspect and persist live CLI/Engine preferences'}
+                      {isAr ? 'حفظ التفضيلات مباشرة في ملف إعدادات R3v-code' : 'Inspect and persist live CLI/Engine preferences'}
                     </p>
                   </div>
                   {configMsg && (

@@ -1,7 +1,7 @@
 //! Exercise the production (non-cfg(test)) style library in fresh processes.
 //! Preferences are cached at startup, so changing the parent environment or
 //! sharing a process between cases would not test the actual startup contract.
-use alphacode::alphacode_tui_style::color::{
+use r3v_code::r3v_code_tui_style::color::{
     ColorCapability, color_capability, no_color_enabled, reduced_motion_requested, rgb,
 };
 use ratatui::style::Color;
@@ -29,8 +29,8 @@ fn production_render_preferences_respect_accessibility_and_terminal_capabilities
         child.args(["--ignored", "--exact", "render_preferences_child"]);
         for key in [
             "NO_COLOR",
-            "ALPHACODE_NO_COLOR",
-            "ALPHACODE_REDUCED_MOTION",
+            "R3V_CODE_NO_COLOR",
+            "R3V_CODE_REDUCED_MOTION",
             "TERM_PROGRAM",
             "GHOSTTY_RESOURCES_DIR",
             "GHOSTTY_BIN_DIR",
@@ -41,8 +41,8 @@ fn production_render_preferences_respect_accessibility_and_terminal_capabilities
         }
         for (key, value) in [
             ("NO_COLOR", no_color),
-            ("ALPHACODE_NO_COLOR", app_no_color),
-            ("ALPHACODE_REDUCED_MOTION", reduced),
+            ("R3V_CODE_NO_COLOR", app_no_color),
+            ("R3V_CODE_REDUCED_MOTION", reduced),
         ] {
             if let Some(value) = value {
                 child.env(key, value);
@@ -51,9 +51,9 @@ fn production_render_preferences_respect_accessibility_and_terminal_capabilities
         let output = child
             .env("COLORTERM", colorterm)
             .env("TERM", "xterm-256color")
-            .env("ALPHACODE_GLYPH_SAFE_MODE", "off")
+            .env("R3V_CODE_GLYPH_SAFE_MODE", "off")
             .env(
-                "ALPHACODE_RENDER_PROBE",
+                "R3V_CODE_RENDER_PROBE",
                 format!("{mono},{motion},{truecolor}"),
             )
             .output()
@@ -70,7 +70,7 @@ fn production_render_preferences_respect_accessibility_and_terminal_capabilities
 #[test]
 #[ignore = "subprocess helper invoked with explicit preferences by the parent test"]
 fn render_preferences_child() {
-    let expected = std::env::var("ALPHACODE_RENDER_PROBE").expect("run through parent test");
+    let expected = std::env::var("R3V_CODE_RENDER_PROBE").expect("run through parent test");
     let expected: Vec<_> = expected
         .split(',')
         .map(|v| v.parse::<bool>().unwrap())

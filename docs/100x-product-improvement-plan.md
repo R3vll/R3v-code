@@ -1,4 +1,4 @@
-# AlphaCode 100× Product and Engineering Plan
+# R3v-code 100× Product and Engineering Plan
 
 **Status:** Active execution plan  
 **Date:** 2026-09-25  
@@ -25,7 +25,7 @@ Every proposal must improve at least one measurable outcome without materially h
 | Dimension | User-visible outcome | Release gate |
 | --- | --- | --- |
 | Reliability | Sessions survive crashes, disconnects, provider failures, and malformed events | Crash-free sessions ≥ 99.95%; no process-fatal background task |
-| Recovery | A dropped server reconnects without restarting AlphaCode | ≥ 99% reconnect success within 30 seconds under fault injection |
+| Recovery | A dropped server reconnects without restarting R3v-code | ≥ 99% reconnect success within 30 seconds under fault injection |
 | Speed | Useful work begins quickly and independent work runs concurrently | p95 local time-to-first-progress ≤ 2 s; independent read-only tool phase ≥ 2× faster |
 | Accuracy | The agent verifies its changes and avoids repeating ineffective actions | ≥ 95% completed tasks include concrete verification evidence |
 | Efficiency | No duplicate side effects and bounded memory/context growth | Duplicate side effects = 0; RSS and history growth bounded in soak tests |
@@ -563,7 +563,7 @@ The next changes should be made in this order:
 
 ## 16. Final definition of “100×”
 
-AlphaCode has achieved the 100× goal when a representative user can:
+R3v-code has achieved the 100× goal when a representative user can:
 
 - Start and receive useful progress almost immediately.
 - Complete read-heavy coding tasks several times faster.

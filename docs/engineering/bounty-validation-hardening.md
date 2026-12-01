@@ -52,7 +52,7 @@ under equal models, budgets and tool versions, including blocked and failed runs
 | Removed tenant member still receives a private owned realtime event | Investigate documented revocation semantics and reproduce bounded exposure |
 | Scanner fails or tokens expire | Blocked coverage; diagnose before interpreting target behavior |
 
-The PowerShell installer completion section now places `alphacode` first, then
+The PowerShell installer completion section now places `r3v_code` first, then
 login and doctor as secondary commands, with a compact colored heading and a
 short terminal restart hint. The existing installer behavior tests exercise
 PATH and download safeguards without performing an install.

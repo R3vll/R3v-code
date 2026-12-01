@@ -14,7 +14,7 @@ The root-cause count deduplicates opposite-direction manifestations.
 From PowerShell, a bounded run using an explicitly selected executable is:
 
 ```powershell
-$bountyCommand = ConvertTo-Json -Compress -InputObject @('C:\path\to\alphacode.exe', 'run', '{prompt}')
+$bountyCommand = ConvertTo-Json -Compress -InputObject @('C:\path\to\r3v_code.exe', 'run', '{prompt}')
 python scripts/bounty_eval.py --command-json $bountyCommand --output "$env:TEMP\bounty-smoke-unique.json" --label 'revision/model/configuration' --timeout 180 --request-budget 100
 ```
 

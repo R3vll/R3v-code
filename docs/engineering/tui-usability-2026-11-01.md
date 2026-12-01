@@ -23,7 +23,7 @@ CLI boxes use a single width budget for title, corners, body padding and bottom 
 
 ## Review and limits
 
-The render regression matrix covers 12×5, 40×10, 80×24, 120×32 and 200×45 cells across idle, long Unicode draft, streaming, shell and command states. It checks both the isolated composer and the complete page. Optional `ALPHACODE_UI_REVIEW_DIR` exports actual TestBackend cells and styles as JSON for visual inspection; ordinary test runs write no review files.
+The render regression matrix covers 12×5, 40×10, 80×24, 120×32 and 200×45 cells across idle, long Unicode draft, streaming, shell and command states. It checks both the isolated composer and the complete page. Optional `R3V_CODE_UI_REVIEW_DIR` exports actual TestBackend cells and styles as JSON for visual inspection; ordinary test runs write no review files.
 
 Headless rendering verifies geometry and text order, not terminal-emulator shaping, font coverage, screen-reader behavior, remote-network recovery or a live provider. Arabic remains in logical input order; its visual shaping depends on the terminal. These changes do not claim exhaustive UX coverage across all terminals.
 

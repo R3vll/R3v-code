@@ -225,7 +225,7 @@ export function HeaderBar({
             color: 'var(--ac-gold)',
           }}
           className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold transition-all border shrink-0 cursor-pointer hover:brightness-110 shadow-sm"
-          title={isAr ? 'تصفح أدوات ومهارات AlphaCode (Ctrl+T)' : 'Browse AlphaCode Tools & Skills (Ctrl+T)'}
+          title={isAr ? 'تصفح أدوات ومهارات R3v-code (Ctrl+T)' : 'Browse R3v-code Tools & Skills (Ctrl+T)'}
         >
           <Wrench size={13} style={{ color: 'var(--ac-gold)' }} />
           <span className="hidden lg:inline">{isAr ? 'كتالوج الأدوات' : 'Tools'}</span>

@@ -1,6 +1,6 @@
 //! Rendering for every mode.
 //!
-//! Two audiences read these renderings: humans and the alphacode session
+//! Two audiences read these renderings: humans and the r3v_code session
 //! harness. The harness parses trace output to learn which files, symbols, and
 //! regions a search exposed, so the shapes below are part of the contract:
 //!

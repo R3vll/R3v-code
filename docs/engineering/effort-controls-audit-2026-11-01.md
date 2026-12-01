@@ -24,4 +24,4 @@ Regression tests cover unknown/default stepping, boundaries, incomplete and unor
 - The initial-attach/session-switch effort regression also passed independently before the full final run.
 - git diff --check: passed.
 
-Builds used VS 2022 MSVC and CARGO_TARGET_DIR=C:\Users\or0to\AppData\Local\Temp\alphacode-target, outside OneDrive. The test process used CARGO_PROFILE_TEST_OPT_LEVEL=0 to shorten first-party test compilation; Cargo.toml release/development settings were not changed by this pass. TERM=xterm-256color was set and NO_COLOR was absent in the verification process. No live-provider quality/latency benchmark or terminal-emulator shaping test was performed.
+Builds used VS 2022 MSVC and CARGO_TARGET_DIR=C:\Users\or0to\AppData\Local\Temp\r3v_code-target, outside OneDrive. The test process used CARGO_PROFILE_TEST_OPT_LEVEL=0 to shorten first-party test compilation; Cargo.toml release/development settings were not changed by this pass. TERM=xterm-256color was set and NO_COLOR was absent in the verification process. No live-provider quality/latency benchmark or terminal-emulator shaping test was performed.

@@ -157,7 +157,7 @@ pub fn extract_structure(text: &str, path: &Path) -> Vec<StructureItem> {
 }
 
 /// Normalize a label so rendered item and region headers stay parseable by the
-/// alphacode session harness, which splits headers on ` @ `.
+/// r3v_code session harness, which splits headers on ` @ `.
 pub fn safe_label(raw: &str) -> String {
     let mut out = String::new();
     let mut pending_space = false;

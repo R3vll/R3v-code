@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 780" width="1200" height="780" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,Helvetica,Arial,sans-serif" role="img" aria-labelledby="t d" xmlns:c2pa="http://c2pa.org/manifest">
-<title id="t">How AlphaCode turns a goal into a verified result</title>
-<desc id="d">Animated diagram of AlphaCode's agent loop. A goal enters on the left and passes through nine numbered steps: goal, context, plan, reason, safety check, act, observe, verify, report. If verification fails the loop returns to the reason step. Below the loop, the Rust agent core sits at the center. On its left are the systems that tell it what it knows: system prompt, project analyzer, code search, and sessions with memory. On its right are the systems that let it act: model router, tools, swarm, and the safety harness.</desc>
+<title id="t">How R3v-code turns a goal into a verified result</title>
+<desc id="d">Animated diagram of R3v-code's agent loop. A goal enters on the left and passes through nine numbered steps: goal, context, plan, reason, safety check, act, observe, verify, report. If verification fails the loop returns to the reason step. Below the loop, the Rust agent core sits at the center. On its left are the systems that tell it what it knows: system prompt, project analyzer, code search, and sessions with memory. On its right are the systems that let it act: model router, tools, swarm, and the safety harness.</desc>
 <defs>
   <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#fff" fill-opacity=".07"/></pattern>
   <radialGradient id="bg" cx="50%" cy="38%" r="80%"><stop offset="0" stop-color="#17143A"/><stop offset="1" stop-color="#090A16"/></radialGradient>
@@ -46,7 +46,7 @@
 <circle cx="1126" cy="531" r="1.1" fill="#FFF1C7" opacity=".3"><animate attributeName="opacity" values=".2;1;.2" dur="5s" begin="-26.4s" repeatCount="indefinite" /></circle>
 <rect x="1" y="1" width="1198" height="778" rx="27" fill="none" stroke="#fff" stroke-opacity=".10" stroke-width="2"/>
 <text x="44" y="58" font-size="31" font-weight="800" letter-spacing="-.4" fill="url(#title)">How a goal becomes a verified result</text>
-<text x="44" y="85" font-size="15" fill="#A9A6C9">AlphaCode’s agent loop: understand, plan, act, check, and only then report.</text>
+<text x="44" y="85" font-size="15" fill="#A9A6C9">R3v-code’s agent loop: understand, plan, act, check, and only then report.</text>
 <rect x="1002" y="34" width="154" height="34" rx="17" fill="#fff" fill-opacity=".06" stroke="#fff" stroke-opacity=".14"/>
 <circle cx="1024" cy="51" r="5" fill="#5FE3A1"><animate attributeName="opacity" values="1;.25;1" dur="1.8s" begin="0s" repeatCount="indefinite" /></circle>
 <text x="1040" y="56" font-size="14" font-weight="600" fill="#F3F1FF">Loop running</text>

@@ -12,7 +12,7 @@ parse error, so `cargo test --lib` could not compile on any platform:
 
 ```
 error: unexpected closing delimiter: `}`
-  --> src/alphacode_tui/tui/app/tests/state_model_poke_03.rs:949:1
+  --> src/r3v_code_tui/tui/app/tests/state_model_poke_03.rs:949:1
 ```
 
 Consequences observed on CI runs `44094511225` / `44094510987`:
@@ -46,7 +46,7 @@ to any concurrently running subscriber — in practice the Cerebras paste-key
 test, which asserts "no late failed login event after successful auth".
 
 Fixed by holding `Bus::test_bus_lock()` for that test body, taken after
-`ensure_test_alphacode_home_if_unset()` so the established env-then-bus lock
+`ensure_test_r3v_code_home_if_unset()` so the established env-then-bus lock
 order is preserved (the env helper uses a bounded try-lock, so neither order
 can block forever).
 

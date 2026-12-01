@@ -6,7 +6,7 @@ Status values: `IMPLEMENTED`, `TESTED`, `VERIFIED`. Nothing here is marked
 ## Scope of this tranche
 
 This tranche addresses defects found by inspecting the single centralized gate
-that every tool call passes through (`alphacode_app_core::tool::Registry::execute`
+that every tool call passes through (`r3v_code_app_core::tool::Registry::execute`
 → `tool::scope::enforce_call`). It does not attempt the full architecture,
 TUI, or research-methodology program; see "Remaining work" for the honest
 boundary.
@@ -23,7 +23,7 @@ centralization rationale in the module header ("the thirty-first tool is the one
 that forgets") was defeated by the one tool that can invoke all of them.
 
 Correction: `scope::shell_network_targets` splits a command with the existing
-`alphacode_command_risk::split_segments` tokenizer, identifies segments whose
+`r3v_code_command_risk::split_segments` tokenizer, identifies segments whose
 program is in `SHELL_NETWORK_PROGRAMS`, and extracts destination operands.
 Value-taking flags (`-H`, `-o`, `-d`, `--wordlist`, ...) are consumed as data so
 headers, bodies and output paths are not mistaken for hosts. `-l`/`--list` names
@@ -76,7 +76,7 @@ the enforced behaviour instead of the intended one.
 | Check | Command | Result |
 |---|---|---|
 | Baseline before edits | `cargo fmt --all -- --check`; `cargo check --workspace --tests` | passed |
-| Scope regression suite | `cargo test --lib alphacode_app_core::tool::scope::` | 29 passed, 0 failed |
+| Scope regression suite | `cargo test --lib r3v_code_app_core::tool::scope::` | 29 passed, 0 failed |
 | Formatting | `cargo fmt --all -- --check` | clean |
 | Strict lints | `cargo clippy --lib -- -D warnings` | clean (after fixing the `out_of_scope` dead-field finding) |
 
@@ -126,7 +126,7 @@ permit is released during the wait, so the delta is zero by construction).
 - Persisted engagement scope has no provenance field, so an operator-granted and
   a (legacy) model-derived policy are indistinguishable on restore. Adding
   `policy_source` requires updating an untracked in-flight file
-  (`alphacode_tui/tui/app/commands_security.rs`) owned by another session; it was
+  (`r3v_code_tui/tui/app/commands_security.rs`) owned by another session; it was
   deliberately deferred rather than breaking that work.
 - The `from_lists(..., 1)` four-argument call in `httpflow` tests and the
   six-argument calls elsewhere disagree in arity with the current signature in
@@ -136,7 +136,7 @@ permit is released during the wait, so the delta is zero by construction).
 ## Concurrent-worktree note
 
 This checkout is shared: while this tranche ran, another session added
-`src/alphacode_tui/tui/app/commands_security.rs` and edited `prompting.rs`,
+`src/r3v_code_tui/tui/app/commands_security.rs` and edited `prompting.rs`,
 `app.rs`, `commands_dispatch.rs`, `input_help.rs`,
 `state_ui_input_helpers.rs` and a bundled `SKILL.md`. A build failure
 ("file not found for module `commands_security`") was caused by that file

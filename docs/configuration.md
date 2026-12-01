@@ -1,8 +1,8 @@
 # Configuration
 
 Alphacode stores durable data outside the project. On Linux and macOS the
-default root is `~/.alphacode/`. On Windows it is `%USERPROFILE%/.alphacode/`.
-Set `ALPHACODE_HOME` to override this root on any platform. The root contains
+default root is `~/.r3v_code/`. On Windows it is `%USERPROFILE%/.r3v_code/`.
+Set `R3V_CODE_HOME` to override this root on any platform. The root contains
 `config.toml`, `sessions/`, and `logs/`. Runtime sockets can use a separate root.
 
 ## Top-level config file
@@ -10,7 +10,7 @@ Set `ALPHACODE_HOME` to override this root on any platform. The root contains
 [config.example.toml](../config.example.toml) contains a minimal configuration.
 
 The main config lives at `config.toml` inside the config directory. It is
-created the first time you run `alphacode login`. The schema is intentionally
+created the first time you run `r3v_code login`. The schema is intentionally
 flat and self-documenting:
 
 ```toml
@@ -28,11 +28,11 @@ reasoning_effort = "low"
 
 [providers.openai]
 kind = "openai"
-api_key = "env:ALPHACODE_OPENAI_API_KEY"
+api_key = "env:R3V_CODE_OPENAI_API_KEY"
 
 [providers.anthropic]
 kind = "anthropic"
-api_key = "env:ALPHACODE_ANTHROPIC_API_KEY"
+api_key = "env:R3V_CODE_ANTHROPIC_API_KEY"
 ```
 
 `api_key = "env:..."` is the recommended form: the key is read from the named
@@ -42,14 +42,14 @@ environment variable at use time, never persisted to disk.
 
 | Variable | Purpose |
 | --- | --- |
-| `ALPHACODE_OPENAI_API_KEY` | OpenAI API key |
-| `ALPHACODE_ANTHROPIC_API_KEY` | Anthropic API key |
-| `ALPHACODE_GEMINI_API_KEY` | Google Gemini API key |
-| `ALPHACODE_BEDROCK_*` | AWS Bedrock credentials (when `--features bedrock`) |
-| `ALPHACODE_NO_TELEMETRY=1` | Force telemetry off regardless of config |
-| `ALPHACODE_ROUNDED_PILLS=on\|off` | Override the rounded-pill glyph detector |
-| `ALPHACODE_SCRATCH_DIR` | Where scratch / venv / worktree files go (defaults to a per-user dir) |
-| `ALPHACODE_PURGE=1` | Used by the uninstall script to also remove config + sessions |
+| `R3V_CODE_OPENAI_API_KEY` | OpenAI API key |
+| `R3V_CODE_ANTHROPIC_API_KEY` | Anthropic API key |
+| `R3V_CODE_GEMINI_API_KEY` | Google Gemini API key |
+| `R3V_CODE_BEDROCK_*` | AWS Bedrock credentials (when `--features bedrock`) |
+| `R3V_CODE_NO_TELEMETRY=1` | Force telemetry off regardless of config |
+| `R3V_CODE_ROUNDED_PILLS=on\|off` | Override the rounded-pill glyph detector |
+| `R3V_CODE_SCRATCH_DIR` | Where scratch / venv / worktree files go (defaults to a per-user dir) |
+| `R3V_CODE_PURGE=1` | Used by the uninstall script to also remove config + sessions |
 
 ## Per-project overrides
 
@@ -64,7 +64,7 @@ Prepend `@/path/to/file.md` to reference additional files.
 Every message, every tool call, every checkpoint is persisted to disk
 synchronously as it happens. Killing Alphacode with `Ctrl+C`, dropping your
 SSH connection, or a kernel panic all leave the session in a `Crashed`
-state — never a corrupted one. Resume with `alphacode --resume`.
+state — never a corrupted one. Resume with `r3v_code --resume`.
 
 ## Resetting
 

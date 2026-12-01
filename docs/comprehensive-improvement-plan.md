@@ -1,4 +1,4 @@
-# AlphaCode Comprehensive Improvement Plan
+# R3v-code Comprehensive Improvement Plan
 
 **Status:** In progress; see `docs/engineering/improvement-backlog.md` for open gates
 **Date:** 2026-10-29
@@ -116,7 +116,7 @@ Track generation, attempt count, backoff, last error, last good frame.
 > recorded gate must be executed before release.
 
 ### Current state
-- Brand module `src/alphacode_brand.rs` already centralizes `WORDMARK_BLOCK`, `WORDMARK_COMPACT`, `WORDMARK_MONOSPACE`, `WORDMARK_MINIMAL`, `WORDMARK_LADDER`, `wordmark_for`, `compact_wordmark_for`.
+- Brand module `src/r3v_code_brand.rs` already centralizes `WORDMARK_BLOCK`, `WORDMARK_COMPACT`, `WORDMARK_MONOSPACE`, `WORDMARK_MINIMAL`, `WORDMARK_LADDER`, `wordmark_for`, `compact_wordmark_for`.
 - Tests assert row widths, tier ordering, no raw `\u` escapes.
 - `SplashScreen::wordmark_art` reads shared ladder.
 

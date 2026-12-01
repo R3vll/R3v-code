@@ -1,15 +1,15 @@
 #!/usr/bin/env pwsh
-# install.ps1 -- PowerShell installer for AlphaCode (Windows)
+# install.ps1 -- PowerShell installer for R3v-code (Windows)
 #
 # QUICK INSTALL (default settings):
-#   irm https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.ps1 | iex
 #
 # INSTALL WITH OPTIONS
 #   `iex` cannot take parameters, so either load the script as a script block:
 #
-#     $i = [scriptblock]::Create((irm https://raw.githubusercontent.com/dragonked2/alphacode/main/scripts/install.ps1))
+#     $i = [scriptblock]::Create((irm https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.ps1))
 #     & $i -Version v1.0.0
-#     & $i -Prefix "$env:LOCALAPPDATA\Programs\alphacode"
+#     & $i -Prefix "$env:LOCALAPPDATA\Programs\r3v_code"
 #     & $i -FromSource                 # skip the release, build locally
 #     & $i -FromSource -SourceRef main # build a specific branch/tag
 #     & $i -NoPath                     # do not touch PATH
@@ -18,35 +18,35 @@
 #
 #   ...or use environment variables, which work with the plain one-liner:
 #
-#     $env:ALPHACODE_VERSION = 'v1.0.0'; irm <url> | iex
+#     $env:R3V_CODE_VERSION = 'v1.0.0'; irm <url> | iex
 #
-#   Variables: ALPHACODE_VERSION, ALPHACODE_REPO, ALPHACODE_PREFIX,
-#   Review-28 (supply-chain pinning): ALPHACODE_VERSION defaults to the
+#   Variables: R3V_CODE_VERSION, R3V_CODE_REPO, R3V_CODE_PREFIX,
+#   Review-28 (supply-chain pinning): R3V_CODE_VERSION defaults to the
 #   floating 'latest' tag because this script is fetched from the moving
 #   main branch. Pin a version for a reproducible install, e.g.
-#   $env:ALPHACODE_VERSION = 'v1.1.26' (Cargo.toml version at review-28).
+#   $env:R3V_CODE_VERSION = 'v1.1.26' (Cargo.toml version at review-28).
 #   A checksum cannot be pinned in-script (it differs per release/asset);
 #   it is fetched from the same release (SHA256SUMS) and verified below.
-#   Set $env:ALPHACODE_REQUIRE_CHECKSUM = '1' to make a missing checksum a
+#   Set $env:R3V_CODE_REQUIRE_CHECKSUM = '1' to make a missing checksum a
 #   hard failure instead of a warning.
-#   ALPHACODE_BIN_DIR, ALPHACODE_SCOPE (User|Machine), ALPHACODE_SOURCE_REF,
-#   ALPHACODE_ARCH (x86_64|arm64, forces the architecture).
+#   R3V_CODE_BIN_DIR, R3V_CODE_SCOPE (User|Machine), R3V_CODE_SOURCE_REF,
+#   R3V_CODE_ARCH (x86_64|arm64, forces the architecture).
 #
 # WHAT IT DOES
 #   1. Downloads the prebuilt release for your CPU (x64 or ARM64) and verifies
 #      its SHA-256 checksum. If there is no release or asset, it falls back to
 #      building from source (needs git, cargo, rustc >= 1.91, a C toolchain).
-#   2. Installs alphacode.exe (replacing a running copy safely when updating).
+#   2. Installs r3v_code.exe (replacing a running copy safely when updating).
 #   3. Puts the install directory on PATH so you never have to edit
 #      Environment Variables by hand:
 #        * persistent  : HKCU\Environment\Path (or HKLM with -Scope Machine);
-#        * this window : the current session PATH, so `alphacode` works at once;
+#        * this window : the current session PATH, so `r3v_code` works at once;
 #        * running apps: broadcasts WM_SETTINGCHANGE so Explorer and new
 #                        terminals pick the change up without signing out;
 #        * verification: reads the registry back and launches a fresh process
 #                        with the real registry PATH to prove that a NEW
-#                        terminal will find this exact alphacode.exe, and warns
-#                        if a different alphacode would win.
+#                        terminal will find this exact r3v_code.exe, and warns
+#                        if a different r3v_code would win.
 #
 # PATH SAFETY RULES
 #   * User scope writes ONLY HKCU\Environment\Path. Machine scope is opt-in and
@@ -60,12 +60,12 @@
 
 [CmdletBinding()]
 param(
-  [string]$Version   = $env:ALPHACODE_VERSION,
-  [string]$Repo      = $env:ALPHACODE_REPO,
-  [string]$Prefix    = $env:ALPHACODE_PREFIX,
-  [string]$BinDir    = $env:ALPHACODE_BIN_DIR,
+  [string]$Version   = $env:R3V_CODE_VERSION,
+  [string]$Repo      = $env:R3V_CODE_REPO,
+  [string]$Prefix    = $env:R3V_CODE_PREFIX,
+  [string]$BinDir    = $env:R3V_CODE_BIN_DIR,
   [ValidateSet('User', 'Machine')]
-  [string]$Scope     = $(if ($env:ALPHACODE_SCOPE) { $env:ALPHACODE_SCOPE } else { 'User' }),
+  [string]$Scope     = $(if ($env:R3V_CODE_SCOPE) { $env:R3V_CODE_SCOPE } else { 'User' }),
   [switch]$NoPath,
   # No-op compatibility alias: PATH is applied by default, so older
   # instructions and wrappers that still pass -AddPath keep working.
@@ -73,10 +73,10 @@ param(
   [switch]$PathDryRun,
   [switch]$FromSource,
   [switch]$SourceOnly,
-  [string]$SourceRef = $env:ALPHACODE_SOURCE_REF,
+  [string]$SourceRef = $env:R3V_CODE_SOURCE_REF,
   # Desktop / Start-menu shortcuts for the Windows GUI. On by default: a user
   # who installs an app with a GUI expects to be able to find it the ordinary
-  # way, and having to discover `alphacode gui` in a terminal is a worse
+  # way, and having to discover `r3v_code gui` in a terminal is a worse
   # experience than a double-clickable icon.
   [switch]$NoShortcuts,
   # Create the Desktop shortcut. Skipped in quiet/scripted installs because it
@@ -187,15 +187,15 @@ function Get-AlphacodeDefaultPrefix {
 
   if (Test-AlphacodeWindows) {
     # Per-user "Program Files" equivalent (what Git, VS Code and ripgrep use).
-    # Keeps code apart from the %LOCALAPPDATA%\alphacode data directory so an
+    # Keeps code apart from the %LOCALAPPDATA%\r3v_code data directory so an
     # uninstall that wipes user data does not also wipe the binary.
     if ($InstallScope -eq 'Machine') {
       $pf = if ($env:ProgramFiles) { $env:ProgramFiles } else { 'C:\Program Files' }
-      return (Join-Path $pf 'alphacode')
+      return (Join-Path $pf 'r3v_code')
     }
     $lad = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA }
            else { [Environment]::GetFolderPath('LocalApplicationData') }
-    return (Join-Path $lad 'Programs\alphacode')
+    return (Join-Path $lad 'Programs\r3v_code')
   }
   return "$HOME/.local"
 }
@@ -476,7 +476,7 @@ function Get-AlphacodeFreshPath {
   return ($parts -join ';')
 }
 
-# Launch where.exe with the registry PATH to see which alphacode.exe a new
+# Launch where.exe with the registry PATH to see which r3v_code.exe a new
 # terminal would run first. Status: ok | shadowed | not-found | unknown.
 function Test-AlphacodeFreshShell {
   [CmdletBinding()]
@@ -485,7 +485,7 @@ function Test-AlphacodeFreshShell {
   try {
     $where = Join-Path $env:SystemRoot 'System32\where.exe'
     if (-not (Test-Path -LiteralPath $where)) { return [pscustomobject]@{ Status = 'unknown'; First = $null } }
-    $r = Invoke-AlphacodeNative -FilePath $where -Arguments 'alphacode.exe' `
+    $r = Invoke-AlphacodeNative -FilePath $where -Arguments 'r3v_code.exe' `
           -Environment @{ Path = (Get-AlphacodeFreshPath) } -WorkingDirectory $env:SystemRoot
     if ($r.ExitCode -ne 0) { return [pscustomobject]@{ Status = 'not-found'; First = $null } }
     $first = @($r.Stdout -split "`r?`n" | Where-Object { $_.Trim() -ne '' } | Select-Object -First 1)[0]
@@ -511,7 +511,7 @@ function Get-AlphacodeInstalledVersion {
       Write-AlphacodeWarn "Binary installed but could not verify its version: $detail"
       return $null
     }
-    $m = [regex]::Match($r.Stdout, 'alphacode\s+v?(\d[\w.\-+]*)', 'IgnoreCase')
+    $m = [regex]::Match($r.Stdout, 'r3v_code\s+v?(\d[\w.\-+]*)', 'IgnoreCase')
     if ($m.Success) { return $m.Groups[1].Value }
     Write-AlphacodeWarn "Installed, but the version output was not recognised: $($r.Stdout.Trim())"
     return $null
@@ -613,7 +613,7 @@ function Invoke-AlphacodeStreamingDownload {
   $request = [System.Net.WebRequest]::Create($Uri)
   $request.Method            = 'GET'
   $request.AllowAutoRedirect = $true
-  $request.UserAgent         = 'alphacode-installer'
+  $request.UserAgent         = 'r3v_code-installer'
   $request.Timeout           = 60000   # connect + response headers
   # A read that blocks this long means the link died rather than slowed down.
   # Without it a half-open socket stalls the installer forever.
@@ -746,7 +746,7 @@ function Get-AlphacodeReleaseStage {
     $tag = $null
     try {
       $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" `
-              -UserAgent 'alphacode-installer' -TimeoutSec 20 -ErrorAction Stop
+              -UserAgent 'r3v_code-installer' -TimeoutSec 20 -ErrorAction Stop
       if ($rel -and $rel.tag_name) { $tag = [string]$rel.tag_name }
     } catch { $tag = $null }
     if ($tag) {
@@ -800,8 +800,8 @@ function Get-AlphacodeReleaseStage {
       if ($name -eq $Asset) { $expectedHash = $parts[0].ToLowerInvariant(); break }
     }
   } catch {
-    if ($env:ALPHACODE_REQUIRE_CHECKSUM) {
-      Stop-AlphacodeInstall 'Could not fetch SHA256SUMS and ALPHACODE_REQUIRE_CHECKSUM is set; refusing to install an unverifiable download.'
+    if ($env:R3V_CODE_REQUIRE_CHECKSUM) {
+      Stop-AlphacodeInstall 'Could not fetch SHA256SUMS and R3V_CODE_REQUIRE_CHECKSUM is set; refusing to install an unverifiable download.'
     }
     Write-AlphacodeWarn 'Could not fetch SHA256SUMS (offline or proxy?); continuing unverified.'
   }
@@ -815,8 +815,8 @@ function Get-AlphacodeReleaseStage {
     }
     Write-AlphacodeOk 'Checksum verified.'
   } else {
-    if ($env:ALPHACODE_REQUIRE_CHECKSUM) {
-      Stop-AlphacodeInstall "No published checksum found for $Asset and ALPHACODE_REQUIRE_CHECKSUM is set; refusing to install an unverified download."
+    if ($env:R3V_CODE_REQUIRE_CHECKSUM) {
+      Stop-AlphacodeInstall "No published checksum found for $Asset and R3V_CODE_REQUIRE_CHECKSUM is set; refusing to install an unverified download."
     }
     Write-AlphacodeWarn "No published checksum found for $Asset; this download is unverified."
   }
@@ -828,18 +828,18 @@ function Get-AlphacodeReleaseStage {
   try { Expand-AlphacodeZip -ZipPath $zipPath -Destination $extract }
   catch { Stop-AlphacodeInstall "Extract failed: $($_.Exception.Message)" }
 
-  $exe = Get-ChildItem -Path $extract -Recurse -Filter 'alphacode.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-  if (-not $exe) { Stop-AlphacodeInstall "The extracted archive did not contain 'alphacode.exe'." }
+  $exe = Get-ChildItem -Path $extract -Recurse -Filter 'r3v_code.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+  if (-not $exe) { Stop-AlphacodeInstall "The extracted archive did not contain 'r3v_code.exe'." }
 
   # Release wrapper scripts may ship .bin payload files that must sit beside the exe.
   $payload = @(Get-ChildItem -Path $extract -Recurse -Filter '*.bin' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
 
-  # The Windows GUI host ships as a sibling file, not embedded in alphacode.exe.
+  # The Windows GUI host ships as a sibling file, not embedded in r3v_code.exe.
   # An embedded copy meant the main binary contained a second complete PE that it
   # wrote to disk and launched, which generic AV heuristics score as a dropper
   # (BitDefender `Gen:Variant.Barys`). Keep the two files together: the launcher
-  # looks for `AlphaCode.Desktop.exe` in its own directory first.
-  $desktopHost = Get-ChildItem -Path $extract -Recurse -Filter 'AlphaCode.Desktop.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+  # looks for `R3v-code.Desktop.exe` in its own directory first.
+  $desktopHost = Get-ChildItem -Path $extract -Recurse -Filter 'R3v-code.Desktop.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
   $hostPath = if ($desktopHost) { $desktopHost.FullName } else { $null }
 
   return [pscustomobject]@{ Ok = $true; ExePath = $exe.FullName; HostPath = $hostPath; Payload = $payload; Tag = $chosen.Tag; Source = 'release' }
@@ -880,7 +880,7 @@ function Build-FromSource {
     Stop-AlphacodeInstall "git clone failed$refNote"
   }
 
-  Write-AlphacodeInfo 'Compiling alphacode (this can take 5-30 minutes on a first build) ...'
+  Write-AlphacodeInfo 'Compiling r3v_code (this can take 5-30 minutes on a first build) ...'
   # No --locked on purpose: the committed Cargo.lock does not list
   # platform-conditional deps for every target triple, and CI builds without it.
   & cargo build --release --manifest-path (Join-Path $srcDir 'Cargo.toml')
@@ -888,12 +888,12 @@ function Build-FromSource {
     Stop-AlphacodeInstall 'cargo build failed (on Windows this usually needs the Visual Studio C++ Build Tools).'
   }
 
-  $built = Join-Path $srcDir 'target\release\alphacode.exe'
+  $built = Join-Path $srcDir 'target\release\r3v_code.exe'
   if (-not (Test-Path -LiteralPath $built)) {
-    Stop-AlphacodeInstall 'The build succeeded but target\release\alphacode.exe was not produced.'
+    Stop-AlphacodeInstall 'The build succeeded but target\release\r3v_code.exe was not produced.'
   }
   # `build.rs` stages the GUI host beside the binary in the same profile dir.
-  $builtHost = Join-Path $srcDir 'target\release\AlphaCode.Desktop.exe'
+  $builtHost = Join-Path $srcDir 'target\release\R3v-code.Desktop.exe'
   $builtHostPath = if (Test-Path -LiteralPath $builtHost) { $builtHost } else { $null }
   return [pscustomobject]@{ Ok = $true; ExePath = $built; HostPath = $builtHostPath; Payload = @(); Tag = 'source'; Source = 'source' }
 }
@@ -904,7 +904,7 @@ function Build-FromSource {
 
 # Copy a file over an existing one, even when the existing one is a RUNNING
 # executable. Windows refuses to overwrite a running .exe but allows renaming
-# it, so an in-place update (`alphacode update`) moves the old file aside first.
+# it, so an in-place update (`r3v_code update`) moves the old file aside first.
 function Copy-AlphacodeFileReplacing {
   [CmdletBinding()]
   param([string]$Source, [string]$Destination)
@@ -920,7 +920,7 @@ function Copy-AlphacodeFileReplacing {
         Move-Item -LiteralPath $Destination -Destination $old -Force -ErrorAction Stop
       } catch {
         Stop-AlphacodeInstall ("Cannot replace $Destination because it is in use. Close every running " +
-                               'alphacode window (and any editor terminal using it), then re-run the installer.')
+                               'r3v_code window (and any editor terminal using it), then re-run the installer.')
       }
     }
   }
@@ -946,9 +946,9 @@ function Copy-AlphacodeFileReplacing {
 # taskbar read for the hover title.
 
 # The AppUserModelID has to agree between the shortcut and the running process.
-# Keep it in one place: the GUI host reads `ALPHACODE_APP_USER_MODEL_ID` if it
+# Keep it in one place: the GUI host reads `R3V_CODE_APP_USER_MODEL_ID` if it
 # is ever changed here.
-$script:AlphacodeAppId = 'AlphaCode.Terminal'
+$script:AlphacodeAppId = 'R3v-code.Terminal'
 
 # Folder that holds the per-user Start-menu programs tree.
 function Get-AlphacodeStartMenuPrograms {
@@ -973,7 +973,7 @@ function New-AlphacodeShortcut {
     [Parameter(Mandatory)][string]$LinkPath,
     [Parameter(Mandatory)][string]$HostPath,
     [Parameter(Mandatory)][string]$CliExe,
-    [string]$Description = 'AlphaCode - terminal coding agent'
+    [string]$Description = 'R3v-code - terminal coding agent'
   )
 
   try {
@@ -984,7 +984,7 @@ function New-AlphacodeShortcut {
     $link.TargetPath = $HostPath
     # The host forwards `-Executable` to the CLI, which is how it finds the
     # session/server it should drive. Passing it here means a double-click
-    # starts the same stack as `alphacode gui`.
+    # starts the same stack as `r3v_code gui`.
     $link.Arguments = '-Executable "' + $CliExe + '"'
     $link.WorkingDirectory = Split-Path -Parent $CliExe
     $link.Description = $Description
@@ -1032,8 +1032,8 @@ function Install-AlphacodeShortcuts {
 
   if (-not (Test-AlphacodeWindows)) { return }
 
-  $cliExe = Join-Path $BinDir 'alphacode.exe'
-  $hostExe = Join-Path $BinDir 'AlphaCode.Desktop.exe'
+  $cliExe = Join-Path $BinDir 'r3v_code.exe'
+  $hostExe = Join-Path $BinDir 'R3v-code.Desktop.exe'
   if (-not (Test-Path -LiteralPath $hostExe)) {
     # No host means no GUI to launch. Say so once instead of writing a shortcut
     # that opens an error dialog.
@@ -1044,14 +1044,14 @@ function Install-AlphacodeShortcuts {
   Set-AlphacodeAppUserModelId -ExePath $hostExe
   Set-AlphacodeAppUserModelId -ExePath $cliExe
 
-  $startMenu = Join-Path (Get-AlphacodeStartMenuPrograms) 'AlphaCode'
+  $startMenu = Join-Path (Get-AlphacodeStartMenuPrograms) 'R3v-code'
   $made = @()
-  $lnk = New-AlphacodeShortcut -LinkPath (Join-Path $startMenu 'AlphaCode.lnk') -HostPath $hostExe -CliExe $cliExe
+  $lnk = New-AlphacodeShortcut -LinkPath (Join-Path $startMenu 'R3v-code.lnk') -HostPath $hostExe -CliExe $cliExe
   if ($lnk) { $made += $lnk }
 
   if (-not $NoDesktop) {
     $desktop = Get-AlphacodeDesktopDirectory
-    $lnk = New-AlphacodeShortcut -LinkPath (Join-Path $desktop 'AlphaCode.lnk') -HostPath $hostExe -CliExe $cliExe
+    $lnk = New-AlphacodeShortcut -LinkPath (Join-Path $desktop 'R3v-code.lnk') -HostPath $hostExe -CliExe $cliExe
     if ($lnk) { $made += $lnk }
   }
 
@@ -1068,13 +1068,13 @@ function Install-AlphacodeFiles {
   param([Parameter(Mandatory)]$Stage, [Parameter(Mandatory)][string]$BinDir)
 
   New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
-  $installedExe = Join-Path $BinDir 'alphacode.exe'
+  $installedExe = Join-Path $BinDir 'r3v_code.exe'
   Copy-AlphacodeFileReplacing -Source $Stage.ExePath -Destination $installedExe
 
-  # Ship the GUI host next to the binary. `alphacode gui` resolves it as a
+  # Ship the GUI host next to the binary. `r3v_code gui` resolves it as a
   # sibling first, so no extracted copy is written at runtime.
   if ($Stage.HostPath) {
-    Copy-AlphacodeFileReplacing -Source $Stage.HostPath -Destination (Join-Path $BinDir 'AlphaCode.Desktop.exe')
+    Copy-AlphacodeFileReplacing -Source $Stage.HostPath -Destination (Join-Path $BinDir 'R3v-code.Desktop.exe')
   }
 
   foreach ($p in $Stage.Payload) {
@@ -1115,19 +1115,19 @@ function Invoke-AlphacodeInstall {
                            'administrator rights. Re-run from an elevated PowerShell, or omit -Scope for a per-user install.')
   }
 
-  $repoName = if ($Repo)    { $Repo }    else { 'dragonked2/alphacode' }
+  $repoName = if ($Repo)    { $Repo }    else { 'dragonked2/r3v_code' }
   $wanted   = if ($Version) { $Version } else { 'latest' }
 
-  # --- Architecture: the ALPHACODE_ARCH override is applied BEFORE the
+  # --- Architecture: the R3V_CODE_ARCH override is applied BEFORE the
   # "unsupported" check, otherwise the error's own advice could never work.
   $arch = $null
-  if ($env:ALPHACODE_ARCH) {
-    $forced = $env:ALPHACODE_ARCH.Trim().ToLowerInvariant()
+  if ($env:R3V_CODE_ARCH) {
+    $forced = $env:R3V_CODE_ARCH.Trim().ToLowerInvariant()
     if ($forced -eq 'x86_64' -or $forced -eq 'arm64') {
       $arch = $forced
-      Write-AlphacodeInfo "Architecture forced to $arch via ALPHACODE_ARCH."
+      Write-AlphacodeInfo "Architecture forced to $arch via R3V_CODE_ARCH."
     } else {
-      Write-AlphacodeWarn "Ignoring ALPHACODE_ARCH='$($env:ALPHACODE_ARCH)' (expected x86_64 or arm64)."
+      Write-AlphacodeWarn "Ignoring R3V_CODE_ARCH='$($env:R3V_CODE_ARCH)' (expected x86_64 or arm64)."
     }
   }
   if (-not $arch) {
@@ -1142,16 +1142,16 @@ function Invoke-AlphacodeInstall {
   if (-not $arch) {
     Stop-AlphacodeInstall ("Unsupported architecture (PROCESSOR_ARCHITECTURE='$env:PROCESSOR_ARCHITECTURE' " +
       "PROCESSOR_ARCHITEW6432='$env:PROCESSOR_ARCHITEW6432' PROCESSOR_ARCHITECTURE_WINDOWS='$env:PROCESSOR_ARCHITECTURE_WINDOWS'). " +
-      'Set $env:ALPHACODE_ARCH = ''x86_64'' (or ''arm64'') and re-run, or download the asset manually.')
+      'Set $env:R3V_CODE_ARCH = ''x86_64'' (or ''arm64'') and re-run, or download the asset manually.')
   }
-  $asset = "alphacode-windows-$arch.zip"
+  $asset = "r3v_code-windows-$arch.zip"
 
   # --- Locations ---------------------------------------------------------------
   $prefixDir = if ($Prefix) { Resolve-AlphacodePath $Prefix } else { Get-AlphacodeDefaultPrefix -InstallScope $Scope }
   $binDir    = if ($BinDir) { Resolve-AlphacodePath $BinDir } else { Join-Path $prefixDir 'bin' }
 
   # --- Get the binary ----------------------------------------------------------
-  $work = Join-Path ([System.IO.Path]::GetTempPath()) ('alphacode-install-' + [System.Guid]::NewGuid().ToString('N'))
+  $work = Join-Path ([System.IO.Path]::GetTempPath()) ('r3v_code-install-' + [System.Guid]::NewGuid().ToString('N'))
   New-Item -ItemType Directory -Force -Path $work | Out-Null
 
   try {
@@ -1211,19 +1211,19 @@ function Invoke-AlphacodeInstall {
   if ($pathReady) {
     $fresh = Test-AlphacodeFreshShell -ExpectedExe $installedExe
     switch ($fresh.Status) {
-      'ok'        { Write-AlphacodeOk 'Verified: a new terminal will find this alphacode.exe.' }
+      'ok'        { Write-AlphacodeOk 'Verified: a new terminal will find this r3v_code.exe.' }
       'shadowed'  {
-        Write-AlphacodeWarn "A different alphacode takes priority in new terminals: $($fresh.First)"
+        Write-AlphacodeWarn "A different r3v_code takes priority in new terminals: $($fresh.First)"
         Write-AlphacodeWarn "Delete it or remove its folder from PATH so the one at $installedExe is used."
       }
-      'not-found' { Write-AlphacodeWarn 'The PATH entry was written but a fresh process could not find alphacode.exe.' }
+      'not-found' { Write-AlphacodeWarn 'The PATH entry was written but a fresh process could not find r3v_code.exe.' }
       default     { }
     }
   }
 
   # --- Summary -------------------------------------------------------------------
   Write-Host ''
-  Write-Host '  ALPHACODE' -ForegroundColor Cyan
+  Write-Host '  R3V_CODE' -ForegroundColor Cyan
   if ($PathDryRun) {
     Write-Host '  Installation complete - PATH dry run' -ForegroundColor Yellow
   } else {
@@ -1235,7 +1235,7 @@ function Invoke-AlphacodeInstall {
     Write-Host '  Add this folder by hand: Settings > System > About > Advanced system settings'
     Write-Host '  > Environment Variables > user Path > New:'
     Write-Host "    $binDir"
-    if ($sessionOk) { Write-Host '  alphacode already works in THIS window; only new terminals need it.' }
+    if ($sessionOk) { Write-Host '  r3v_code already works in THIS window; only new terminals need it.' }
   } elseif ($NoPath) {
     Write-Host "PATH was left alone (-NoPath). Run it by full path: $installedExe" -ForegroundColor Yellow
   } elseif ($sessionOk) {
@@ -1249,22 +1249,22 @@ function Invoke-AlphacodeInstall {
     Write-Host ''
     Write-Host '  Get started' -ForegroundColor White
     Write-Host ''
-    Write-Host '    alphacode' -ForegroundColor Cyan -NoNewline
+    Write-Host '    r3v_code' -ForegroundColor Cyan -NoNewline
     Write-Host '          Launch the terminal app'
     Write-Host ''
 
-    if ((Test-AlphacodeWindows) -and (Test-Path -LiteralPath (Join-Path $binDir 'AlphaCode.Desktop.exe'))) {
+    if ((Test-AlphacodeWindows) -and (Test-Path -LiteralPath (Join-Path $binDir 'R3v-code.Desktop.exe'))) {
       Write-Host '  Desktop app' -ForegroundColor White
-      Write-Host '    Open "AlphaCode" from the Start menu or the Desktop shortcut.' -ForegroundColor DarkGray
+      Write-Host '    Open "R3v-code" from the Start menu or the Desktop shortcut.' -ForegroundColor DarkGray
       Write-Host '    Taskbar: right-click that entry and choose "Pin to taskbar"' -ForegroundColor DarkGray
       Write-Host '    (Windows does not let installers pin automatically).' -ForegroundColor DarkGray
       Write-Host ''
     }
 
     Write-Host '  Useful commands' -ForegroundColor White
-    Write-Host '    alphacode login' -ForegroundColor Cyan -NoNewline
+    Write-Host '    r3v_code login' -ForegroundColor Cyan -NoNewline
     Write-Host '    Connect a model provider'
-    Write-Host '    alphacode doctor' -ForegroundColor Cyan -NoNewline
+    Write-Host '    r3v_code doctor' -ForegroundColor Cyan -NoNewline
     Write-Host '   Check your setup'
     Write-Host ''
   }
@@ -1275,9 +1275,9 @@ function Invoke-AlphacodeInstall {
 #   * `pwsh -File scripts/install.ps1`      -> non-zero exit code for CI/callers.
 #   * `irm ... | iex` / script block        -> red message and $LASTEXITCODE = 1;
 #                                              the user's terminal SURVIVES.
-# Set ALPHACODE_NO_AUTORUN=1 to dot-source the file (e.g. from tests) and use
+# Set R3V_CODE_NO_AUTORUN=1 to dot-source the file (e.g. from tests) and use
 # its functions without running an install.
-if (-not $env:ALPHACODE_NO_AUTORUN) {
+if (-not $env:R3V_CODE_NO_AUTORUN) {
   try {
     Invoke-AlphacodeInstall
     $global:LASTEXITCODE = 0

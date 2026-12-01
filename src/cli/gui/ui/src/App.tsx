@@ -64,9 +64,9 @@ function isPlaceholderChatTitle(title: string | undefined, id: string, workingDi
     !trimmed ||
     trimmed === id ||
     trimmed === 'New Conversation' ||
-    trimmed === 'AlphaCode Companion' ||
-    trimmed === 'AlphaCode chat' ||
-    trimmed === 'AlphaCode Chat' ||
+    trimmed === 'R3v-code Companion' ||
+    trimmed === 'R3v-code chat' ||
+    trimmed === 'R3v-code Chat' ||
     trimmed === 'New Chat' ||
     trimmed === 'Conversation' ||
     trimmed === 'Saved Chat' ||
@@ -78,7 +78,7 @@ function isPlaceholderChatTitle(title: string | undefined, id: string, workingDi
   ) {
     return true;
   }
-  if (/^(?:.+ · )?(?:New Chat|AlphaCode Chat|New Conversation)$/i.test(trimmed)) {
+  if (/^(?:.+ · )?(?:New Chat|R3v-code Chat|New Conversation)$/i.test(trimmed)) {
     return true;
   }
   const rawUuid = id.replace(/^session_/i, '');
@@ -171,7 +171,7 @@ function parseProviderConnectionBanner(detail?: string) {
         l &&
         !OAUTH_URL_RE.test(l) &&
         !l.includes('--no-browser') &&
-        !l.includes('alphacode desktop app is not required') &&
+        !l.includes('r3v_code desktop app is not required') &&
         !l.includes('will prompt for the callback URL instead'),
     );
   const summary =
@@ -901,7 +901,7 @@ export default function App() {
         if (requested) {
           void bridge.switchModel(requested).catch(error => setSessionActionError(String(error)));
         } else {
-          window.dispatchEvent(new CustomEvent('alphacode:open-model-picker'));
+          window.dispatchEvent(new CustomEvent('r3v_code:open-model-picker'));
         }
         return true;
       }
@@ -1251,7 +1251,7 @@ export default function App() {
                 onDirtyChange={setFileDirty}
                 onAskAgent={filePath => {
                   setActiveTab('chat');
-                  window.dispatchEvent(new CustomEvent('alphacode:prefill-prompt', {
+                  window.dispatchEvent(new CustomEvent('r3v_code:prefill-prompt', {
                     detail: { prompt: isAr ? `اشرح الملف @${filePath}` : `Explain @${filePath}`, focus: true },
                   }));
                 }}
@@ -1267,7 +1267,7 @@ export default function App() {
                   active={activeTab === 'recon'}
                   onAddToChat={prompt => {
                     setActiveTab('chat');
-                    window.dispatchEvent(new CustomEvent('alphacode:prefill-prompt', {
+                    window.dispatchEvent(new CustomEvent('r3v_code:prefill-prompt', {
                       detail: { prompt, focus: true, append: true },
                     }));
                   }}

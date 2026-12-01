@@ -23,7 +23,7 @@ use provider_init::ProviderChoice;
 
 #[cfg(target_os = "linux")]
 fn is_file_controlled_debug_client() -> bool {
-    std::env::var_os("ALPHACODE_DEBUG_CMD_PATH").is_some()
+    std::env::var_os("R3V_CODE_DEBUG_CMD_PATH").is_some()
 }
 
 #[cfg(target_os = "linux")]
@@ -99,22 +99,22 @@ pub(crate) async fn run_main(mut args: Args) -> Result<()> {
         .filter(|value| !value.is_empty())
     {
         provider_catalog::apply_named_provider_profile_env(profile_name)?;
-        crate::alphacode_core::env::set_var("ALPHACODE_PROVIDER_PROFILE_NAME", profile_name);
-        crate::alphacode_core::env::set_var("ALPHACODE_PROVIDER_PROFILE_ACTIVE", "1");
+        crate::r3v_code_core::env::set_var("R3V_CODE_PROVIDER_PROFILE_NAME", profile_name);
+        crate::r3v_code_core::env::set_var("R3V_CODE_PROVIDER_PROFILE_ACTIVE", "1");
         args.provider = ProviderChoice::OpenaiCompatible;
     }
 
     if let Some(tool_profile) = args.tool_profile.as_deref() {
-        crate::alphacode_core::env::set_var("ALPHACODE_TOOL_PROFILE", tool_profile);
+        crate::r3v_code_core::env::set_var("R3V_CODE_TOOL_PROFILE", tool_profile);
     }
     if let Some(tools) = args.tools.as_deref() {
-        crate::alphacode_core::env::set_var("ALPHACODE_TOOLS", tools);
+        crate::r3v_code_core::env::set_var("R3V_CODE_TOOLS", tools);
     }
     if let Some(disabled_tools) = args.disabled_tools.as_deref() {
-        crate::alphacode_core::env::set_var("ALPHACODE_DISABLED_TOOLS", disabled_tools);
+        crate::r3v_code_core::env::set_var("R3V_CODE_DISABLED_TOOLS", disabled_tools);
     }
     if args.disable_base_tools {
-        crate::alphacode_core::env::set_var("ALPHACODE_DISABLE_BASE_TOOLS", "1");
+        crate::r3v_code_core::env::set_var("R3V_CODE_DISABLE_BASE_TOOLS", "1");
     }
     if args.tool_profile.is_some()
         || args.tools.is_some()
@@ -145,7 +145,7 @@ pub(crate) async fn run_main(mut args: Args) -> Result<()> {
             server_name,
         }) => {
             let serve_start = Instant::now();
-            crate::alphacode_core::env::set_var("ALPHACODE_NON_INTERACTIVE", "1");
+            crate::r3v_code_core::env::set_var("R3V_CODE_NON_INTERACTIVE", "1");
             if temporary_server {
                 server::configure_temporary_server(owner_pid, temp_idle_timeout_secs);
             }
@@ -176,7 +176,7 @@ pub(crate) async fn run_main(mut args: Args) -> Result<()> {
         Some(Command::Connect) => {
             tui_launch::run_client().await?;
         }
-        Some(Command::Support { action }) => crate::alphacode_github_star::open_support(action),
+        Some(Command::Support { action }) => crate::r3v_code_github_star::open_support(action),
         Some(Command::Server { action }) => match action {
             ServerCommand::Start { json } => {
                 spawn_server(
@@ -193,7 +193,7 @@ pub(crate) async fn run_main(mut args: Args) -> Result<()> {
                         })
                     );
                 } else {
-                    println!("AlphaCode server is running.");
+                    println!("R3v-code server is running.");
                 }
             }
             ServerCommand::Keepalive => {
@@ -230,7 +230,7 @@ pub(crate) async fn run_main(mut args: Args) -> Result<()> {
             };
             if !json && !ndjson && !output::quiet_enabled() && std::io::stderr().is_terminal() {
                 let banner =
-                    output::styled_startup_banner(crate::alphacode_core::console::terminal_width());
+                    output::styled_startup_banner(crate::r3v_code_core::console::terminal_width());
                 if !banner.is_empty() {
                     eprintln!("{banner}");
                 }
@@ -505,7 +505,7 @@ pub(crate) async fn run_main(mut args: Args) -> Result<()> {
             let coverage_path = coverage_file.as_deref().map(std::path::Path::new);
             let colorize = std::io::stdout().is_terminal()
                 && std::env::var_os("NO_COLOR").is_none()
-                && std::env::var_os("ALPHACODE_NO_COLOR").is_none();
+                && std::env::var_os("R3V_CODE_NO_COLOR").is_none();
             if let Some(provider) = provider_query {
                 let model = model_query
                     .or_else(|| args.model.clone())
@@ -603,9 +603,9 @@ pub(crate) async fn run_main(mut args: Args) -> Result<()> {
         Some(Command::ApiBridge { api_socket }) => {
             let api_socket = api_socket
                 .map(std::path::PathBuf::from)
-                .unwrap_or_else(crate::alphacode_harness_api_server::api_socket_path);
-            let legacy_socket = crate::alphacode_harness_api_server::legacy_socket_path();
-            crate::alphacode_harness_api_server::run_bridge(api_socket, legacy_socket).await?;
+                .unwrap_or_else(crate::r3v_code_harness_api_server::api_socket_path);
+            let legacy_socket = crate::r3v_code_harness_api_server::legacy_socket_path();
+            crate::r3v_code_harness_api_server::run_bridge(api_socket, legacy_socket).await?;
         }
         None => run_default_command(args).await?,
     }
@@ -663,12 +663,12 @@ fn resolve_resume_arg(args: &mut Args) -> Result<()> {
             Err(e) => {
                 match resume_resolution_failure_action(&resume_id, |key| std::env::var_os(key)) {
                     // During a reload/update/restart handoff the client re-execs
-                    // itself with `--resume <id>` and `ALPHACODE_RESUMING=1`. In the
+                    // itself with `--resume <id>` and `R3V_CODE_RESUMING=1`. In the
                     // client/server architecture the shared server is the authority
                     // for session lifecycle, so an id that is not in the local store
                     // can still be valid server-side. Hard-exiting here dumped the
                     // user back to a shell with "No session found matching ...",
-                    // making alphacode unusable after an auto-update (issue #328).
+                    // making r3v_code unusable after an auto-update (issue #328).
                     // Instead, keep the raw id and let the remote connection resolve
                     // it; if the server cannot find it either, the TUI surfaces a
                     // recoverable message and falls back to a fresh session rather
@@ -683,7 +683,7 @@ fn resolve_resume_arg(args: &mut Args) -> Result<()> {
                     ResumeResolutionFailureAction::Exit => {
                         eprintln!("Error: {}", e);
                         if !output::quiet_enabled() {
-                            eprintln!("\nUse `alphacode --resume` to list available sessions.");
+                            eprintln!("\nUse `r3v_code --resume` to list available sessions.");
                         }
                         std::process::exit(1);
                     }
@@ -713,7 +713,7 @@ fn resume_resolution_failure_action<F, V>(
 where
     F: Fn(&str) -> Option<V>,
 {
-    if var_os("ALPHACODE_RESUMING").is_some() {
+    if var_os("R3V_CODE_RESUMING").is_some() {
         ResumeResolutionFailureAction::DeferToServer
     } else {
         ResumeResolutionFailureAction::Exit
@@ -965,26 +965,26 @@ async fn run_default_command(args: Args) -> Result<()> {
     startup_profile::mark("crash_resume_hint");
 
     let cwd = std::env::current_dir()?;
-    let in_alphacode_repo = build::is_alphacode_repo(&cwd);
-    startup_profile::mark("is_alphacode_repo");
+    let in_r3v_code_repo = build::is_r3v_code_repo(&cwd);
+    startup_profile::mark("is_r3v_code_repo");
     let already_in_selfdev = crate::cli::selfdev::client_selfdev_requested();
 
     // Record where this interactive launch happened so the system-wide launch
-    // hotkeys can reopen alphacode in the last project directory (Cmd+') and the
-    // last alphacode repo for self-dev (Cmd+Shift+'). Best-effort; ignored unless a
+    // hotkeys can reopen r3v_code in the last project directory (Cmd+') and the
+    // last r3v_code repo for self-dev (Cmd+Shift+'). Best-effort; ignored unless a
     // real TTY and not a fresh-spawn re-entry.
     if !args.fresh_spawn && std::io::IsTerminal::is_terminal(&std::io::stdin()) {
         let repo_dir = build::get_repo_dir();
         setup_hints::record_launch_dirs(&cwd, repo_dir.as_deref());
     }
 
-    if in_alphacode_repo && !already_in_selfdev && !args.no_selfdev {
-        output::stderr_info("📍 Detected alphacode repository - enabling self-dev mode");
+    if in_r3v_code_repo && !already_in_selfdev && !args.no_selfdev {
+        output::stderr_info("📍 Detected r3v_code repository - enabling self-dev mode");
         output::stderr_info("   Using shared server with self-dev session mode");
         output::stderr_info("   (use --no-selfdev to disable auto-detection)");
         output::stderr_blank_line();
 
-        crate::alphacode_core::env::set_var(selfdev::CLIENT_SELFDEV_ENV, "1");
+        crate::r3v_code_core::env::set_var(selfdev::CLIENT_SELFDEV_ENV, "1");
         crate::cli::proctitle::set_initial_title(&args);
     }
 
@@ -999,8 +999,8 @@ async fn run_default_command(args: Args) -> Result<()> {
     // server check/spawn below. Safe only because nothing has entered raw mode
     // or started reading stdin yet, and it is skipped for exec handoffs where
     // the inherited terminal is already live.
-    if std::env::var_os("ALPHACODE_RESUMING").is_none() {
-        crate::alphacode_tui::tui::theme_detect::prewarm_theme_mode();
+    if std::env::var_os("R3V_CODE_RESUMING").is_none() {
+        crate::r3v_code_tui::tui::theme_detect::prewarm_theme_mode();
     }
     let mut server_running = if args.fresh_spawn {
         true
@@ -1013,7 +1013,7 @@ async fn run_default_command(args: Args) -> Result<()> {
         server_running = wait_for_existing_reload_server("client startup").await;
     }
 
-    if !server_running && std::env::var("ALPHACODE_RESUMING").is_ok() {
+    if !server_running && std::env::var("R3V_CODE_RESUMING").is_ok() {
         server_running = wait_for_resuming_server(
             "client startup without reload marker",
             std::time::Duration::from_secs(5),
@@ -1049,7 +1049,7 @@ async fn run_default_command(args: Args) -> Result<()> {
         // socket that has no live listener AND whose daemon lock is free, so it
         // can never disturb a running server.
         if server::reap_stale_socket_if_dead(&server::socket_path()).await {
-            output::stderr_info("Removed a stale alphacode socket from a previous server.");
+            output::stderr_info("Removed a stale r3v_code socket from a previous server.");
         }
 
         maybe_prompt_server_bootstrap_login(&args.provider).await?;
@@ -1062,7 +1062,7 @@ async fn run_default_command(args: Args) -> Result<()> {
     }
 
     startup_profile::mark("pre_tui_client");
-    if std::env::var("ALPHACODE_RESUMING").is_err() && server_running {
+    if std::env::var("R3V_CODE_RESUMING").is_err() && server_running {
         output::stderr_info("Connecting to server...");
     }
     tui_launch::run_tui_client(
@@ -1263,7 +1263,7 @@ pub(crate) async fn maybe_prompt_server_bootstrap_login(
     // legacy headless CLI bootstrap flow. On Windows those reads may trigger
     // expensive security-product inspection even when credentials are already
     // configured, delaying every cold launch before the server is spawned.
-    let cli_bootstrap_requested = std::env::var_os("ALPHACODE_CLI_BOOTSTRAP_LOGIN").is_some();
+    let cli_bootstrap_requested = std::env::var_os("R3V_CODE_CLI_BOOTSTRAP_LOGIN").is_some();
     if !should_detect_cli_bootstrap_credentials(provider_choice, cli_bootstrap_requested) {
         startup_profile::mark("cred_check_done");
         return Ok(());
@@ -1282,7 +1282,7 @@ pub(crate) async fn maybe_prompt_server_bootstrap_login(
     //
     // The only thing left to honor at the CLI layer is an explicit headless
     // bootstrap (e.g. CI / non-interactive provisioning), which opts in via the
-    // `ALPHACODE_CLI_BOOTSTRAP_LOGIN` env var.
+    // `R3V_CODE_CLI_BOOTSTRAP_LOGIN` env var.
     if cred_state.has_any {
         return Ok(());
     }
@@ -1326,7 +1326,7 @@ async fn detect_bootstrap_credentials() -> BootstrapCredentialState {
     let has_openrouter = provider::openrouter::has_credentials();
     let has_copilot = auth::copilot::has_copilot_credentials();
     let has_api_key = std::env::var("ANTHROPIC_API_KEY").is_ok()
-        || std::env::var("ALPHACODE_ANTHROPIC_API_KEY").is_ok();
+        || std::env::var("R3V_CODE_ANTHROPIC_API_KEY").is_ok();
 
     BootstrapCredentialState {
         has_any: has_claude || has_openai || has_openrouter || has_copilot || has_api_key,
@@ -1372,14 +1372,14 @@ pub(crate) async fn spawn_server(
     let mut cmd = ProcessCommand::new(&exe);
     cmd.env_remove(selfdev::CLIENT_SELFDEV_ENV);
     if client_requested_selfdev {
-        cmd.env("ALPHACODE_DEBUG_CONTROL", "1");
+        cmd.env("R3V_CODE_DEBUG_CONTROL", "1");
     }
     cmd.arg("--provider").arg(provider_choice.as_arg_value());
     // The interactive TUI owns first-run onboarding/login. Let the spawned
     // server boot with a deferred (credential-less) provider when nothing is
     // configured yet, instead of bailing; the TUI activates a provider via the
     // in-TUI `/login` flow. See init_provider_with_options.
-    cmd.env("ALPHACODE_DEFERRED_AUTH_BOOTSTRAP", "1");
+    cmd.env("R3V_CODE_DEFERRED_AUTH_BOOTSTRAP", "1");
     if let Some(provider_profile) = provider_profile {
         cmd.arg("--provider-profile").arg(provider_profile);
     }
@@ -1513,7 +1513,7 @@ fn run_telemetry_command(subcmd: &super::args::TelemetryCommand) -> Result<()> {
 }
 
 fn run_telemetry_status(json: bool) -> Result<()> {
-    use crate::alphacode_telemetry_core::{
+    use crate::r3v_code_telemetry_core::{
         content_sharing_enabled, is_enabled as telemetry_is_enabled, opt_out_forced_by_env,
     };
     if json {
@@ -1547,14 +1547,14 @@ fn run_telemetry_status(json: bool) -> Result<()> {
         if opt_out_forced_by_env() {
             // Review-28: name the variables `opt_out_forced_by_env`
             // actually checks; the old label cited a variable nothing reads.
-            println!("  forced off via env : ALPHACODE_NO_TELEMETRY / DO_NOT_TRACK");
+            println!("  forced off via env : R3V_CODE_NO_TELEMETRY / DO_NOT_TRACK");
         }
     }
     Ok(())
 }
 
 fn run_telemetry_set(enabled: bool) -> Result<()> {
-    let _ = crate::alphacode_telemetry_core::set_usage_telemetry_enabled(enabled);
+    let _ = crate::r3v_code_telemetry_core::set_usage_telemetry_enabled(enabled);
     if enabled {
         println!("Usage telemetry enabled.");
     } else {
@@ -1566,18 +1566,18 @@ fn run_telemetry_set(enabled: bool) -> Result<()> {
 async fn run_server_promote(version: Option<&str>, json: bool) -> Result<()> {
     let target = match version {
         Some(v) => v.to_string(),
-        None => crate::alphacode_build_support::promote_version_to_shared_server("")
+        None => crate::r3v_code_build_support::promote_version_to_shared_server("")
             .ok()
             .flatten()
             .unwrap_or_default(),
     };
-    let promoted = crate::alphacode_build_support::promote_version_to_shared_server(&target)?;
+    let promoted = crate::r3v_code_build_support::promote_version_to_shared_server(&target)?;
     if json {
         println!("{}", serde_json::json!({ "promoted": promoted }));
     } else {
         match promoted {
             Some(v) => println!(
-                "Server channel pinned to {}. Run 'alphacode server reload' to apply.",
+                "Server channel pinned to {}. Run 'r3v_code server reload' to apply.",
                 v
             ),
             None => println!("No server channel to pin (no installed binary found)."),
@@ -1657,13 +1657,13 @@ fn run_reload_helper(args: &Args) -> Result<()> {
     ));
 
     let mark_failed = |detail: String| {
-        if let Some(state) = crate::alphacode_app_core::server::recent_reload_state(
+        if let Some(state) = crate::r3v_code_app_core::server::recent_reload_state(
             std::time::Duration::from_secs(60),
         ) {
-            crate::alphacode_app_core::server::write_reload_state(
+            crate::r3v_code_app_core::server::write_reload_state(
                 &state.request_id,
                 &state.hash,
-                crate::alphacode_app_core::server::ReloadPhase::Failed,
+                crate::r3v_code_app_core::server::ReloadPhase::Failed,
                 Some(detail),
             );
         }
@@ -1799,7 +1799,7 @@ fn run_reload_helper(args: &Args) -> Result<()> {
         ));
         cmd.arg("--resume").arg(session_id);
     }
-    cmd.env_remove("ALPHACODE_READY_FD")
+    cmd.env_remove("R3V_CODE_READY_FD")
         .current_dir(std::env::current_dir().unwrap_or_else(|_| {
             target_path
                 .parent()

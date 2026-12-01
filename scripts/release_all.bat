@@ -1,7 +1,7 @@
 @echo off
 setlocal enabledelayedexpansion
 
-REM === ALPHACODE ENTERPRISE RELEASE AUTOMATOR ===
+REM === R3V_CODE ENTERPRISE RELEASE AUTOMATOR ===
 REM Just edit the VERSION below and double click this file
 set "VERSION=1.0.91"
 
@@ -57,7 +57,7 @@ echo.
 echo ========================================
 echo Release v%VERSION% completed successfully!
 echo Monitor GitHub Actions:
-echo https://github.com/dragonked2/alphacode/actions
+echo https://github.com/dragonked2/r3v_code/actions
 echo ========================================
 echo.
 pause

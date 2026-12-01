@@ -211,7 +211,7 @@ function BashRenderer({
             <span className="w-2.5 h-2.5 rounded-full bg-[#27C93F]/80" />
           </div>
           <span className="font-mono text-[11px] text-gray-400 font-semibold ml-2">
-            alphacode-sh
+            r3v_code-sh
           </span>
         </div>
 

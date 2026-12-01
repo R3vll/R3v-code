@@ -1,5 +1,5 @@
-// AlphaCode Desktop Bridge Service
-// Connects directly to the real AlphaCode backend engine via WebSocket JSON-line protocol.
+// R3v-code Desktop Bridge Service
+// Connects directly to the real R3v-code backend engine via WebSocket JSON-line protocol.
 // Zero mock data: live streaming responses, live tools execution, live sessions, live models.
 
 export type PromptImage = [mime: string, data: string];
@@ -346,7 +346,7 @@ export interface AccountListResult {
   ok: boolean;
   accounts: AccountDescriptor[];
   active: Record<string, string | undefined>;
-  alphacode_configured: boolean;
+  r3v_code_configured: boolean;
 }
 
 export interface ScheduleResult {
@@ -1260,11 +1260,11 @@ class BridgeService {
     if (isOwnedActive && typeof data.live_reply === 'string') {
       assistantText = data.live_reply;
     } else if (reply.trim()) {
-      const lastAlphaIdx = reply.lastIndexOf('\nAlphaCode\n');
+      const lastAlphaIdx = reply.lastIndexOf('\nR3v-code\n');
       if (lastAlphaIdx !== -1) {
-        assistantText = reply.substring(lastAlphaIdx + '\nAlphaCode\n'.length);
-      } else if (reply.startsWith('AlphaCode\n')) {
-        assistantText = reply.substring('AlphaCode\n'.length);
+        assistantText = reply.substring(lastAlphaIdx + '\nR3v-code\n'.length);
+      } else if (reply.startsWith('R3v-code\n')) {
+        assistantText = reply.substring('R3v-code\n'.length);
       } else {
         assistantText = reply;
       }
@@ -1424,7 +1424,7 @@ class BridgeService {
       this.ws.send(JSON.stringify({ action: 'prompt', request_id: id, session_id: targetSessionId, prompt: content, images }));
       if (!this.liveUpdatesSupported) this.scheduleNextPoll(60);
     } else {
-      this.failStreamingTurn('AlphaCode is disconnected. Wait for it to reconnect before retrying.');
+      this.failStreamingTurn('R3v-code is disconnected. Wait for it to reconnect before retrying.');
     }
 
     return userMsg;

@@ -1,6 +1,6 @@
 //! Reader for the session harness context.
 //!
-//! The alphacode agent tool writes a small JSON document describing what the
+//! The r3v_code agent tool writes a small JSON document describing what the
 //! session has already read and searched, then deletes it after the call. Trace
 //! uses it to prefer files and symbols the agent has already touched, and
 //! outline uses it to mention that part of a file is already in context.

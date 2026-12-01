@@ -52,14 +52,14 @@ interface ConversationViewProps {
 
 function dispatchPrefillPrompt(prompt: string) {
   window.dispatchEvent(
-    new CustomEvent('alphacode:prefill-prompt', {
+    new CustomEvent('r3v_code:prefill-prompt', {
       detail: { prompt, focus: true },
     })
   );
 }
 
 function dispatchOpenModelPicker() {
-  window.dispatchEvent(new CustomEvent('alphacode:open-model-picker'));
+  window.dispatchEvent(new CustomEvent('r3v_code:open-model-picker'));
 }
 
 export function ConversationView({
@@ -180,7 +180,7 @@ export function ConversationView({
       }
       if (!markdown) {
         markdown = messages
-          .map(m => `## ${m.role === 'user' ? 'You' : 'AlphaCode'}\n\n${m.content}`)
+          .map(m => `## ${m.role === 'user' ? 'You' : 'R3v-code'}\n\n${m.content}`)
           .join('\n\n---\n\n');
       }
       if (markdown && (await copyTextToClipboard(markdown))) {
@@ -1288,7 +1288,7 @@ const MessageBubble = React.memo(function MessageBubble({
                   <span>
                     {structuredThinking
                       ? isAr ? 'يفكر في الإجابة…' : 'Thinking…'
-                      : isAr ? 'جاري التحضير والكتابة…' : 'AlphaCode is typing…'}
+                      : isAr ? 'جاري التحضير والكتابة…' : 'R3v-code is typing…'}
                   </span>
                 </div>
               )}

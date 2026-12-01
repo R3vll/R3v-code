@@ -1,7 +1,7 @@
-// AlphaCode – English translations
+// R3v-code – English translations
 export const en = {
   // App
-  appTitle: 'AlphaCode',
+  appTitle: 'R3v-code',
   appSubtitle: 'AI-powered coding assistant',
 
   // Header
@@ -25,7 +25,7 @@ export const en = {
   older: 'Older',
 
   // Composer
-  composerPlaceholder: 'Ask AlphaCode anything…',
+  composerPlaceholder: 'Ask R3v-code anything…',
   send: 'Send',
   stop: 'Stop',
   charCount: '{count} / 16,000',
@@ -43,7 +43,7 @@ export const en = {
   toolCalls: 'Tool calls',
   thinking: 'Thinking…',
   you: 'You',
-  assistant: 'AlphaCode',
+  assistant: 'R3v-code',
   errorResponse: 'Something went wrong. Please try again.',
 
   // Workflow panel

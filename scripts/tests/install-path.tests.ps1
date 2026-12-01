@@ -205,9 +205,9 @@ Write-Host "install.ps1 PATH logic" -ForegroundColor Cyan
 # ---------------------------------------------------------------------------
 
 It 'appends the bin dir to a non-empty user PATH' {
-    $plan = Get-AlphacodePathPlan -UserPath 'C:\a;C:\b' -BinDir 'C:\tools\alphacode\bin'
+    $plan = Get-AlphacodePathPlan -UserPath 'C:\a;C:\b' -BinDir 'C:\tools\r3v_code\bin'
     Assert-True -Condition (-not $plan.AlreadyPresent) -Because 'the dir was absent'
-    Assert-Equal 'C:\a;C:\b;C:\tools\alphacode\bin' $plan.Value
+    Assert-Equal 'C:\a;C:\b;C:\tools\r3v_code\bin' $plan.Value
 }
 
 It 'uses the bin dir alone when there is no user PATH' {
@@ -225,12 +225,12 @@ It 'is idempotent' {
 }
 
 It 'treats a trailing separator as the same directory' {
-    $plan = Get-AlphacodePathPlan -UserPath 'C:\tools\alphacode\bin\' -BinDir 'C:\tools\alphacode\bin'
+    $plan = Get-AlphacodePathPlan -UserPath 'C:\tools\r3v_code\bin\' -BinDir 'C:\tools\r3v_code\bin'
     Assert-True $plan.AlreadyPresent -Because 'Windows treats these as one directory'
 }
 
 It 'matches case-insensitively' {
-    $plan = Get-AlphacodePathPlan -UserPath 'c:\TOOLS\Alphacode\BIN' -BinDir 'C:\tools\alphacode\bin'
+    $plan = Get-AlphacodePathPlan -UserPath 'c:\TOOLS\Alphacode\BIN' -BinDir 'C:\tools\r3v_code\bin'
     Assert-True $plan.AlreadyPresent -Because 'PATH comparison must be case-insensitive'
 }
 
@@ -256,8 +256,8 @@ It 'preserves entries containing spaces' {
 It 'does not treat a sibling directory as the target' {
     # Prefix confusion: removing/appending must match the whole entry, not a
     # string prefix of it.
-    foreach ($sibling in @('C:\tools\alphacode\bin-old', 'C:\tools\alphacode\bin2', 'C:\tools\alphacode')) {
-        $plan = Get-AlphacodePathPlan -UserPath $sibling -BinDir 'C:\tools\alphacode\bin'
+    foreach ($sibling in @('C:\tools\r3v_code\bin-old', 'C:\tools\r3v_code\bin2', 'C:\tools\r3v_code')) {
+        $plan = Get-AlphacodePathPlan -UserPath $sibling -BinDir 'C:\tools\r3v_code\bin'
         Assert-True (-not $plan.AlreadyPresent) -Because "[$sibling] is a different directory"
     }
 }
@@ -300,7 +300,7 @@ It 'prepends the bin dir to the current session PATH' {
         $result = Add-AlphacodeToSessionPath -BinDir 'C:\session\test\bin'
         Assert-Equal 'added' $result.Status
         Assert-True ($env:PATH.StartsWith('C:\session\test\bin;')) `
-            -Because 'the bin dir must lead so `alphacode` wins'
+            -Because 'the bin dir must lead so `r3v_code` wins'
         Assert-True ($env:PATH.Length -gt 3) -Because 'the rest of PATH must be preserved'
     } finally {
         $env:PATH = $before
@@ -378,7 +378,7 @@ It 'falls back to the native token when the extra vars are unset' {
 
 It 'returns null for an architecture it cannot classify' {
     # Must return null, not throw: the caller turns this into an actionable
-    # message that names ALPHACODE_ARCH, rather than dying on a bare switch.
+    # message that names R3V_CODE_ARCH, rather than dying on a bare switch.
     $arch = Get-AlphacodeWindowsArch -NativeArch 'MIPS'
     Assert-True ($null -eq $arch) -Because "got [$arch]"
 }
@@ -567,7 +567,7 @@ It 'dry run reports a plan and writes nothing' {
 
     $beforeProcess = $env:PATH
     # A directory that cannot plausibly already be on the PATH.
-    $probe = 'C:\alphacode-path-test-' + [guid]::NewGuid().ToString('N')
+    $probe = 'C:\r3v_code-path-test-' + [guid]::NewGuid().ToString('N')
     $result = Add-AlphacodeToUserPath -BinDir $probe -DryRun
 
     Assert-Equal 'dry-run' $result.Status
@@ -696,12 +696,12 @@ It 'does not gate the platform on $IsWindows' {
 }
 
 It 'keeps the default install prefix under Programs\' {
-    # The old default was $LOCALAPPDATA\alphacode, which put the binary inside
+    # The old default was $LOCALAPPDATA\r3v_code, which put the binary inside
     # the app's own data directory and disagreed with the documented location.
     #
     # Asserted on $installerCode (comments stripped), not $installerText: the
     # usage banner at the top of the file also mentions
-    # "%LOCALAPPDATA%\Programs\alphacode", so a raw-text search was satisfied by
+    # "%LOCALAPPDATA%\Programs\r3v_code", so a raw-text search was satisfied by
     # a comment and stayed green after the default was reverted.
     #
     # The variable holding LOCALAPPDATA has been renamed more than once
@@ -713,13 +713,13 @@ It 'keeps the default install prefix under Programs\' {
     # double-quoted string would try to evaluate $(...) as a subexpression and
     # eat the backslash that escapes the dollar. Single quotes keep both
     # literal, so the regex sees exactly what is written.
-    Assert-True ($installerCode -match 'Join-Path\s+\$[\w:]+\s+''Programs\\alphacode''') `
-        -Because 'the computed default prefix must be <LOCALAPPDATA>\Programs\alphacode'
+    Assert-True ($installerCode -match 'Join-Path\s+\$[\w:]+\s+''Programs\\r3v_code''') `
+        -Because 'the computed default prefix must be <LOCALAPPDATA>\Programs\r3v_code'
 
-    # Machine scope legitimately uses (Join-Path $pf 'alphacode') for Program
+    # Machine scope legitimately uses (Join-Path $pf 'r3v_code') for Program
     # Files, so this rules out only the *user* scope falling back to the data
     # directory, which is what the prefix above exists to avoid.
-    Assert-True ($installerCode -notmatch 'Join-Path\s+\$(env:)?LOCALAPPDATA\s+''alphacode''') `
+    Assert-True ($installerCode -notmatch 'Join-Path\s+\$(env:)?LOCALAPPDATA\s+''r3v_code''') `
         -Because 'the binary must not live in the app data directory'
 }
 

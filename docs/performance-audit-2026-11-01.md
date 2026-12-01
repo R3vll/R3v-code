@@ -43,4 +43,4 @@ No live provider was called and no accuracy score, connection recovery target, o
 
 The first test run inherited `NO_COLOR=1` and `TERM=dumb`, causing color and animation assertions to fail. Representative failures passed in isolation after removing `NO_COLOR` and setting `TERM=xterm-256color` in the test process. The final full suite used that environment. A new immediate-reveal regression also caught a reasoning-boundary reset; the implementation now drains the frame without applying message-end reset semantics, and the final suite includes the correction. The initial timing failure passed on rerun.
 
-Builds used the VS 2022 MSVC environment and `CARGO_TARGET_DIR=C:\Users\or0to\AppData\Local\Temp\alphacode-target` outside OneDrive.
+Builds used the VS 2022 MSVC environment and `CARGO_TARGET_DIR=C:\Users\or0to\AppData\Local\Temp\r3v_code-target` outside OneDrive.

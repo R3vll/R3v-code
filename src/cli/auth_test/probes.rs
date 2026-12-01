@@ -7,7 +7,7 @@ fn generic_credential_paths_for_provider(
 
     match provider.target {
         crate::provider_catalog::LoginProviderTarget::Alphacode => {
-            vec![config_dir.join(crate::subscription_catalog::ALPHACODE_ENV_FILE)]
+            vec![config_dir.join(crate::subscription_catalog::R3V_CODE_ENV_FILE)]
         }
         crate::provider_catalog::LoginProviderTarget::OpenRouter => {
             vec![config_dir.join("openrouter.env")]
@@ -16,7 +16,7 @@ fn generic_credential_paths_for_provider(
             vec![config_dir.join("openai.env")]
         }
         crate::provider_catalog::LoginProviderTarget::Azure => {
-            vec![config_dir.join(crate::alphacode_base::auth::azure::ENV_FILE)]
+            vec![config_dir.join(crate::r3v_code_base::auth::azure::ENV_FILE)]
         }
         crate::provider_catalog::LoginProviderTarget::Bedrock => {
             vec![config_dir.join(crate::provider::bedrock::ENV_FILE)]
@@ -44,11 +44,11 @@ fn generic_credential_paths_for_provider(
     .collect()
 }
 
-fn auth_state_label(state: crate::alphacode_base::auth::AuthState) -> &'static str {
+fn auth_state_label(state: crate::r3v_code_base::auth::AuthState) -> &'static str {
     match state {
-        crate::alphacode_base::auth::AuthState::Available => "available",
-        crate::alphacode_base::auth::AuthState::Expired => "expired",
-        crate::alphacode_base::auth::AuthState::NotConfigured => "not_configured",
+        crate::r3v_code_base::auth::AuthState::Available => "available",
+        crate::r3v_code_base::auth::AuthState::Expired => "expired",
+        crate::r3v_code_base::auth::AuthState::NotConfigured => "not_configured",
     }
 }
 
@@ -59,7 +59,7 @@ fn probe_generic_provider_auth(
     // Keep generic provider probes provider-local. A DeepSeek/Z.AI/OpenRouter
     // auth-test should never be delayed or wedged by an unrelated Cursor/Gemini
     // external auth probe.
-    let status = crate::alphacode_base::auth::AuthStatus::check_fast();
+    let status = crate::r3v_code_base::auth::AuthStatus::check_fast();
     let assessment = status.assessment_for_provider(provider);
     report.push_step(
         "credential_probe",
@@ -74,7 +74,7 @@ fn probe_generic_provider_auth(
     report.push_step(
         "refresh_probe",
         true,
-        "Skipped: provider does not expose a dedicated refresh probe in alphacode today.".to_string(),
+        "Skipped: provider does not expose a dedicated refresh probe in r3v_code today.".to_string(),
     );
 }
 
@@ -82,7 +82,7 @@ async fn probe_claude_auth(report: &mut AuthTestProviderReport) {
     if let Some(creds) = push_result_step(
         report,
         "credential_probe",
-        crate::alphacode_base::auth::claude::load_credentials(),
+        crate::r3v_code_base::auth::claude::load_credentials(),
         |creds| {
             format!(
                 "Loaded Claude credentials (expires_at={}).",
@@ -93,7 +93,7 @@ async fn probe_claude_auth(report: &mut AuthTestProviderReport) {
         push_result_step(
             report,
             "refresh_probe",
-            crate::alphacode_base::auth::oauth::refresh_claude_tokens(&creds.refresh_token).await,
+            crate::r3v_code_base::auth::oauth::refresh_claude_tokens(&creds.refresh_token).await,
             |tokens| {
                 format!(
                     "Claude token refresh succeeded (new_expires_at={}).",
@@ -108,7 +108,7 @@ async fn probe_openai_auth(report: &mut AuthTestProviderReport) {
     if let Some(creds) = push_result_step(
         report,
         "credential_probe",
-        crate::alphacode_base::auth::codex::load_credentials(),
+        crate::r3v_code_base::auth::codex::load_credentials(),
         |creds| {
             if creds.refresh_token.trim().is_empty() {
                 "Loaded OpenAI API key credentials (no refresh token present).".to_string()
@@ -130,7 +130,7 @@ async fn probe_openai_auth(report: &mut AuthTestProviderReport) {
             push_result_step(
                 report,
                 "refresh_probe",
-                crate::alphacode_base::auth::oauth::refresh_openai_tokens(&creds.refresh_token).await,
+                crate::r3v_code_base::auth::oauth::refresh_openai_tokens(&creds.refresh_token).await,
                 |tokens| {
                     format!(
                         "OpenAI token refresh succeeded (new_expires_at={}).",
@@ -146,8 +146,8 @@ async fn probe_gemini_auth(report: &mut AuthTestProviderReport) {
     // Prefer the official Gemini Developer API key when configured: it is a
     // static credential (no refresh handshake) pointed at
     // generativelanguage.googleapis.com, so we only assert that it loads.
-    if crate::alphacode_base::auth::gemini::has_api_key() {
-        let detail = match crate::alphacode_base::auth::gemini::api_key() {
+    if crate::r3v_code_base::auth::gemini::has_api_key() {
+        let detail = match crate::r3v_code_base::auth::gemini::api_key() {
             Some(_) => "Loaded Gemini Developer API key (generativelanguage.googleapis.com).",
             None => "Gemini Developer API key reported present but failed to load.",
         };
@@ -158,7 +158,7 @@ async fn probe_gemini_auth(report: &mut AuthTestProviderReport) {
     if push_result_step(
         report,
         "credential_probe",
-        crate::alphacode_base::auth::gemini::load_tokens(),
+        crate::r3v_code_base::auth::gemini::load_tokens(),
         |tokens| {
             format!(
                 "Loaded Gemini tokens{} (expires_at={}).",
@@ -172,7 +172,7 @@ async fn probe_gemini_auth(report: &mut AuthTestProviderReport) {
         push_result_step(
             report,
             "refresh_probe",
-            crate::alphacode_base::auth::gemini::load_or_refresh_tokens().await,
+            crate::r3v_code_base::auth::gemini::load_or_refresh_tokens().await,
             |tokens| {
                 format!(
                     "Gemini token load/refresh succeeded (expires_at={}).",
@@ -187,7 +187,7 @@ async fn probe_antigravity_auth(report: &mut AuthTestProviderReport) {
     if push_result_step(
         report,
         "credential_probe",
-        crate::alphacode_base::auth::antigravity::load_tokens(),
+        crate::r3v_code_base::auth::antigravity::load_tokens(),
         |tokens| {
             format!(
                 "Loaded Antigravity OAuth tokens{} (expires_at={}).",
@@ -201,7 +201,7 @@ async fn probe_antigravity_auth(report: &mut AuthTestProviderReport) {
         push_result_step(
             report,
             "refresh_probe",
-            crate::alphacode_base::auth::antigravity::load_or_refresh_tokens().await,
+            crate::r3v_code_base::auth::antigravity::load_or_refresh_tokens().await,
             |tokens| {
                 format!(
                     "Antigravity token load/refresh succeeded (expires_at={}).",
@@ -213,8 +213,8 @@ async fn probe_antigravity_auth(report: &mut AuthTestProviderReport) {
 }
 
 async fn probe_google_auth(report: &mut AuthTestProviderReport) {
-    let creds_result = crate::alphacode_base::auth::google::load_credentials();
-    let tokens_result = crate::alphacode_base::auth::google::load_tokens();
+    let creds_result = crate::r3v_code_base::auth::google::load_credentials();
+    let tokens_result = crate::r3v_code_base::auth::google::load_tokens();
     match (creds_result, tokens_result) {
         (Ok(creds), Ok(tokens)) => {
             report.push_step(
@@ -226,7 +226,7 @@ async fn probe_google_auth(report: &mut AuthTestProviderReport) {
                     auth_email_suffix(tokens.email.as_deref())
                 ),
             );
-            match crate::alphacode_base::auth::google::get_valid_token().await {
+            match crate::r3v_code_base::auth::google::get_valid_token().await {
                 Ok(_) => report.push_step(
                     "refresh_probe",
                     true,
@@ -244,7 +244,7 @@ async fn probe_copilot_auth(report: &mut AuthTestProviderReport) {
     if let Some(token) = push_result_step(
         report,
         "credential_probe",
-        crate::alphacode_base::auth::copilot::load_github_token(),
+        crate::r3v_code_base::auth::copilot::load_github_token(),
         |token| {
             format!(
                 "Loaded GitHub OAuth token for Copilot ({} chars).",
@@ -256,7 +256,7 @@ async fn probe_copilot_auth(report: &mut AuthTestProviderReport) {
         push_result_step(
             report,
             "refresh_probe",
-            crate::alphacode_base::auth::copilot::exchange_github_token(&client, &token).await,
+            crate::r3v_code_base::auth::copilot::exchange_github_token(&client, &token).await,
             |api_token| {
                 format!(
                     "Exchanged GitHub token for Copilot API token (expires_at={}).",
@@ -268,9 +268,9 @@ async fn probe_copilot_auth(report: &mut AuthTestProviderReport) {
 }
 
 async fn probe_cursor_auth(report: &mut AuthTestProviderReport) {
-    let has_api_key = crate::alphacode_base::auth::cursor::has_cursor_api_key();
-    let has_auth_file = crate::alphacode_base::auth::cursor::has_cursor_auth_file_token();
-    let has_vscdb = crate::alphacode_base::auth::cursor::has_cursor_vscdb_token();
+    let has_api_key = crate::r3v_code_base::auth::cursor::has_cursor_api_key();
+    let has_auth_file = crate::r3v_code_base::auth::cursor::has_cursor_auth_file_token();
+    let has_vscdb = crate::r3v_code_base::auth::cursor::has_cursor_vscdb_token();
     let ok = has_api_key || has_auth_file || has_vscdb;
     report.push_step(
         "credential_probe",
@@ -283,7 +283,7 @@ async fn probe_cursor_auth(report: &mut AuthTestProviderReport) {
     report.push_step(
         "refresh_probe",
         true,
-        "Skipped: Cursor provider does not expose a native refresh-token probe in alphacode today."
+        "Skipped: Cursor provider does not expose a native refresh-token probe in r3v_code today."
             .to_string(),
     );
 }

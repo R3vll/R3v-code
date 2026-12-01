@@ -25,7 +25,7 @@ so re-introducing a plaintext bundle (or pasting one of these literals into
 Rust source) is caught here instead of on VirusTotal.
 
 Usage:
-    python scripts/verify-no-av-triggers.py path/to/alphacode.exe [more...]
+    python scripts/verify-no-av-triggers.py path/to/r3v_code.exe [more...]
 
 Exit codes:
     0  no known trigger strings present

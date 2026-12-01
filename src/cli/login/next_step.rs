@@ -11,22 +11,22 @@
 pub(super) fn local_endpoint_hint(provider_id: &str) -> String {
     match provider_id {
         "ollama" => "Next step: install a model with `ollama pull llama3.2`, then run \
-             `alphacode --provider ollama --model llama3.2 run 'hello'`."
+             `r3v_code --provider ollama --model llama3.2 run 'hello'`."
             .to_string(),
         "lmstudio" => {
-            "Next step: load a chat model in LM Studio's Local Server, then run alphacode \
+            "Next step: load a chat model in LM Studio's Local Server, then run r3v_code \
              with that exact model id, for example \
-             `alphacode --provider lmstudio --model <model-id> run 'hello'`."
+             `r3v_code --provider lmstudio --model <model-id> run 'hello'`."
                 .to_string()
         }
         "dragonmeta" => {
             "Next step: start the Alpha server with `alpha serve` in your ember project, \
-             then run `alphacode --provider dragonmeta --model alpha run 'hello'`."
+             then run `r3v_code --provider dragonmeta --model alpha run 'hello'`."
                 .to_string()
         }
         other => format!(
-            "Next step: run alphacode with a model available on this endpoint, for example \
-             `alphacode --provider {} --model <model-id> run 'hello'`.",
+            "Next step: run r3v_code with a model available on this endpoint, for example \
+             `r3v_code --provider {} --model <model-id> run 'hello'`.",
             other
         ),
     }
@@ -52,15 +52,15 @@ mod tests {
     fn extracted_hints_match_the_strings_login_printed_before_extraction() {
         assert_eq!(
             local_endpoint_hint("ollama"),
-            "Next step: install a model with `ollama pull llama3.2`, then run `alphacode --provider ollama --model llama3.2 run 'hello'`."
+            "Next step: install a model with `ollama pull llama3.2`, then run `r3v_code --provider ollama --model llama3.2 run 'hello'`."
         );
         assert_eq!(
             local_endpoint_hint("lmstudio"),
-            "Next step: load a chat model in LM Studio's Local Server, then run alphacode with that exact model id, for example `alphacode --provider lmstudio --model <model-id> run 'hello'`."
+            "Next step: load a chat model in LM Studio's Local Server, then run r3v_code with that exact model id, for example `r3v_code --provider lmstudio --model <model-id> run 'hello'`."
         );
         assert_eq!(
             local_endpoint_hint("ollama-turbo"),
-            "Next step: run alphacode with a model available on this endpoint, for example `alphacode --provider ollama-turbo --model <model-id> run 'hello'`."
+            "Next step: run r3v_code with a model available on this endpoint, for example `r3v_code --provider ollama-turbo --model <model-id> run 'hello'`."
         );
     }
 

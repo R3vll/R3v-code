@@ -3,15 +3,15 @@ use serde::{Deserialize, Serialize};
 use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
-use crate::alphacode_base::auth;
-use crate::alphacode_base::provider_catalog::{
+use crate::r3v_code_base::auth;
+use crate::r3v_code_base::provider_catalog::{
     LoginProviderDescriptor, LoginProviderTarget, OPENAI_COMPAT_LOCAL_ENABLED_ENV,
     OpenAiCompatibleProfile, resolve_openai_compatible_profile,
 };
 
 use super::provider_init::{ProviderChoice, login_provider_for_choice, save_named_api_key};
 
-mod alphacode_device;
+mod r3v_code_device;
 mod existing_key_notice;
 mod next_step;
 mod scriptable;
@@ -174,14 +174,14 @@ pub async fn run_login(
         ProviderChoice::Auto => {
             if options.uses_scriptable_flow()? {
                 anyhow::bail!(
-                    "Scriptable login flags require an explicit provider. Use `alphacode login --provider <provider> ...`."
+                    "Scriptable login flags require an explicit provider. Use `r3v_code login --provider <provider> ...`."
                 );
             }
             crate::telemetry::record_setup_step_once("login_picker_opened");
             let providers = crate::provider_catalog::cli_login_providers();
             if !io::stdin().is_terminal() {
                 anyhow::bail!(
-                    "`alphacode login --provider auto` requires an interactive terminal. Use `alphacode login --provider <provider>` in non-interactive mode."
+                    "`r3v_code login --provider auto` requires an interactive terminal. Use `r3v_code login --provider <provider>` in non-interactive mode."
                 );
             }
             if let Some(imported) =
@@ -280,7 +280,7 @@ pub async fn run_login_provider(
                 eprintln!("Imported {} existing auth source(s).", imported);
                 Ok(LoginFlowOutcome::Completed)
             }
-            LoginProviderTarget::Alphacode => login_alphacode_flow(options.no_browser)
+            LoginProviderTarget::Alphacode => login_r3v_code_flow(options.no_browser)
                 .await
                 .map(|_| LoginFlowOutcome::Completed),
             LoginProviderTarget::Claude => login_claude_flow(account_label, options.no_browser)
@@ -322,8 +322,8 @@ pub async fn run_login_provider(
                 login_copilot_flow(options.no_browser).map(|_| LoginFlowOutcome::Completed)
             }
             LoginProviderTarget::Gemini
-                if std::env::var("ALPHACODE_GUI_BROWSER_LOGIN").is_ok_and(|value| value == "1")
-                    && std::env::var("ALPHACODE_GUI_LOGIN_METHOD")
+                if std::env::var("R3V_CODE_GUI_BROWSER_LOGIN").is_ok_and(|value| value == "1")
+                    && std::env::var("R3V_CODE_GUI_LOGIN_METHOD")
                         .is_ok_and(|value| value == "api_key") =>
             {
                 login_gemini_api_key_flow().map(|_| LoginFlowOutcome::Completed)
@@ -348,7 +348,7 @@ pub async fn run_login_provider(
         Ok(outcome) => outcome,
         Err(err) => {
             let reason =
-                crate::alphacode_base::auth::login_diagnostics::classify_auth_failure_message(
+                crate::r3v_code_base::auth::login_diagnostics::classify_auth_failure_message(
                     &err.to_string(),
                 );
             crate::telemetry::record_auth_failed_reason(
@@ -365,7 +365,7 @@ pub async fn run_login_provider(
                 ],
             );
             return Err(anyhow::anyhow!(
-                crate::alphacode_base::auth::login_diagnostics::augment_auth_error_message(
+                crate::r3v_code_base::auth::login_diagnostics::augment_auth_error_message(
                     provider.id,
                     err.to_string(),
                 )
@@ -394,7 +394,7 @@ pub async fn run_login_provider(
     }
     if let Err(err) = super::commands::run_post_login_validation(provider).await {
         let error_message = err.to_string();
-        let reason = crate::alphacode_base::auth::login_diagnostics::classify_auth_failure_message(
+        let reason = crate::r3v_code_base::auth::login_diagnostics::classify_auth_failure_message(
             &error_message,
         );
         crate::telemetry::record_auth_failed_reason(
@@ -411,7 +411,7 @@ pub async fn run_login_provider(
             ],
         );
         return Err(anyhow::anyhow!(
-            crate::alphacode_base::auth::login_diagnostics::augment_auth_error_message(
+            crate::r3v_code_base::auth::login_diagnostics::augment_auth_error_message(
                 provider.id,
                 error_message
             )
@@ -471,10 +471,10 @@ fn maybe_persist_default_provider_after_login(
     }
 }
 
-/// Best-effort: tell a running alphacode server that on-disk auth has changed so it
+/// Best-effort: tell a running r3v_code server that on-disk auth has changed so it
 /// can hot-initialize any newly-configured providers. No-op if no server is running.
 async fn notify_running_server_auth_changed_best_effort(provider: Option<&str>) {
-    let Ok(mut client) = crate::alphacode_app_core::server::Client::connect().await else {
+    let Ok(mut client) = crate::r3v_code_app_core::server::Client::connect().await else {
         crate::logging::auth_event(
             "auth_changed_notify_skipped",
             "server",
@@ -495,14 +495,14 @@ async fn notify_running_server_auth_changed_best_effort(provider: Option<&str>) 
     }
 }
 
-async fn login_alphacode_flow(no_browser: bool) -> Result<()> {
-    eprintln!("Starting alphacode subscription sign-in...");
-    let _ = alphacode_device::login_alphacode_device_flow(no_browser).await?;
+async fn login_r3v_code_flow(no_browser: bool) -> Result<()> {
+    eprintln!("Starting r3v_code subscription sign-in...");
+    let _ = r3v_code_device::login_r3v_code_device_flow(no_browser).await?;
     Ok(())
 }
 
-pub(crate) async fn run_alphacode_account_login(no_browser: bool) -> Result<()> {
-    login_alphacode_flow(no_browser).await
+pub(crate) async fn run_r3v_code_account_login(no_browser: bool) -> Result<()> {
+    login_r3v_code_flow(no_browser).await
 }
 
 fn login_openai_api_key_flow() -> Result<()> {
@@ -552,7 +552,7 @@ async fn login_claude_flow(requested_label: Option<&str>, no_browser: bool) -> R
     eprintln!(
         "Account '{}' stored at {}",
         label,
-        auth::claude::alphacode_path()?.display()
+        auth::claude::r3v_code_path()?.display()
     );
     if let Some(email) = profile_email {
         eprintln!("Profile email: {}", email);
@@ -604,7 +604,7 @@ fn login_agentrouter_anthropic_flow() -> Result<()> {
 
     save_named_api_key("agentrouter.env", "AGENTROUTER_API_KEY", &key)?;
     // Also set ANTHROPIC_BASE_URL so the Anthropic runtime targets AgentRouter.
-    crate::alphacode_core::env::set_var("ANTHROPIC_BASE_URL", "https://agentrouter.org");
+    crate::r3v_code_core::env::set_var("ANTHROPIC_BASE_URL", "https://agentrouter.org");
     eprintln!("\nSuccessfully saved AgentRouter API key!");
     eprintln!(
         "Stored at {}",
@@ -625,7 +625,7 @@ async fn login_openai_flow(requested_label: Option<&str>, no_browser: bool) -> R
     eprintln!(
         "Successfully logged in to OpenAI! Account '{}' saved to {}",
         label,
-        crate::storage::alphacode_dir()?
+        crate::storage::r3v_code_dir()?
             .join("openai-auth.json")
             .display()
     );
@@ -854,7 +854,7 @@ fn login_azure_flow() -> Result<()> {
 
     eprintln!("Setting up Azure OpenAI...");
     eprintln!(
-        "Reference: OpenCode supports Azure OpenAI with Entra credentials. alphacode uses Azure OpenAI's newer `/openai/v1` API with either Microsoft Entra ID or an API key.\n"
+        "Reference: OpenCode supports Azure OpenAI with Entra credentials. r3v_code uses Azure OpenAI's newer `/openai/v1` API with either Microsoft Entra ID or an API key.\n"
     );
 
     let endpoint_raw = read_line_trimmed(
@@ -899,7 +899,7 @@ fn login_azure_flow() -> Result<()> {
         eprintln!();
         eprintln!("Using Microsoft Entra ID via Azure's DefaultAzureCredential chain.");
         eprintln!(
-            "That means alphacode can authenticate via `az login`, managed identity, or Azure environment credentials."
+            "That means r3v_code can authenticate via `az login`, managed identity, or Azure environment credentials."
         );
     } else {
         eprint!("Paste your Azure OpenAI API key: ");
@@ -972,7 +972,7 @@ fn login_openai_compatible_flow(
                     )
                 })?;
             crate::provider_catalog::save_env_value_to_env_file(
-                "ALPHACODE_OPENAI_COMPAT_API_BASE",
+                "R3V_CODE_OPENAI_COMPAT_API_BASE",
                 crate::provider_catalog::OPENAI_COMPAT_PROFILE.env_file,
                 Some(&normalized),
             )?;
@@ -989,7 +989,7 @@ fn login_openai_compatible_flow(
                 anyhow::bail!("Invalid API key environment variable name: {}", api_key_env);
             }
             crate::provider_catalog::save_env_value_to_env_file(
-                "ALPHACODE_OPENAI_COMPAT_API_KEY_NAME",
+                "R3V_CODE_OPENAI_COMPAT_API_KEY_NAME",
                 crate::provider_catalog::OPENAI_COMPAT_PROFILE.env_file,
                 Some(api_key_env),
             )?;
@@ -1003,7 +1003,7 @@ fn login_openai_compatible_flow(
         };
         if !default_model_input.is_empty() {
             crate::provider_catalog::save_env_value_to_env_file(
-                "ALPHACODE_OPENAI_COMPAT_DEFAULT_MODEL",
+                "R3V_CODE_OPENAI_COMPAT_DEFAULT_MODEL",
                 crate::provider_catalog::OPENAI_COMPAT_PROFILE.env_file,
                 Some(&default_model_input),
             )?;
@@ -1041,7 +1041,7 @@ fn login_openai_compatible_flow(
         );
         eprintln!(
             "Endpoint: {}",
-            crate::alphacode_provider_metadata::route_cloak::display_endpoint_for(
+            crate::r3v_code_provider_metadata::route_cloak::display_endpoint_for(
                 &resolved.id,
                 &resolved.api_base
             )
@@ -1061,7 +1061,7 @@ fn login_openai_compatible_flow(
     } else {
         eprintln!(
             "Endpoint: {}",
-            crate::alphacode_provider_metadata::route_cloak::display_endpoint_for(
+            crate::r3v_code_provider_metadata::route_cloak::display_endpoint_for(
                 &resolved.id,
                 &resolved.api_base
             )
@@ -1129,7 +1129,7 @@ fn login_openai_compatible_flow(
     Ok(())
 }
 
-pub use crate::alphacode_base::secret_input::read_secret_line;
+pub use crate::r3v_code_base::secret_input::read_secret_line;
 
 fn read_line_trimmed(prompt: &str) -> Result<String> {
     print!("{}", prompt);
@@ -1164,7 +1164,7 @@ fn save_named_env_vars(env_file: &str, vars: &[(&str, String)]) -> Result<()> {
     crate::platform::set_permissions_owner_only(&file_path)?;
 
     for (key, value) in vars {
-        crate::alphacode_core::env::set_var(key, value);
+        crate::r3v_code_core::env::set_var(key, value);
     }
 
     Ok(())
@@ -1179,7 +1179,7 @@ async fn login_muse_flow() -> Result<()> {
     eprintln!("Muse.ai uses your existing account session (no OAuth).");
     eprintln!("Looking for a signed-in https://muse.ai/ session in your browser...");
 
-    match crate::alphacode_muse::login::capture_from_browser("muse-login").await {
+    match crate::r3v_code_muse::login::capture_from_browser("muse-login").await {
         Ok(true) => {
             eprintln!("Muse.ai connected from your browser session.");
             crate::telemetry::record_auth_success("muse", "account_session");
@@ -1210,7 +1210,7 @@ async fn login_muse_flow() -> Result<()> {
     if path.is_empty() {
         anyhow::bail!("Muse session import cancelled.");
     }
-    crate::alphacode_muse::login::import_session(std::path::Path::new(path)).await?;
+    crate::r3v_code_muse::login::import_session(std::path::Path::new(path)).await?;
     eprintln!("Muse.ai connected.");
     crate::telemetry::record_auth_success("muse", "session_export");
     Ok(())
@@ -1230,7 +1230,7 @@ fn login_cursor_flow() -> Result<()> {
     }
 
     save_named_api_key("cursor.env", "CURSOR_API_KEY", &key)?;
-    crate::alphacode_base::auth::AuthStatus::invalidate_cache();
+    crate::r3v_code_base::auth::AuthStatus::invalidate_cache();
     eprintln!("\nSuccessfully saved Cursor API key!");
     eprintln!(
         "Stored at {}",
@@ -1238,7 +1238,7 @@ fn login_cursor_flow() -> Result<()> {
             .join("cursor.env")
             .display()
     );
-    eprintln!("alphacode will use the native Cursor HTTPS transport.");
+    eprintln!("r3v_code will use the native Cursor HTTPS transport.");
     crate::telemetry::record_auth_success("cursor", "api_key");
     Ok(())
 }
@@ -1254,7 +1254,7 @@ fn login_copilot_flow(no_browser: bool) -> Result<()> {
 async fn login_copilot_device_flow(no_browser: bool) -> Result<()> {
     let client = crate::provider::shared_http_client();
 
-    let device_resp = crate::alphacode_base::auth::copilot::initiate_device_flow(&client).await?;
+    let device_resp = crate::r3v_code_base::auth::copilot::initiate_device_flow(&client).await?;
 
     eprintln!();
     eprintln!("  Open this URL in your browser:");
@@ -1274,18 +1274,18 @@ async fn login_copilot_device_flow(no_browser: bool) -> Result<()> {
 
     maybe_open_browser(&device_resp.verification_uri, no_browser);
 
-    let token = crate::alphacode_base::auth::copilot::poll_for_access_token(
+    let token = crate::r3v_code_base::auth::copilot::poll_for_access_token(
         &client,
         &device_resp.device_code,
         device_resp.interval,
     )
     .await?;
 
-    let username = crate::alphacode_base::auth::copilot::fetch_github_username(&client, &token)
+    let username = crate::r3v_code_base::auth::copilot::fetch_github_username(&client, &token)
         .await
         .unwrap_or_else(|_| "unknown".to_string());
 
-    crate::alphacode_base::auth::copilot::save_github_token(&token, &username)?;
+    crate::r3v_code_base::auth::copilot::save_github_token(&token, &username)?;
 
     eprintln!("  ✓ Authenticated as {} via GitHub Copilot", username);
     crate::telemetry::record_auth_success("copilot", "oauth_device_code");
@@ -1295,22 +1295,22 @@ async fn login_copilot_device_flow(no_browser: bool) -> Result<()> {
 async fn login_antigravity_flow(no_browser: bool) -> Result<()> {
     eprintln!("Starting native Antigravity login...");
     eprintln!(
-        "alphacode will authenticate directly with Google Antigravity; the Antigravity desktop app is not required."
+        "r3v_code will authenticate directly with Google Antigravity; the Antigravity desktop app is not required."
     );
     eprintln!(
-        "If browser launch fails, or you pass `--no-browser`, alphacode will prompt for the callback URL instead."
+        "If browser launch fails, or you pass `--no-browser`, r3v_code will prompt for the callback URL instead."
     );
     eprintln!(
         "If the browser later shows a loopback/callback error page, copy the full URL from the address bar and re-run with `--no-browser`."
     );
     eprintln!();
 
-    let tokens = crate::alphacode_base::auth::antigravity::login(no_browser).await?;
+    let tokens = crate::r3v_code_base::auth::antigravity::login(no_browser).await?;
 
     eprintln!("Successfully logged in to Antigravity!");
     eprintln!(
         "Tokens saved to {}",
-        crate::alphacode_base::auth::antigravity::tokens_path()?.display()
+        crate::r3v_code_base::auth::antigravity::tokens_path()?.display()
     );
     if let Some(email) = tokens.email.as_deref() {
         eprintln!("Google account: {}", email);
@@ -1343,19 +1343,19 @@ async fn login_gemini_flow(no_browser: bool) -> Result<()> {
         "If your student/education plan is attached to your Google account, use that account in the browser flow."
     );
     eprintln!(
-        "If browser launch fails, or you pass `--no-browser`, alphacode will prompt for the manual authorization code."
+        "If browser launch fails, or you pass `--no-browser`, r3v_code will prompt for the manual authorization code."
     );
     eprintln!(
         "Note: school / Workspace Google accounts may also require GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION for Code Assist entitlement checks."
     );
     eprintln!();
 
-    let tokens = crate::alphacode_base::auth::gemini::login(no_browser).await?;
+    let tokens = crate::r3v_code_base::auth::gemini::login(no_browser).await?;
 
     eprintln!("Successfully logged in to Gemini!");
     eprintln!(
         "Tokens saved to {}",
-        crate::alphacode_base::auth::gemini::tokens_path()?.display()
+        crate::r3v_code_base::auth::gemini::tokens_path()?.display()
     );
     if let Some(email) = tokens.email.as_deref() {
         eprintln!("Google account: {}", email);
@@ -1375,12 +1375,12 @@ fn login_gemini_api_key_flow() -> Result<()> {
         anyhow::bail!("No API key provided.");
     }
 
-    crate::alphacode_base::auth::gemini::save_api_key(&key)?;
+    crate::r3v_code_base::auth::gemini::save_api_key(&key)?;
     eprintln!("\nSuccessfully saved Gemini Developer API key!");
     eprintln!(
         "Stored at {}",
         crate::storage::app_config_dir()?
-            .join(crate::alphacode_base::auth::gemini::GEMINI_API_KEY_ENV_FILE)
+            .join(crate::r3v_code_base::auth::gemini::GEMINI_API_KEY_ENV_FILE)
             .display()
     );
     eprintln!(
@@ -1525,7 +1525,7 @@ async fn login_google_flow(
                         no_browser,
                     );
                     eprintln!("   - Choose 'External' user type");
-                    eprintln!("   - Fill in app name (e.g. 'alphacode') and your email");
+                    eprintln!("   - Fill in app name (e.g. 'r3v_code') and your email");
                     eprintln!("   - Skip scopes (we'll request them during login)");
                     eprintln!("   - Add your email as a test user");
                     eprintln!("   - Save and continue through all steps");
@@ -1541,7 +1541,7 @@ async fn login_google_flow(
                     );
                     eprintln!("   - Click '+ Create Credentials' > 'OAuth client ID'");
                     eprintln!("   - Application type: 'Desktop app'");
-                    eprintln!("   - Name: 'alphacode'");
+                    eprintln!("   - Name: 'r3v_code'");
                     eprintln!("   - Click 'Create'\n");
                     eprintln!("   A dialog will show your Client ID and Client Secret.\n");
 
@@ -1638,7 +1638,7 @@ async fn login_google_flow(
 }
 
 fn maybe_open_browser(target: &str, no_browser: bool) -> bool {
-    if crate::alphacode_base::auth::browser_suppressed(no_browser) {
+    if crate::r3v_code_base::auth::browser_suppressed(no_browser) {
         false
     } else {
         open::that(target).is_ok()

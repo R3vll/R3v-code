@@ -1,5 +1,5 @@
 @echo off
-REM Rerunnable Windows build/test wrapper for alphacode.
+REM Rerunnable Windows build/test wrapper for r3v_code.
 REM Loads the MSVC environment in-process, then runs the given cargo arguments.
 setlocal
 set "VCVARS=%ProgramFiles(x86)%\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
@@ -12,7 +12,7 @@ if errorlevel 1 (
   echo FAIL: could not initialise the MSVC environment 1>&2
   exit /b 3
 )
-set "CARGO_TARGET_DIR=%LOCALAPPDATA%\Temp\alphacode-target"
+set "CARGO_TARGET_DIR=%LOCALAPPDATA%\Temp\r3v_code-target"
 cd /d "%~dp0.."
 cargo %*
 exit /b %ERRORLEVEL%

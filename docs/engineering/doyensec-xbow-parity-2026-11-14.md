@@ -1,4 +1,4 @@
-# Doyensec comparison and AlphaCode capability work
+# Doyensec comparison and R3v-code capability work
 
 ## Objective and current result
 
@@ -80,7 +80,7 @@ Current reference: XBOW's public [results guidance](https://docs.xbow.com/consol
 Those are vendor descriptions, not independently reproduced product results.
 Do not treat limitations in the older study as current XBOW limitations.
 
-| Capability | AlphaCode evidence and remaining acceptance condition |
+| Capability | R3v-code evidence and remaining acceptance condition |
 | --- | --- |
 | Autonomous discovery and adaptation | Scanner execution and durable lead records exist; prove a complete source/HTTP/browser investigation loop on reset applications, including failed strategies and blockers. |
 | Authenticated web/API testing | HTTP/browser tools exist; test identity isolation, session refresh, horizontal/vertical/tenant controls and replay artifacts end to end. This change exposes offline read evidence review only. |

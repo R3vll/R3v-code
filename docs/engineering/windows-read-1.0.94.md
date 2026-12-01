@@ -1,6 +1,6 @@
 # Windows READ and release corrections for 1.0.94
 
-READ executes in the native AlphaCode process, using the Windows account and
+READ executes in the native R3v-code process, using the Windows account and
 filesystem visible to that process. It does not start an isolated filesystem
 sandbox. Remote sessions execute on the server host; mapped drives must be
 visible to that server account/session. Windows ACLs still apply.
