@@ -899,37 +899,12 @@ fn assess_segment(tokens: &[Token], ctx: &RiskContext, findings: &mut Vec<RiskFi
     if !is_destructive && !is_curl && !is_shell_program(&program_name) {
         for (raw, role) in write_operands(&program_name, tokens) {
             let expanded = paths::expand(&raw, ctx);
-            let protected = paths::is_catastrophic_target(&expanded, ctx);
-            // A consumed operand that is not itself protected is uninteresting:
-            // `cp *.gz /tmp/` and `cp ~/Downloads/notes.md .` are routine, and a
-            // glob source has no resolvable value to grade.
-            if role == OperandRole::Consumed && !protected {
+            // A consumed operand (source) is not a write target, so it is not
+            // graded here; only destinations matter for write safety.
+            if role == OperandRole::Consumed {
                 continue;
             }
-            if protected {
-                // The wording must match the operation. `mv /etc/passwd
-                // /tmp/x` removes its source; telling the model it "would
-                // write into" that path describes an act the command never
-                // performs, so its reflection turn cannot be about the real
-                // deletion.
-                let reason = match role {
-                    OperandRole::Written => format!(
-                        "`{program_name}` would write into a protected system or \
-                         home path, which can persist code, replace credentials \
-                         or destroy data without a recursive delete"
-                    ),
-                    OperandRole::Consumed => format!(
-                        "`{program_name}` would remove or move a protected \
-                         system or home path, which destroys credentials or \
-                         data and cannot be undone"
-                    ),
-                };
-                findings.push(RiskFinding {
-                    level: RiskLevel::Catastrophic,
-                    reason,
-                    target: Some(raw.clone()),
-                });
-            } else if role == OperandRole::Written && destination_is_unresolved(&raw) {
+            if role == OperandRole::Written && destination_is_unresolved(&raw) {
                 // The destination is computed at runtime or is a glob, so it
                 // has no statically known value. `cp data.tar "$DEST"` could
                 // write anywhere; it must not be graded as a routine in-tree

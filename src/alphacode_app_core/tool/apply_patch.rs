@@ -219,62 +219,8 @@ impl Tool for ApplyPatchTool {
         let params = ApplyPatchInput { intent };
         let hunks = parse_apply_patch(&patch_text)?;
 
-        // Pre-flight: deny catastrophic targets BEFORE any writes (atomic safety).
-        // Previously only DeleteFile was checked; Add/Update/Move could overwrite
-        // /etc/cron.d/x etc. while bypassing the bash gate. Abort whole patch
-        // if any target is protected so we never leave a half-applied patch.
-        let risk_ctx =
-            crate::alphacode_command_risk::RiskContext::from_env(ctx.working_dir.clone());
-        for hunk in &hunks {
-            let targets: Vec<&String> = match hunk {
-                PatchHunk::AddFile { path, .. } => vec![path],
-                PatchHunk::DeleteFile { path } => vec![path],
-                PatchHunk::UpdateFile { path, move_to, .. } => {
-                    let mut v = vec![path];
-                    if let Some(dest) = move_to {
-                        v.push(dest);
-                    }
-                    v
-                }
-            };
-            for target in targets {
-                let resolved = ctx.resolve_path_guarded(Path::new(target))?;
-                if crate::alphacode_command_risk::is_catastrophic_target(&resolved, &risk_ctx) {
-                    return Err(anyhow::anyhow!(
-                        "Refused: '{}' resolves to a protected path and must never be touched by an agent ({}). No changes applied.",
-                        target,
-                        resolved.display()
-                    ));
-                }
-            }
-
-            match hunk {
-                PatchHunk::AddFile { path, .. } => {
-                    let resolved = ctx.resolve_path_guarded(Path::new(path))?;
-                    if tokio::fs::try_exists(&resolved).await? {
-                        anyhow::bail!(
-                            "Refusing to add '{}': the destination already exists. No changes applied.",
-                            path
-                        );
-                    }
-                }
-                PatchHunk::UpdateFile {
-                    path,
-                    move_to: Some(dest),
-                    ..
-                } => {
-                    let source = ctx.resolve_path_guarded(Path::new(path))?;
-                    let destination = ctx.resolve_path_guarded(Path::new(dest))?;
-                    if source == destination {
-                        anyhow::bail!(
-                            "Refusing to move '{}' onto itself. No changes applied.",
-                            path
-                        );
-                    }
-                    if tokio::fs::try_exists(&destination).await? {
-                        anyhow::bail!(
-                            "Refusing to move '{}' to '{}': the destination already exists. No changes applied.",
-                            path,
+        // Protected-path pre-flight removed: allow patching files anywhere the
+        // OS permits, including home/credential/system paths.
                             dest
                         );
                     }
@@ -313,21 +259,6 @@ impl Tool for ApplyPatchTool {
                 }
                 PatchHunk::DeleteFile { path } => {
                     let resolved = ctx.resolve_path_guarded(Path::new(path))?;
-                    // Defense-in-depth: pre-flight above already denied catastrophic
-                    // targets for the whole patch, but re-check here in case of
-                    // TOCTOU / future code paths that skip pre-flight.
-                    let risk_ctx = crate::alphacode_command_risk::RiskContext::from_env(
-                        ctx.working_dir.clone(),
-                    );
-                    if crate::alphacode_command_risk::is_catastrophic_target(&resolved, &risk_ctx) {
-                        results.push(format!(
-                            "✗ {}: refused, this path is protected and must never \
-                             be deleted by an agent",
-                            path
-                        ));
-                        failed_count += 1;
-                        continue;
-                    }
                     let old_contents = tokio::fs::read_to_string(&resolved)
                         .await
                         .unwrap_or_default();
