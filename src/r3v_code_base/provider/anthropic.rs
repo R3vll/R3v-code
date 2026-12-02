@@ -36,9 +36,9 @@ pub fn is_cache_ttl_1h() -> bool {
 }
 
 /// User-Agent for OAuth requests, retaining the Claude CLI-compatible prefix
-/// while identifying R3v-code and its public homepage.
+/// while identifying R3v_code and its public homepage.
 pub const CLAUDE_CLI_USER_AGENT: &str = concat!(
-    "claude-cli/2.1.123 (external, sdk-cli) R3v-code/",
+    "claude-cli/2.1.123 (external, sdk-cli) R3v_code/",
     env!("CARGO_PKG_VERSION"),
     " (+https://alphacli.github.io/)"
 );

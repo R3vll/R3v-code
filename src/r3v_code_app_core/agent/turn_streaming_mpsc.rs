@@ -2411,7 +2411,7 @@ mod tests {
         let temp_home = tempfile::tempdir().unwrap();
         let previous_home = std::env::var_os("R3V_CODE_HOME");
         crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp_home.path());
-        let _restore_home = RestoreR3v-codeHome(previous_home);
+        let _restore_home = RestoreR3v_codeHome(previous_home);
         let provider = Arc::new(FailOnceProvider {
             calls: Arc::new(AtomicUsize::new(0)),
             partial_text: None,
@@ -2596,9 +2596,9 @@ mod tests {
         assert_eq!(attempts, 1);
     }
 
-    struct RestoreR3v-codeHome(Option<std::ffi::OsString>);
+    struct RestoreR3v_codeHome(Option<std::ffi::OsString>);
 
-    impl Drop for RestoreR3v-codeHome {
+    impl Drop for RestoreR3v_codeHome {
         fn drop(&mut self) {
             if let Some(previous) = &self.0 {
                 crate::r3v_code_core::env::set_var("R3V_CODE_HOME", previous);
@@ -2614,7 +2614,7 @@ mod tests {
         let temp_home = tempfile::tempdir().unwrap();
         let previous_home = std::env::var_os("R3V_CODE_HOME");
         crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp_home.path());
-        let _restore_home = RestoreR3v-codeHome(previous_home);
+        let _restore_home = RestoreR3v_codeHome(previous_home);
 
         let provider = Arc::new(FailOnceProvider {
             calls: Arc::new(AtomicUsize::new(0)),
@@ -2646,10 +2646,10 @@ mod tests {
     #[tokio::test]
     async fn transient_request_error_restarts_the_outer_turn() {
         let _env_lock = crate::storage::lock_test_env();
-        let temp_home = tempfile::tempdir().expect("temporary R3v-code home");
+        let temp_home = tempfile::tempdir().expect("temporary R3v_code home");
         let previous_home = std::env::var_os("R3V_CODE_HOME");
         crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp_home.path());
-        let _restore_home = RestoreR3v-codeHome(previous_home);
+        let _restore_home = RestoreR3v_codeHome(previous_home);
 
         let provider = Arc::new(FailOnceProvider {
             calls: Arc::new(AtomicUsize::new(0)),
@@ -2675,7 +2675,7 @@ mod tests {
         let temp_home = tempfile::tempdir().unwrap();
         let previous_home = std::env::var_os("R3V_CODE_HOME");
         crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp_home.path());
-        let _restore_home = RestoreR3v-codeHome(previous_home);
+        let _restore_home = RestoreR3v_codeHome(previous_home);
         let provider = Arc::new(GreetingProvider {
             calls: Arc::new(AtomicUsize::new(0)),
         });
@@ -2717,7 +2717,7 @@ mod tests {
         let temp_home = tempfile::tempdir().unwrap();
         let previous_home = std::env::var_os("R3V_CODE_HOME");
         crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp_home.path());
-        let _restore_home = RestoreR3v-codeHome(previous_home);
+        let _restore_home = RestoreR3v_codeHome(previous_home);
 
         let provider = Arc::new(GreetingProvider {
             calls: Arc::new(AtomicUsize::new(0)),
@@ -2832,10 +2832,10 @@ What would you like to work on today?";
     #[tokio::test]
     async fn fresh_turn_with_bulleted_question_is_not_force_continued() {
         let _env_lock = crate::storage::lock_test_env();
-        let temp_home = tempfile::tempdir().expect("temporary R3v-code home");
+        let temp_home = tempfile::tempdir().expect("temporary R3v_code home");
         let previous_home = std::env::var_os("R3V_CODE_HOME");
         crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp_home.path());
-        let _restore_home = RestoreR3v-codeHome(previous_home);
+        let _restore_home = RestoreR3v_codeHome(previous_home);
 
         let provider = Arc::new(GreetingProvider {
             calls: Arc::new(AtomicUsize::new(0)),
@@ -2874,10 +2874,10 @@ What would you like to work on today?";
     #[tokio::test]
     async fn rewind_rolls_back_todo_state_and_undo_restores_it() {
         let _env_lock = crate::storage::lock_test_env();
-        let temp_home = tempfile::tempdir().expect("temporary R3v-code home");
+        let temp_home = tempfile::tempdir().expect("temporary R3v_code home");
         let previous_home = std::env::var_os("R3V_CODE_HOME");
         crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp_home.path());
-        let _restore_home = RestoreR3v-codeHome(previous_home);
+        let _restore_home = RestoreR3v_codeHome(previous_home);
 
         let provider = Arc::new(GreetingProvider {
             calls: Arc::new(AtomicUsize::new(0)),
@@ -2957,7 +2957,7 @@ What would you like to work on today?";
         let temp_home = tempfile::tempdir().unwrap();
         let previous_home = std::env::var_os("R3V_CODE_HOME");
         crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp_home.path());
-        let _restore_home = RestoreR3v-codeHome(previous_home);
+        let _restore_home = RestoreR3v_codeHome(previous_home);
         let provider = Arc::new(FailOnceProvider {
             calls: Arc::new(AtomicUsize::new(0)),
             partial_text: None,

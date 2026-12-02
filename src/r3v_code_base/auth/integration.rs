@@ -54,7 +54,7 @@ pub fn runtime_id_for_login_provider(
 ) -> Option<RuntimeProviderId> {
     match provider.target {
         LoginProviderTarget::AutoImport => Some(RuntimeProviderId::AutoImport),
-        LoginProviderTarget::R3v-code => Some(RuntimeProviderId::R3v-code),
+        LoginProviderTarget::R3v_code => Some(RuntimeProviderId::R3v_code),
         LoginProviderTarget::Claude => Some(RuntimeProviderId::Claude),
         LoginProviderTarget::ClaudeApiKey => Some(RuntimeProviderId::ClaudeApiKey),
         LoginProviderTarget::AgentRouterAnthropic => Some(RuntimeProviderId::AgentRouterAnthropic),

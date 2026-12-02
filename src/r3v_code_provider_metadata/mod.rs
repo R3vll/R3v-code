@@ -26,7 +26,7 @@ impl LoginProviderAuthKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoginProviderTarget {
     AutoImport,
-    R3v-code,
+    R3v_code,
     Claude,
     ClaudeApiKey,
     AgentRouterAnthropic,
@@ -51,7 +51,7 @@ pub enum LoginProviderTarget {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoginProviderAuthStateKey {
     ExternalImport,
-    R3v-code,
+    R3v_code,
     Anthropic,
     OpenAi,
     Azure,

@@ -412,7 +412,7 @@ fn callback_html_includes_r3v_code_svg_logo_and_status() {
     let ok = success_callback_response();
     assert!(ok.contains("HTTP/1.1 200 OK"));
     assert!(ok.contains("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\""));
-    assert!(ok.contains("R3v-code"));
+    assert!(ok.contains("R3v_code"));
     assert!(ok.contains("Authentication Complete"));
 
     let err = bad_request_response("<bad & input>");

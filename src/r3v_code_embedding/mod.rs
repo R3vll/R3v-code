@@ -442,7 +442,7 @@ fn download_model(model_dir: &Path) -> Result<()> {
 fn download_model_blocking(model_dir: &Path) -> Result<()> {
     let client = reqwest::blocking::Client::builder()
         .user_agent(crate::r3v_code_provider_core::with_r3v_code_brand(
-            "R3v-code embedding downloader",
+            "R3v_code embedding downloader",
         ))
         .timeout(std::time::Duration::from_secs(300))
         .build()?;

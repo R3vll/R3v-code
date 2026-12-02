@@ -245,15 +245,15 @@ fn pinned_banner_stays_in_place_through_the_first_prompt() {
             let rendered = banner.join("\n");
             assert!(rendered.contains("GPT-5.2"), "{rendered}");
             if height >= 24 {
-                assert!(rendered.contains("◆ R3v-code"), "{rendered}");
+                assert!(rendered.contains("◆ R3v_code"), "{rendered}");
                 assert!(rendered.contains("Test Provider"), "{rendered}");
                 assert!(rendered.contains("-workspace"), "{rendered}");
                 let wordmark = crate::r3v_code_brand::WORDMARK_BLOCK;
                 assert_eq!(banner.len(), wordmark.len() + 3);
                 assert_eq!(banner[0].trim(), wordmark[0].trim());
-                assert!(banner[wordmark.len()].contains("R3v-code"));
+                assert!(banner[wordmark.len()].contains("R3v_code"));
             } else {
-                assert!(rendered.contains("R3v-code"), "{rendered}");
+                assert!(rendered.contains("R3v_code"), "{rendered}");
                 assert!(rendered.contains("Test Provid…"), "{rendered}");
             }
             if let Some(first) = &first_banner {

@@ -1,9 +1,9 @@
-//! Typed client for the R3v-code account and subscription API.
+//! Typed client for the R3v_code account and subscription API.
 //!
 //! All bearer credentials are sent in authorization headers or JSON response
 //! bodies. They are never placed in URLs, redirects, or diagnostic messages.
 
-use crate::subscription_catalog::{self, R3v-codeTier};
+use crate::subscription_catalog::{self, R3v_codeTier};
 use anyhow::{Context, Result};
 use reqwest::{StatusCode, header::RETRY_AFTER};
 use serde::{Deserialize, Serialize};
@@ -41,8 +41,8 @@ pub struct SubscriptionMe {
 }
 
 impl SubscriptionMe {
-    pub fn parsed_tier(&self) -> Option<R3v-codeTier> {
-        R3v-codeTier::parse(&self.tier)
+    pub fn parsed_tier(&self) -> Option<R3v_codeTier> {
+        R3v_codeTier::parse(&self.tier)
     }
 
     pub fn has_active_paid_plan(&self) -> bool {
@@ -116,20 +116,20 @@ impl fmt::Display for AccountApiError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Offline(reason) => write!(f, "temporarily offline: {reason}"),
-            Self::Unauthorized => write!(f, "the R3v-code account key is revoked or expired"),
-            Self::Forbidden => write!(f, "the R3v-code account request was denied"),
+            Self::Unauthorized => write!(f, "the R3v_code account key is revoked or expired"),
+            Self::Forbidden => write!(f, "the R3v_code account request was denied"),
             Self::LegacyBackend => write!(
                 f,
-                "the configured R3v-code API uses the legacy email-based login contract; update the backend or use the current https://api.r3v_code.sh/v1 endpoint"
+                "the configured R3v_code API uses the legacy email-based login contract; update the backend or use the current https://api.r3v_code.sh/v1 endpoint"
             ),
             Self::Http { status, code } => match code {
-                Some(code) => write!(f, "R3v-code account API returned HTTP {status} ({code})"),
-                None => write!(f, "R3v-code account API returned HTTP {status}"),
+                Some(code) => write!(f, "R3v_code account API returned HTTP {status} ({code})"),
+                None => write!(f, "R3v_code account API returned HTTP {status}"),
             },
             Self::InvalidResponse(detail) => {
                 write!(
                     f,
-                    "R3v-code account API returned an invalid response: {detail}"
+                    "R3v_code account API returned an invalid response: {detail}"
                 )
             }
         }
@@ -227,7 +227,7 @@ fn error_code(body: &str) -> Option<String> {
 pub async fn request_device_authorization(
     client: &reqwest::Client,
     api_base: &str,
-    requested_tier: Option<R3v-codeTier>,
+    requested_tier: Option<R3v_codeTier>,
 ) -> std::result::Result<DeviceAuthorization, AccountApiError> {
     let url = endpoint_url(api_base, "auth/device");
     let mut payload = serde_json::json!({ "client_name": "r3v_code-cli" });
@@ -378,7 +378,7 @@ pub async fn fetch_subscription_me_with(
 /// Fetch account status using the configured local credential.
 pub async fn fetch_subscription_me() -> Result<SubscriptionMe> {
     let api_key = subscription_catalog::configured_api_key()
-        .context("no R3v-code account credential configured (run `r3v_code account login`)")?;
+        .context("no R3v_code account credential configured (run `r3v_code account login`)")?;
     fetch_subscription_me_with(
         &crate::provider::shared_http_client(),
         &configured_api_base(),
@@ -546,7 +546,7 @@ mod tests {
             "manage_url": "https://r3v_code.sh/account"
         }"#;
         let me: SubscriptionMe = serde_json::from_str(json).expect("parse");
-        assert_eq!(me.parsed_tier(), Some(R3v-codeTier::Flagship));
+        assert_eq!(me.parsed_tier(), Some(R3v_codeTier::Flagship));
         assert!(me.has_active_paid_plan());
         assert_eq!(
             me.manage_url.as_deref(),
@@ -577,7 +577,7 @@ mod tests {
             vec![],
             r#"{"device_code":"secret","flow_id":"public-flow","verification_uri":"https://r3v_code.sh/account","verification_uri_complete":"https://r3v_code.sh/account?flow=public-flow","verify_url":"https://r3v_code.sh/account?flow=public-flow","expires_in":600,"interval":3}"#.to_string(),
         )]);
-        let result = request_device_authorization(&client(), &base, Some(R3v-codeTier::Pro))
+        let result = request_device_authorization(&client(), &base, Some(R3v_codeTier::Pro))
             .await
             .expect("device auth");
         assert_eq!(result.device_code, "secret");
@@ -592,7 +592,7 @@ mod tests {
             vec![],
             r#"{"device_code":"do-not-echo","verify_url":"https://old.example/login"}"#.to_string(),
         )]);
-        let error = request_device_authorization(&client(), &base, Some(R3v-codeTier::Pro))
+        let error = request_device_authorization(&client(), &base, Some(R3v_codeTier::Pro))
             .await
             .expect_err("legacy response rejected");
         assert_eq!(error, AccountApiError::LegacyBackend);

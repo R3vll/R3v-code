@@ -893,7 +893,7 @@ mod tests {
                 let buf_area = Rect::new(0, 0, w, h);
                 let mut buf = Buffer::empty(buf_area);
                 render_idle_animation(&mut buf, area, 0.5);
-                // Reservations narrower than the wordmark ("◆ R3v-code" = 11
+                // Reservations narrower than the wordmark ("◆ R3v_code" = 11
                 // cells) cannot render anything; that is a documented
                 // no-op, not a failure. Wider reservations must draw at
                 // least one glyph.

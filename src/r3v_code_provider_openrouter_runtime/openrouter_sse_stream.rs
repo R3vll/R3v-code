@@ -186,7 +186,7 @@ fn repair_unsupported_optional_parameter(
 ///
 /// Its upstream body can contain internal router names, account identifiers,
 /// and advice that applies to the gateway's own credentials rather than the
-/// user's R3v-code setup. Keep the status (needed by recovery/failover) while
+/// user's R3v_code setup. Keep the status (needed by recovery/failover) while
 /// dropping the opaque upstream payload from anything that can reach the UI.
 fn alphax_free_http_error(status: reqwest::StatusCode, context_overflow: bool) -> String {
     let status_line = format!(
@@ -497,7 +497,7 @@ async fn stream_response(
                 "HTTP-Referer",
                 crate::r3v_code_provider_core::R3V_CODE_HOMEPAGE,
             )
-            .header("X-Title", "R3v-code");
+            .header("X-Title", "R3v_code");
     }
 
     req = super::apply_agentrouter_client_headers(req, &api_base);
@@ -831,7 +831,7 @@ async fn stream_via_responses_endpoint(
                 "HTTP-Referer",
                 crate::r3v_code_provider_core::R3V_CODE_HOMEPAGE,
             )
-            .header("X-Title", "R3v-code");
+            .header("X-Title", "R3v_code");
     }
 
     let response = crate::r3v_code_provider_core::transport::send_stream_request(req.json(&request))

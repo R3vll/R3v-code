@@ -70,7 +70,7 @@ fn workspace_identity_stays_visible_when_the_transcript_scrolls() {
         let wordmark = crate::r3v_code_brand::WORDMARK_BLOCK;
         let identity_row = wordmark.len();
         assert_eq!(rows[0].trim(), wordmark[0].trim());
-        assert!(rows[identity_row].contains("R3v-code"));
+        assert!(rows[identity_row].contains("R3v_code"));
         assert_eq!(
             usize::from(last_layout_snapshot().unwrap().messages_area.y),
             identity_row + 3
@@ -152,7 +152,7 @@ fn compact_header_shows_the_provider_when_the_short_model_leaves_room() {
     terminal.draw(|frame| draw_inner(frame, &state)).unwrap();
     let buffer = terminal.backend().buffer();
     let row: String = (0..29).map(|x| buffer[(x, 0)].symbol()).collect();
-    assert!(row.contains("R3v-code · GPT-4o · Gateway"), "{row}");
+    assert!(row.contains("R3v_code · GPT-4o · Gateway"), "{row}");
 }
 
 #[test]

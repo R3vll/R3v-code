@@ -6,7 +6,7 @@ use crate::r3v_code_decision_core::telemetry::DecisionTrace;
 use crate::r3v_code_decision_core::types::*;
 use std::sync::Arc;
 
-/// The main integration point between the Decision Plane and R3v-code's
+/// The main integration point between the Decision Plane and R3v_code's
 /// agent architecture.
 ///
 /// This module provides high-level functions that can be called from the

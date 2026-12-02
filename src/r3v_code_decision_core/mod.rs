@@ -1,4 +1,4 @@
-//! Decision Plane for R3v-code.
+//! Decision Plane for R3v_code.
 //!
 //! Provides bounded, typed judgment capabilities that complement the existing
 //! generative reasoning system. The Decision Plane handles small, repeated,

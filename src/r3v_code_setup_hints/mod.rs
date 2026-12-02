@@ -176,7 +176,7 @@ impl Default for SetupHintsState {
 /// - 5: the listener launches configured repos directly through
 ///   `r3v_code-terminal-launch`, avoiding the generated shell-script hop on hotkey
 ///   press. Scripts/plan are still written for compatibility and diagnostics.
-/// - 6: direct launches pass `--spawn-hotkey` into the new R3v-code process so
+/// - 6: direct launches pass `--spawn-hotkey` into the new R3v_code process so
 ///   global shortcut proficiency is recorded by the same cross-platform path.
 #[cfg(any(test, target_os = "macos"))]
 pub const HOTKEY_LISTENER_VERSION: u32 = 6;
@@ -1430,7 +1430,7 @@ fn macos_launch_hotkeys_notice(state: &SetupHintsState) -> Option<StartupHints> 
     Some(StartupHints::with_status_and_display(
         "Launch hotkeys available".to_string(),
         "Launch hotkeys",
-        format!("Configured R3v-code launch hotkeys:\n{}", lines.join("\n")),
+        format!("Configured R3v_code launch hotkeys:\n{}", lines.join("\n")),
     ))
 }
 
@@ -2237,7 +2237,7 @@ fn linux_launch_hotkeys_notice(state: &SetupHintsState) -> Option<StartupHints> 
         "Launch hotkeys available".to_string(),
         "Launch hotkeys",
         format!(
-            "Configured R3v-code launch hotkeys ({}): {} {}",
+            "Configured R3v_code launch hotkeys ({}): {} {}",
             comp.name(),
             lines.join("; "),
             footer
@@ -2474,7 +2474,7 @@ pub fn run_setup_launcher() -> Result<()> {
                     terminal.label()
                 );
                 eprintln!();
-                eprintln!("  Tip: pin R3v-code.app to your Dock or launch it with Cmd+Space.");
+                eprintln!("  Tip: pin R3v_code.app to your Dock or launch it with Cmd+Space.");
                 return Ok(());
             }
             Err(e) => {

@@ -34,15 +34,15 @@ use crate::output_style::{emoji_enabled, terminal_text};
 pub mod palette {
     /// Brand accent shared with the interactive terminal.
     pub const ACCENT: (u8, u8, u8) = crate::r3v_code_tui_style::Role::Accent.default_rgb();
-    /// R3v-code success green.
+    /// R3v_code success green.
     pub const SUCCESS: (u8, u8, u8) = (140, 224, 189);
-    /// R3v-code warn amber.
+    /// R3v_code warn amber.
     pub const WARN: (u8, u8, u8) = (243, 199, 119);
-    /// R3v-code error red.
+    /// R3v_code error red.
     pub const ERROR: (u8, u8, u8) = (244, 164, 173);
     /// Blue for informational highlights.
     pub const INFO: (u8, u8, u8) = (147, 197, 253);
-    /// R3v-code neutral gray (used for hints, secondary text).
+    /// R3v_code neutral gray (used for hints, secondary text).
     pub const MUTED: (u8, u8, u8) = (175, 191, 208);
     /// Selected items and active markers share the brand accent.
     pub const HIGHLIGHT: (u8, u8, u8) = ACCENT;

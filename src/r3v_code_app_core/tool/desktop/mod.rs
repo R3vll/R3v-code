@@ -12,7 +12,7 @@
 //! * **Context-efficient** – compact output for LLM consumption; never dump the
 //!   entire accessibility tree.
 //! * **Safe** – cancellation, timeouts, input-state cleanup, retry limits.
-//! * **Non-invasive** – does not change any existing R3v-code tool or agent
+//! * **Non-invasive** – does not change any existing R3v_code tool or agent
 //!   architecture.
 
 use super::{Tool, ToolContext, ToolOutput};

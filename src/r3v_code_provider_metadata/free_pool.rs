@@ -18,7 +18,7 @@
 //! alias's backend returned a daily-limit 429 — and the 429 body name(d) the
 //! concrete upstream that had tripped its own cap, proving the limit is
 //! per-model rather than per-account. Retrying the same alias (which is what
-//! R3v-code did before this file) just re-rolls the gateway's dice against the
+//! R3v_code did before this file) just re-rolls the gateway's dice against the
 //! same throttled backend. Rotating to a different free model is the only
 //! reliable way to make progress.
 //!

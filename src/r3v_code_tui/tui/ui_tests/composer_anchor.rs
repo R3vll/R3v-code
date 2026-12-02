@@ -308,7 +308,7 @@ fn long_draft_leaves_room_for_model_identity_and_transcript() {
 
     let (rows, layout) = draw_frame(&state, 60, 8);
     assert!(
-        rows[0].contains("R3v-code") && rows[0].contains("GPT-5.6"),
+        rows[0].contains("R3v_code") && rows[0].contains("GPT-5.6"),
         "{}",
         rows.join("\n")
     );

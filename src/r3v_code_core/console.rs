@@ -25,7 +25,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 
 /// Environment variable that suppresses styling, mirroring `NO_COLOR`.
 pub const NO_COLOR_ENV: &str = "NO_COLOR";
-/// R3v-code-specific styling opt-out.
+/// R3v_code-specific styling opt-out.
 pub const NO_COLOR_ENV_R3V_CODE: &str = "R3V_CODE_NO_COLOR";
 /// Forces styling even when stdout/stderr is not a terminal.
 pub const FORCE_COLOR_ENV: &str = "CLICOLOR_FORCE";

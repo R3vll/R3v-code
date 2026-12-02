@@ -41,7 +41,7 @@ pub const DEFAULT_API_BASE: &str = "https://api.orcarouter.ai/v1";
 pub const AUTHORIZE_PATH: &str = "/auth";
 pub const EXCHANGE_PATH: &str = "/api/v1/auth/keys";
 /// Label shown on the consent screen.
-pub const APP_NAME: &str = "R3v-code";
+pub const APP_NAME: &str = "R3v_code";
 /// Requested grant. Anything else is refused before a code is minted.
 pub const SCOPE: &str = "api";
 

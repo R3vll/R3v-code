@@ -193,7 +193,7 @@ pub(crate) async fn run_main(mut args: Args) -> Result<()> {
                         })
                     );
                 } else {
-                    println!("R3v-code server is running.");
+                    println!("R3v_code server is running.");
                 }
             }
             ServerCommand::Keepalive => {

@@ -1,4 +1,4 @@
-//! Local SQLite persistence for the R3v-code desktop/web GUI (`~/.r3v_code/r3v_code.db`).
+//! Local SQLite persistence for the R3v_code desktop/web GUI (`~/.r3v_code/r3v_code.db`).
 //!
 //! Stores workspaces, chat metadata (synced with `~/.r3v_code/sessions/<id>.json`),
 //! and GUI preferences/app state in WAL mode with a safe busy timeout.

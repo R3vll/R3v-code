@@ -1,4 +1,4 @@
-//! CLI orchestration for the R3v-code account device authorization flow.
+//! CLI orchestration for the R3v_code account device authorization flow.
 //!
 //! Protocol parsing and HTTP behavior live in `subscription_api` so the CLI and
 //! TUI share the same contract and redaction guarantees.
@@ -46,7 +46,7 @@ where
         let delay = backoff.delay();
         if tokio::time::Instant::now() + delay >= deadline {
             anyhow::bail!(
-                "R3v-code account login timed out before browser approval. Run `r3v_code account login` to try again."
+                "R3v_code account login timed out before browser approval. Run `r3v_code account login` to try again."
             );
         }
         tokio::select! {
@@ -78,7 +78,7 @@ where
                 "The browser approval expired or was already exchanged. Run `r3v_code account login` to start a new single-use flow."
             ),
             Ok(TokenPollOutcome::Denied) => {
-                anyhow::bail!("R3v-code account login was canceled or denied in the browser.")
+                anyhow::bail!("R3v_code account login was canceled or denied in the browser.")
             }
             Err(error) if error.is_temporary() => {
                 if !reported_offline {
@@ -112,13 +112,13 @@ pub(super) async fn login_r3v_code_device_flow(no_browser: bool) -> Result<Login
     let device = subscription_api::request_device_authorization(
         &client,
         &api_base,
-        Some(crate::subscription_catalog::R3v-codeTier::Pro),
+        Some(crate::subscription_catalog::R3v_codeTier::Pro),
     )
     .await
     .map_err(anyhow::Error::new)
-    .context("Failed to start R3v-code account login")?;
+    .context("Failed to start R3v_code account login")?;
 
-    eprintln!("\nR3v-code Account Login");
+    eprintln!("\nR3v_code Account Login");
     eprintln!("  Opening the secure account approval page:");
     eprintln!("  {}", device.verification_uri_complete);
     eprintln!("\n  Approve the request in that browser. No terminal email entry is needed.");
@@ -174,7 +174,7 @@ pub(super) async fn login_r3v_code_device_flow(no_browser: bool) -> Result<Login
                 .map(|tier| tier.display_name().to_string())
                 .unwrap_or(me.tier);
             eprintln!(
-                "  ✓ {} plan is active. R3v-code account login is complete.",
+                "  ✓ {} plan is active. R3v_code account login is complete.",
                 tier
             );
             LoginCompletion::Active

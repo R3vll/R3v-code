@@ -328,7 +328,7 @@ pub fn copyright_notice(version: &str) -> String {
             true
         ),
         tone(
-            &format!("v{version}  © {year} R3v-code. All rights reserved."),
+            &format!("v{version}  © {year} R3v_code. All rights reserved."),
             PaletteToken::Muted,
             false
         )

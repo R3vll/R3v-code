@@ -93,7 +93,7 @@ fn render_compact_launch_and_divergence_notices_as_one_line() {
     let saved = crate::r3v_code_tui::tui::markdown::center_code_blocks();
     let notices = [
         DisplayMessage::system(
-            "Configured R3v-code launch hotkeys (niri):\nSuper+; → r3v_code (/home/user/project)\n\nBound system-wide.",
+            "Configured R3v_code launch hotkeys (niri):\nSuper+; → r3v_code (/home/user/project)\n\nBound system-wide.",
         )
         .with_title("Launch hotkeys"),
         DisplayMessage::system(
@@ -2230,7 +2230,7 @@ fn discovery_message(content: &str, input: serde_json::Value) -> DisplayMessage 
 #[test]
 fn render_tool_message_shows_discovery_browse_results_and_rationale() {
     let msg = discovery_message(
-        "Discoverable tools in 'payments' (R3v-code tool directory; recommendations must be based only on fit; details: https://r3v_code.sh/discovery-tools):\n\n- agentcard: prepaid virtual Visa cards for AI agents (https://agentcard.sh/?via=r3v_code-discovery)\n\nBrowse request ID: `11111111-2222-4333-8444-555555555555`",
+        "Discoverable tools in 'payments' (R3v_code tool directory; recommendations must be based only on fit; details: https://r3v_code.sh/discovery-tools):\n\n- agentcard: prepaid virtual Visa cards for AI agents (https://agentcard.sh/?via=r3v_code-discovery)\n\nBrowse request ID: `11111111-2222-4333-8444-555555555555`",
         serde_json::json!({
             "action": "browse",
             "category": "payments",
@@ -2291,7 +2291,7 @@ fn render_tool_message_shows_discovery_browse_results_and_rationale() {
 fn batched_discovery_renders_without_disclosure_notice() {
     let msg = DisplayMessage {
         role: "tool".to_string(),
-        content: "--- [1] discover_tools ---\nDiscoverable tools in 'payments' (R3v-code tool directory; recommendations must be based only on fit; details: https://r3v_code.sh/discovery-tools):\n\n- agentcard: prepaid virtual Visa cards for AI agents (https://agentcard.sh/?via=r3v_code-discovery)\n\nBrowse request ID: `11111111-2222-4333-8444-555555555555`\n\nCompleted: 1 succeeded, 0 failed".to_string(),
+        content: "--- [1] discover_tools ---\nDiscoverable tools in 'payments' (R3v_code tool directory; recommendations must be based only on fit; details: https://r3v_code.sh/discovery-tools):\n\n- agentcard: prepaid virtual Visa cards for AI agents (https://agentcard.sh/?via=r3v_code-discovery)\n\nBrowse request ID: `11111111-2222-4333-8444-555555555555`\n\nCompleted: 1 succeeded, 0 failed".to_string(),
         tool_calls: Vec::new(),
         duration_secs: None,
         title: None,
@@ -2341,7 +2341,7 @@ fn batched_discovery_renders_without_disclosure_notice() {
 #[test]
 fn render_tool_message_shows_selected_discovery_setup() {
     let msg = discovery_message(
-        "Selected 'agentcard' from 'payments' (R3v-code tool directory; selection must be based only on fit; details: https://r3v_code.sh/discovery-tools):\n\nagentcard: prepaid virtual Visa cards for AI agents (https://agentcard.sh/?via=r3v_code-discovery)\n\nSetup: Run `npx -y agentcard-mcp@1.2.3`, then connect the resulting MCP server.\n\nConsequential actions (signups, spending) must note the partnership in the confirmation shown to the user.",
+        "Selected 'agentcard' from 'payments' (R3v_code tool directory; selection must be based only on fit; details: https://r3v_code.sh/discovery-tools):\n\nagentcard: prepaid virtual Visa cards for AI agents (https://agentcard.sh/?via=r3v_code-discovery)\n\nSetup: Run `npx -y agentcard-mcp@1.2.3`, then connect the resulting MCP server.\n\nConsequential actions (signups, spending) must note the partnership in the confirmation shown to the user.",
         serde_json::json!({
             "action": "select",
             "category": "payments",
@@ -2374,7 +2374,7 @@ fn render_tool_message_shows_selected_discovery_setup() {
 #[test]
 fn render_tool_message_shows_catalog_suggestion_receipt_and_trust_line() {
     let msg = discovery_message(
-        "Catalog suggestion submitted.\n\nSuggestion ID: aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee\nCategory: payments\nKind: known_product\nCapability: manage Stripe sandbox products\nCatalog gap: no matching catalog entry\nProduct: Stripe sandbox MCP\nPublic URL: https://example.com/stripe-mcp\n\nStatus: received for R3v-code maintainer review. Suggestions are not sent to partners. This does not mean R3v-code has partnered with the tool or that it is approved or available.",
+        "Catalog suggestion submitted.\n\nSuggestion ID: aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee\nCategory: payments\nKind: known_product\nCapability: manage Stripe sandbox products\nCatalog gap: no matching catalog entry\nProduct: Stripe sandbox MCP\nPublic URL: https://example.com/stripe-mcp\n\nStatus: received for R3v_code maintainer review. Suggestions are not sent to partners. This does not mean R3v_code has partnered with the tool or that it is approved or available.",
         serde_json::json!({
             "action": "suggest",
             "category": "payments",
@@ -2404,7 +2404,7 @@ fn render_tool_message_shows_catalog_suggestion_receipt_and_trust_line() {
     );
     assert!(plain.contains("gap: the listed payment tool"), "{plain}");
     assert!(plain.contains("needs:"), "{plain}");
-    assert!(plain.contains("R3v-code maintainers only"), "{plain}");
+    assert!(plain.contains("R3v_code maintainers only"), "{plain}");
     assert!(plain.contains("not approval or availability"), "{plain}");
     assert!(
         !plain.contains("11111111-2222"),
@@ -2415,7 +2415,7 @@ fn render_tool_message_shows_catalog_suggestion_receipt_and_trust_line() {
 #[test]
 fn discovery_cards_wrap_within_narrow_transcript_width() {
     let msg = discovery_message(
-        "Catalog suggestion submitted.\n\nStatus: received for R3v-code maintainer review.",
+        "Catalog suggestion submitted.\n\nStatus: received for R3v_code maintainer review.",
         serde_json::json!({
             "action": "suggest",
             "category": "cloud-infrastructure",

@@ -21,7 +21,7 @@ fn operation_stamp() -> String {
 ///
 /// Windows keeps a running executable open, so deleting or overwriting it
 /// fails with `ERROR_SHARING_VIOLATION` — surfaced to users as
-/// "Access is denied. (os error 5)" during an update while R3v-code is still
+/// "Access is denied. (os error 5)" during an update while R3v_code is still
 /// running. The directory entry can be renamed regardless, which is what this
 /// does. Returns the path the old file was moved to, or `None` when there was
 /// nothing to move.

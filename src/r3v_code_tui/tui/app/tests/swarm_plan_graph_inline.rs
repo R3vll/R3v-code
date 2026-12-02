@@ -1812,8 +1812,8 @@ fn test_local_session_picker_switch_is_never_consumed_and_keeps_plan_graph_state
                 search_index: "target".to_string(),
                 server_name: None,
                 server_icon: None,
-                source: crate::r3v_code_tui::tui::session_picker::SessionSource::R3v-code,
-                resume_target: crate::r3v_code_tui::tui::session_picker::ResumeTarget::R3v-codeSession {
+                source: crate::r3v_code_tui::tui::session_picker::SessionSource::R3v_code,
+                resume_target: crate::r3v_code_tui::tui::session_picker::ResumeTarget::R3v_codeSession {
                     session_id: "session_target_456".to_string(),
                 },
                 external_path: None,

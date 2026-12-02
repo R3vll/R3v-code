@@ -111,7 +111,7 @@ fn redact_token(token: &str) -> String {
 /// Multi-account r3v_code auth.json format.
 /// Backwards-compatible: also reads the old single-account `{"anthropic": {...}}` layout.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct R3v-codeAuthFile {
+pub struct R3v_codeAuthFile {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub anthropic_accounts: Vec<AnthropicAccount>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -174,7 +174,7 @@ pub fn login_target_label(requested: Option<&str>) -> Result<String> {
     )
 }
 
-fn relabel_accounts(auth: &mut R3v-codeAuthFile) -> bool {
+fn relabel_accounts(auth: &mut R3v_codeAuthFile) -> bool {
     let outcome = crate::r3v_code_base::auth::account_store::relabel_accounts(
         ACCOUNT_LABEL_PREFIX,
         &mut auth.anthropic_accounts,
@@ -339,15 +339,15 @@ pub fn r3v_code_path() -> Result<PathBuf> {
 // ---- Multi-account helpers ----
 
 /// Read the r3v_code auth file, auto-migrating from legacy format if needed.
-pub fn load_auth_file() -> Result<R3v-codeAuthFile> {
+pub fn load_auth_file() -> Result<R3v_codeAuthFile> {
     let path = r3v_code_path()?;
     if !path.exists() {
-        return Ok(R3v-codeAuthFile::default());
+        return Ok(R3v_codeAuthFile::default());
     }
 
     crate::storage::harden_secret_file_permissions(&path);
 
-    let mut auth: R3v-codeAuthFile = crate::storage::read_json(&path)
+    let mut auth: R3v_codeAuthFile = crate::storage::read_json(&path)
         .with_context(|| format!("Could not read r3v_code credentials from {:?}", path))?;
 
     if auth.anthropic_accounts.is_empty()
@@ -379,10 +379,10 @@ pub fn load_auth_file() -> Result<R3v-codeAuthFile> {
 }
 
 /// Write the r3v_code auth file (multi-account format).
-pub fn save_auth_file(auth: &R3v-codeAuthFile) -> Result<()> {
+pub fn save_auth_file(auth: &R3v_codeAuthFile) -> Result<()> {
     let auth_path = r3v_code_path()?;
 
-    let clean = R3v-codeAuthFile {
+    let clean = R3v_codeAuthFile {
         anthropic_accounts: auth.anthropic_accounts.clone(),
         active_anthropic_account: auth.active_anthropic_account.clone(),
         anthropic: None,

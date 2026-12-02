@@ -115,7 +115,7 @@ pub fn verify_bridge_asset(asset_name: &str, bytes: &[u8]) -> Result<()> {
 }
 
 // Centralized browser-bridge identity for the Firefox Add-ons release.
-// The published R3v-code Browser Agent declares:
+// The published R3v_code Browser Agent declares:
 //   gecko.id = "alpha-agent@alpha-agent.local"
 //   background.js NATIVE_HOSTS = ["alpha_agent", "firefox_agent_bridge"]
 // Firefox enforces `allowed_extensions` before launching the native host, so
@@ -220,7 +220,7 @@ fn is_session_alive(name: &str) -> bool {
     use std::os::unix::fs::FileTypeExt;
 
     // These paths belong to the browser CLI. It uses XDG_RUNTIME_DIR or /tmp,
-    // independently of the R3v-code daemon's runtime or storage directory.
+    // independently of the R3v_code daemon's runtime or storage directory.
     let dir = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("/tmp"));
@@ -405,7 +405,7 @@ pub async fn ensure_browser_setup() -> Result<String> {
     }
 
     // Step 1: Check/download native CLI + host binaries. Firefox installs the
-    // signed extension directly from AMO; R3v-code never sideloads or opens a
+    // signed extension directly from AMO; R3v_code never sideloads or opens a
     // bundled XPI.
     if !browser_binary_path().exists() || !host_binary_path().exists() {
         log.push_str("[1/3] Downloading browser bridge binaries... ");
@@ -477,7 +477,7 @@ pub async fn ensure_browser_setup() -> Result<String> {
             }
         } else {
             log.push_str(
-                    "       Firefox is not responding. Start Firefox with the R3v-code Browser Agent enabled, then rerun `r3v_code browser status`.\n",
+                    "       Firefox is not responding. Start Firefox with the R3v_code Browser Agent enabled, then rerun `r3v_code browser status`.\n",
                 );
         }
     }
@@ -763,7 +763,7 @@ fn install_single_host_manifest(
 
     let manifest = serde_json::json!({
         "name": host_name,
-        "description": "R3v-code Browser Agent native messaging host (managed by r3v_code)",
+        "description": "R3v_code Browser Agent native messaging host (managed by r3v_code)",
         "path": effective_host,
         "type": "stdio",
         "allowed_extensions": [

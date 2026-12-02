@@ -769,11 +769,11 @@ fn configure_windows_desktop(root: &Path, info: &BuildInfo) {
             .join("Framework64")
             .join("v4.0.30319")
             .join("csc.exe");
-        let host = out.join("R3v-code.Desktop.exe");
+        let host = out.join("R3v_code.Desktop.exe");
         compile_windows_gui_host(&compiler, &host, &icon, &manifest, &host_source, info);
         // OUT_DIR is <profile>/build/<package>/out.
         if let Some(profile_dir) = out.ancestors().nth(3) {
-            let sibling = profile_dir.join("R3v-code.Desktop.exe");
+            let sibling = profile_dir.join("R3v_code.Desktop.exe");
             if fs::read(&sibling).ok() != fs::read(&host).ok() {
                 fs::copy(&host, &sibling).expect("stage Windows desktop launcher");
             }
@@ -802,9 +802,9 @@ fn configure_windows_desktop(root: &Path, info: &BuildInfo) {
         rc.push_str(&format!("PRODUCTVERSION {version_csv}\n"));
         rc.push_str("FILEOS 0x40004\nFILETYPE 1\nBEGIN\n");
         rc.push_str("BLOCK \"StringFileInfo\"\nBEGIN\nBLOCK \"040904b0\"\nBEGIN\n");
-        rc.push_str("VALUE \"FileDescription\", \"R3v-code - Terminal coding agent\\0\"\n");
-        rc.push_str("VALUE \"ProductName\", \"R3v-code\\0\"\n");
-        rc.push_str("VALUE \"CompanyName\", \"R3v-code\\0\"\n");
+        rc.push_str("VALUE \"FileDescription\", \"R3v_code - Terminal coding agent\\0\"\n");
+        rc.push_str("VALUE \"ProductName\", \"R3v_code\\0\"\n");
+        rc.push_str("VALUE \"CompanyName\", \"R3v_code\\0\"\n");
         // Empty LegalCopyright is itself an "unattributed binary" signal, and it
         // leaves Explorer's Properties dialog incomplete for anyone verifying a
         // downloaded release. scripts/verify-pe-metadata.py fails the build if a
@@ -861,9 +861,9 @@ fn compile_windows_gui_host(
     fs::write(
         &metadata_source,
         format!(
-            "[assembly: System.Reflection.AssemblyTitle(\"R3v-code Desktop\")]\n\
-             [assembly: System.Reflection.AssemblyProduct(\"R3v-code\")]\n\
-             [assembly: System.Reflection.AssemblyCompany(\"R3v-code\")]\n\
+            "[assembly: System.Reflection.AssemblyTitle(\"R3v_code Desktop\")]\n\
+             [assembly: System.Reflection.AssemblyProduct(\"R3v_code\")]\n\
+             [assembly: System.Reflection.AssemblyCompany(\"R3v_code\")]\n\
              [assembly: System.Reflection.AssemblyCopyright(\"Copyright (c) Ali Essam\")]\n\
              [assembly: System.Reflection.AssemblyFileVersion(\"{major}.{minor}.{patch}.0\")]\n\
              [assembly: System.Reflection.AssemblyVersion(\"{major}.{minor}.{patch}.0\")]\n\
@@ -884,7 +884,7 @@ fn compile_windows_gui_host(
         .expect("start desktop host compiler");
     assert!(
         result.status.success(),
-        "R3v-code.Desktop.exe build failed: {} {}",
+        "R3v_code.Desktop.exe build failed: {} {}",
         String::from_utf8_lossy(&result.stdout),
         String::from_utf8_lossy(&result.stderr)
     );

@@ -928,15 +928,15 @@ fn copied_channel_keeps_the_matching_desktop_host() {
     let channel = temp.path().join("channel");
     std::fs::create_dir_all(&version).unwrap();
     std::fs::create_dir_all(&channel).unwrap();
-    std::fs::write(version.join("R3v-code.Desktop.exe"), b"new host").unwrap();
-    std::fs::write(channel.join("R3v-code.Desktop.exe"), b"old host").unwrap();
+    std::fs::write(version.join("R3v_code.Desktop.exe"), b"new host").unwrap();
+    std::fs::write(channel.join("R3v_code.Desktop.exe"), b"old host").unwrap();
     super::sync_desktop_host(
         &version.join("r3v_code.exe"),
         &channel.join("r3v_code.exe"),
     )
     .expect("copy companion host");
     assert_eq!(
-        std::fs::read(channel.join("R3v-code.Desktop.exe")).unwrap(),
+        std::fs::read(channel.join("R3v_code.Desktop.exe")).unwrap(),
         b"new host"
     );
 }
@@ -949,12 +949,12 @@ fn updating_current_and_launcher_copies_release_desktop_host() {
         let version_dir = version_binary.parent().unwrap();
         std::fs::create_dir_all(version_dir).unwrap();
         std::fs::write(&version_binary, b"fixture binary").unwrap();
-        std::fs::write(version_dir.join("R3v-code.Desktop.exe"), b"fixture host").unwrap();
+        std::fs::write(version_dir.join("R3v_code.Desktop.exe"), b"fixture host").unwrap();
         let current = update_current_symlink("1.1.0").unwrap();
         let launcher = update_launcher_symlink_to_current().unwrap();
         for binary in [current, launcher] {
             assert_eq!(
-                std::fs::read(binary.parent().unwrap().join("R3v-code.Desktop.exe")).unwrap(),
+                std::fs::read(binary.parent().unwrap().join("R3v_code.Desktop.exe")).unwrap(),
                 b"fixture host"
             );
         }

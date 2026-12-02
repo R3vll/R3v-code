@@ -594,7 +594,7 @@ pub fn imported_session_id_for_target(
     target: &crate::r3v_code_session_types::ResumeTarget,
 ) -> Option<String> {
     match target {
-        crate::r3v_code_session_types::ResumeTarget::R3v-codeSession { session_id } => {
+        crate::r3v_code_session_types::ResumeTarget::R3v_codeSession { session_id } => {
             Some(session_id.clone())
         }
         crate::r3v_code_session_types::ResumeTarget::ClaudeCodeSession { session_id, .. } => {
@@ -624,8 +624,8 @@ pub fn resolve_resume_target_to_r3v_code(
     let cache_hit;
     let source_label;
     let session_id = match target {
-        ResumeTarget::R3v-codeSession { session_id } => {
-            return Ok(ResumeTarget::R3v-codeSession {
+        ResumeTarget::R3v_codeSession { session_id } => {
+            return Ok(ResumeTarget::R3v_codeSession {
                 session_id: session_id.clone(),
             });
         }
@@ -693,7 +693,7 @@ pub fn resolve_resume_target_to_r3v_code(
         prepare_start.elapsed().as_millis()
     ));
 
-    Ok(ResumeTarget::R3v-codeSession { session_id })
+    Ok(ResumeTarget::R3v_codeSession { session_id })
 }
 
 pub fn import_external_resume_id(resume_id: &str) -> Result<Option<String>> {
@@ -864,13 +864,13 @@ fn remove_prepared_takeover_session(session_id: &str) {
     crate::session_list_cache::invalidate();
 }
 
-/// Explicitly hand a currently-running Claude Code session over to R3v-code.
+/// Explicitly hand a currently-running Claude Code session over to R3v_code.
 ///
 /// This is deliberately separate from normal resume. It first imports the
-/// current transcript into a fresh durable R3v-code session, then gracefully stops
+/// current transcript into a fresh durable R3v_code session, then gracefully stops
 /// the exact PID guarded by Claude's process-start token. After Claude exits we
 /// refresh the prepared snapshot once to capture any final transcript flush.
-/// A stop failure rolls back the staged R3v-code session and leaves ordinary
+/// A stop failure rolls back the staged R3v_code session and leaves ordinary
 /// resume behavior unchanged.
 pub fn take_over_live_claude_session(
     target: &crate::r3v_code_session_types::ResumeTarget,
@@ -894,7 +894,7 @@ fn take_over_live_claude_session_with_timeout(
 
     let live = crate::claude_live::find_live_claude_session(session_id)?
         .ok_or_else(|| anyhow::anyhow!("Claude Code session {session_id} is no longer live"))?;
-    // Use a normal memorable R3v-code session ID so the handed-off conversation
+    // Use a normal memorable R3v_code session ID so the handed-off conversation
     // remains visible and resumable later. Imported-prefixed IDs are hidden from
     // the native session list because their external source row represents them.
     let takeover_id = Session::create(None, None).id;
@@ -923,7 +923,7 @@ fn take_over_live_claude_session_with_timeout(
     if stop_outcome == crate::claude_live::StopLiveClaudeOutcome::ExitUnconfirmed {
         crate::session_list_cache::invalidate();
         anyhow::bail!(
-            "Claude Code process {} was asked to exit, but its exit was not confirmed; prepared R3v-code session {} was preserved and can be resumed",
+            "Claude Code process {} was asked to exit, but its exit was not confirmed; prepared R3v_code session {} was preserved and can be resumed",
             live.pid,
             takeover_id
         );
@@ -951,7 +951,7 @@ fn take_over_live_claude_session_with_timeout(
         crate::session_list_cache::invalidate();
         return Err(err).with_context(|| {
             format!(
-                "Claude Code exited, but its final transcript could not be refreshed; prepared R3v-code session {takeover_id} was preserved"
+                "Claude Code exited, but its final transcript could not be refreshed; prepared R3v_code session {takeover_id} was preserved"
             )
         });
     }
@@ -961,7 +961,7 @@ fn take_over_live_claude_session_with_timeout(
         live.pid
     ));
     crate::session_list_cache::invalidate();
-    Ok(ResumeTarget::R3v-codeSession {
+    Ok(ResumeTarget::R3v_codeSession {
         session_id: takeover_id,
     })
 }

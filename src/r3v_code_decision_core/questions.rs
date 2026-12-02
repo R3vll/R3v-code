@@ -1,6 +1,6 @@
 use crate::r3v_code_decision_core::types::DecisionQuestion;
 
-// Predefined decision questions for common R3v-code decision points.
+// Predefined decision questions for common R3v_code decision points.
 //
 // These are versioned, typed, and testable. Each question represents a
 // bounded judgment that can potentially be answered by the Decision Plane

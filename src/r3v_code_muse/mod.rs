@@ -1,4 +1,4 @@
-//! Native muse.ai integration for R3v-code.
+//! Native muse.ai integration for R3v_code.
 //!
 //! Muse.ai is a *stateful personal agent*, not a model inference endpoint: it
 //! keeps its own conversation state, memory and tooling on the user's VM and is
@@ -6,7 +6,7 @@
 //! provider natively (HTTP auth + Noise-XX + protobuf), so no external CLI,
 //! Python runtime or browser automation is required at run time.
 //!
-//! Login validates a user-selected session export and saves it in R3v-code's
+//! Login validates a user-selected session export and saves it in R3v_code's
 //! credential store.
 
 pub mod auth;

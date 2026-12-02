@@ -2313,7 +2313,7 @@ impl Provider for MultiProvider {
                 .unwrap_or(false),
             ActiveProvider::Bedrock => false, // r3v_code executes Bedrock tool calls
             ActiveProvider::OpenRouter => false, // r3v_code executes tools
-            // Muse responses are plain prose from a remote agent; R3v-code
+            // Muse responses are plain prose from a remote agent; R3v_code
             // always executes tools locally, never interprets Muse text as
             // commands.
             ActiveProvider::Muse => false,
@@ -2524,7 +2524,7 @@ impl Provider for MultiProvider {
                 .active_openrouter_execution_provider()
                 .map(|o| o.supports_compaction())
                 .unwrap_or(false),
-            // Muse owns its own (large) remote context; R3v-code compaction
+            // Muse owns its own (large) remote context; R3v_code compaction
             // applies to locally-managed transcripts only.
             ActiveProvider::Muse => false,
         }

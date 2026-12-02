@@ -48,7 +48,7 @@ pub enum PickerResult {
     SelectedInCurrentTerminal(Vec<ResumeTarget>),
     SelectedInNewTerminal(Vec<ResumeTarget>),
     /// The user explicitly confirmed handing a live Claude Code process over
-    /// to R3v-code. This is never emitted by ordinary Enter/resume behavior.
+    /// to R3v_code. This is never emitted by ordinary Enter/resume behavior.
     TakeOverClaude(ResumeTarget),
     RestoreCrashedGroup(Vec<String>),
     /// The onboarding "Start a new session" row was chosen.
@@ -928,7 +928,7 @@ impl SessionPicker {
         external_path: Option<String>,
     ) -> Option<Vec<PreviewMessage>> {
         match resume_target {
-            ResumeTarget::R3v-codeSession { session_id } => {
+            ResumeTarget::R3v_codeSession { session_id } => {
                 let Ok(session) = Session::load(&session_id) else {
                     return None;
                 };
@@ -2190,7 +2190,7 @@ impl SessionPicker {
             )),
             Line::from(""),
             Line::from(Span::styled(
-                "R3v-code will prepare the transcript first, then ask Claude to exit.",
+                "R3v_code will prepare the transcript first, then ask Claude to exit.",
                 Style::default().fg(role_color(Role::AiText)),
             )),
             Line::from(Span::styled(

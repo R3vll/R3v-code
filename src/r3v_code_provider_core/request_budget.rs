@@ -1,4 +1,4 @@
-//! Rolling request budgets and cooldowns shared by local R3v-code processes.
+//! Rolling request budgets and cooldowns shared by local R3v_code processes.
 //! Files contain timestamps only; names hash the origin, never credentials.
 //! The OS file lock is released on cancellation/process exit. No lock is held
 //! while sleeping or making network calls.

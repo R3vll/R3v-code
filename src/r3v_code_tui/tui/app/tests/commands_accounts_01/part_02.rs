@@ -230,7 +230,7 @@ fn test_subscription_command_shows_r3v_code_status_scaffold() {
         .last()
         .expect("missing /subscription response");
     assert_eq!(msg.role, "system");
-    assert!(msg.content.contains("R3v-code Subscription Status"));
+    assert!(msg.content.contains("R3v_code Subscription Status"));
     assert!(msg.content.contains("/login r3v_code"));
     assert!(msg.content.contains("Claude Opus 4.8"));
     assert!(msg.content.contains("GPT-5.5"));

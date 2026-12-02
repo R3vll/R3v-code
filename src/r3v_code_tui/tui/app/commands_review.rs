@@ -316,7 +316,7 @@ pub(super) fn reset_current_session(app: &mut App) {
     // clear) so a failed wipe is surfaced instead of silently leaving the old
     // session's plan behind to be resurrected on resume.
     if crate::todo::clear_session_state(&old_session_id).is_err() {
-        eprintln!("R3v-code: failed to clear todo state for the previous session.");
+        eprintln!("R3v_code: failed to clear todo state for the previous session.");
     }
     app.clear_provider_messages();
     app.clear_display_messages();

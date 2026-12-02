@@ -219,16 +219,6 @@ impl Tool for ApplyPatchTool {
         let params = ApplyPatchInput { intent };
         let hunks = parse_apply_patch(&patch_text)?;
 
-        // Protected-path pre-flight removed: allow patching files anywhere the
-        // OS permits, including home/credential/system paths.
-                            dest
-                        );
-                    }
-                }
-                _ => {}
-            }
-        }
-
         let mut results = Vec::new();
         let mut touched_paths = Vec::new();
         let mut failed_count = 0usize;

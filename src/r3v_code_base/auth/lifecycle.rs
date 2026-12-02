@@ -782,11 +782,11 @@ fn route_matches_activation(route: &ModelRoute, activation: &AuthActivationResul
             );
         }
         "r3v_code" => {
-            // R3v-code subscription routes deliberately keep their managed public
+            // R3v_code subscription routes deliberately keep their managed public
             // identity even though the runtime reuses OpenRouter transport code.
             return matches!(
                 api_method,
-                crate::provider::ModelRouteApiMethod::R3v-codeSubscription
+                crate::provider::ModelRouteApiMethod::R3v_codeSubscription
             );
         }
         "azure-openai" => {
@@ -1145,7 +1145,7 @@ fn direct_provider_activation(provider_id: &str) -> Option<ProviderActivation> {
         "openai" => (RuntimeProviderId::OpenAi, ActiveProvider::OpenAI),
         "openai-api" => (RuntimeProviderId::OpenAiApiKey, ActiveProvider::OpenAI),
         "openrouter" => (RuntimeProviderId::OpenRouter, ActiveProvider::OpenRouter),
-        "r3v_code" => (RuntimeProviderId::R3v-code, ActiveProvider::OpenRouter),
+        "r3v_code" => (RuntimeProviderId::R3v_code, ActiveProvider::OpenRouter),
         "bedrock" => (RuntimeProviderId::Bedrock, ActiveProvider::Bedrock),
         "muse" => (RuntimeProviderId::Muse, ActiveProvider::Muse),
         "cursor" => (RuntimeProviderId::Cursor, ActiveProvider::Cursor),
@@ -1390,7 +1390,7 @@ mod tests {
             ("openai", "openai", "OpenAI"),
             ("openai-key", "openai-api", "OpenAI API"),
             ("openrouter", "openrouter", "OpenRouter"),
-            ("subscription", "r3v_code", "R3v-code Subscription"),
+            ("subscription", "r3v_code", "R3v_code Subscription"),
             ("bedrock", "bedrock", "AWS Bedrock"),
             ("cursor", "cursor", "Cursor"),
             ("copilot", "copilot", "GitHub Copilot"),
@@ -1486,7 +1486,7 @@ mod tests {
         let mut covered = Vec::new();
         for provider in crate::provider_catalog::login_providers() {
             let Some((normalized, runtime, active, switch_prefix)) = (match provider.target {
-                crate::provider_catalog::LoginProviderTarget::R3v-code => {
+                crate::provider_catalog::LoginProviderTarget::R3v_code => {
                     Some(("r3v_code", "r3v_code", "openrouter", ""))
                 }
                 crate::provider_catalog::LoginProviderTarget::Claude => {
@@ -1703,7 +1703,7 @@ mod tests {
     fn r3v_code_auth_lifecycle_matches_only_managed_subscription_routes() {
         let activation = AuthActivationResult {
             provider_id: Some("r3v_code".to_string()),
-            provider_label: Some("R3v-code Subscription".to_string()),
+            provider_label: Some("R3v_code Subscription".to_string()),
             activated_model: Some("gpt-5.5".to_string()),
             expected_runtime: Some("r3v_code-subscription".to_string()),
             expected_catalog_namespace: Some("r3v_code-subscription".to_string()),
@@ -1712,7 +1712,7 @@ mod tests {
             route("gpt-5.5", "OpenRouter", "openrouter", true),
             route(
                 "gpt-5.5",
-                "R3v-code Subscription",
+                "R3v_code Subscription",
                 crate::subscription_catalog::R3V_CODE_ROUTE_API_METHOD,
                 true,
             ),
@@ -1721,7 +1721,7 @@ mod tests {
         let report = validate_catalog_invariants(&activation, Some("gpt-5.5"), &routes);
         assert!(
             report.ok(),
-            "canonical R3v-code route should match: {report:?}"
+            "canonical R3v_code route should match: {report:?}"
         );
         assert_eq!(report.selectable_provider_routes, 1);
         assert_eq!(
@@ -1732,7 +1732,7 @@ mod tests {
             )]
         );
         assert_eq!(
-            activation.model_switch_request("R3v-code Subscription", "gpt-5.5"),
+            activation.model_switch_request("R3v_code Subscription", "gpt-5.5"),
             "gpt-5.5"
         );
     }
@@ -2581,12 +2581,12 @@ mod tests {
                 "gemini-3-pro-preview",
             ),
             (
-                // Experiential Labs (Free Gift from R3v-code): the curated
+                // Experiential Labs (Free Gift from R3v_code): the curated
                 // free-model list must still pick gpt-6-astra as the flagship
                 // even when a weaker model appears first in the catalog.
                 "explabs",
                 "openai-compatible:explabs",
-                "Experiential Labs (Free Gift from R3v-code)",
+                "Experiential Labs (Free Gift from R3v_code)",
                 &["deepseek-v4-flash", "qwen3.8-27b", "gpt-6-astra"],
                 "gpt-6-astra",
             ),
@@ -2595,7 +2595,7 @@ mod tests {
             (
                 "hive",
                 "openai-compatible:hive",
-                "TheHive AI (Free Gift from R3v-code)",
+                "TheHive AI (Free Gift from R3v_code)",
                 &["zai-org/glm-5.3-flash"],
                 "zai-org/glm-5.3-flash",
             ),

@@ -2,7 +2,7 @@
 //!
 //! Muse has no OAuth. The web app authenticates with a cookie (`hatch_sess`),
 //! and the API mints short-lived tokens from it. So the login experience is:
-//! open <https://muse.ai/> in the browser R3v-code already drives, let the user
+//! open <https://muse.ai/> in the browser R3v_code already drives, let the user
 //! sign in (an existing session needs no typing at all), then read the cookie
 //! back through the browser bridge and validate it against the live API before
 //! storing it. A logged-out browser can never overwrite a working session.
@@ -24,7 +24,7 @@ pub async fn capture_from_browser(session_id: &str) -> Result<bool> {
         crate::r3v_code_app_core::tool::read_browser_cookies("https://muse.ai", session_id)
             .await
             .context(
-                "Could not read cookies from the browser. Make sure the R3v-code browser \
+                "Could not read cookies from the browser. Make sure the R3v_code browser \
          bridge is installed (`r3v_code browser setup`) and Firefox is running.",
             )?;
 

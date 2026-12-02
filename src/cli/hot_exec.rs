@@ -14,7 +14,7 @@ pub fn has_requested_action(run_result: &RunResult) -> bool {
         || run_result.restart_session.is_some()
 }
 
-/// Restore terminal modes if an older R3v-code process left them active.
+/// Restore terminal modes if an older R3v_code process left them active.
 fn restore_terminal_after_cli_update() {
     use std::io::IsTerminal;
 
@@ -43,7 +43,7 @@ fn restore_terminal_after_cli_update() {
 /// Two TUIs then share one console: the survivor consumes the keystrokes, the
 /// newcomer renders but looks frozen, and quitting either one leaves the
 /// terminal unusable. This is exactly the "update finished, now I cannot type"
-/// report, and it persists after R3v-code appears to have exited.
+/// report, and it persists after R3v_code appears to have exited.
 ///
 /// Every process in the session registry except this one is a legitimate
 /// target. The kill is a tree kill, so descendants (helpers, loaders) go too.

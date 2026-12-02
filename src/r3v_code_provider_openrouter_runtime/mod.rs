@@ -851,9 +851,9 @@ pub(crate) fn local_endpoint_context_hint(api_base: &str) -> String {
     let port = parsed.as_ref().and_then(|url| url.port());
     let is_ollama = port == Some(11434);
     if is_ollama {
-        return "Hint: Ollama's served window is set by `num_ctx` / `OLLAMA_CONTEXT_LENGTH`. Increase it enough to fit the estimated prompt plus reserved output, then reload the model. If the API does not report that configured value, set `R3V_CODE_OPENROUTER_CONTEXT_WINDOW` to the same value; this only adjusts R3v-code's guard and does not enlarge the server. Keep both values within your available memory. You can also compact with /compact.".to_string();
+        return "Hint: Ollama's served window is set by `num_ctx` / `OLLAMA_CONTEXT_LENGTH`. Increase it enough to fit the estimated prompt plus reserved output, then reload the model. If the API does not report that configured value, set `R3V_CODE_OPENROUTER_CONTEXT_WINDOW` to the same value; this only adjusts R3v_code's guard and does not enlarge the server. Keep both values within your available memory. You can also compact with /compact.".to_string();
     }
-    "Hint: compact the session (/compact), or increase the endpoint context (llama.cpp `-c <context>`; LM Studio sets Context Length in the model loader). If the API does not report that configured value, set `R3V_CODE_OPENROUTER_CONTEXT_WINDOW` to match it; this only adjusts R3v-code's guard and does not enlarge the server. Keep it within available memory and leave room for output.".to_string()
+    "Hint: compact the session (/compact), or increase the endpoint context (llama.cpp `-c <context>`; LM Studio sets Context Length in the model loader). If the API does not report that configured value, set `R3V_CODE_OPENROUTER_CONTEXT_WINDOW` to match it; this only adjusts R3v_code's guard and does not enlarge the server. Keep it within available memory and leave room for output.".to_string()
 }
 
 /// Conservative context fallback for direct local endpoints when no live
@@ -889,9 +889,9 @@ pub enum OpenRouterTransportState {
     /// Real OpenRouter BYOK. The provider implementation is both the runtime identity
     /// and the HTTP transport.
     OpenRouterApiKey,
-    /// R3v-code subscription access currently reuses the OpenRouter HTTP slot, but is
+    /// R3v_code subscription access currently reuses the OpenRouter HTTP slot, but is
     /// not user BYOK/OpenRouter billing.
-    R3v-codeSubscription,
+    R3v_codeSubscription,
     /// A direct OpenAI-compatible endpoint that needs a user key, Azure credential,
     /// or provider-profile secret while reusing the OpenRouter-compatible transport.
     DirectApiKey,
@@ -910,7 +910,7 @@ impl OpenRouterTransportState {
             .filter(|value| !value.is_empty());
 
         if matches!(runtime_provider.as_deref(), Some("r3v_code")) {
-            return Self::R3v-codeSubscription;
+            return Self::R3v_codeSubscription;
         }
 
         if matches!(runtime_provider.as_deref(), Some("openrouter")) {
@@ -947,7 +947,7 @@ impl OpenRouterTransportState {
                 Some(Self::OpenRouterApiKey)
             }
             "r3v_code" | "r3v_code-subscription" | "subscription" => {
-                Some(Self::R3v-codeSubscription)
+                Some(Self::R3v_codeSubscription)
             }
             "direct" | "direct-api-key" | "openai-compatible" | "compatible-api-key" => {
                 Some(Self::DirectApiKey)
@@ -4615,7 +4615,7 @@ mod llamacpp_compat_tests {
         assert!(
             llamacpp.contains("-c <context>")
                 && llamacpp.contains("R3V_CODE_OPENROUTER_CONTEXT_WINDOW"),
-            "llama.cpp hint must explain context configuration and R3v-code's override: {llamacpp}"
+            "llama.cpp hint must explain context configuration and R3v_code's override: {llamacpp}"
         );
         let cloud = local_endpoint_context_hint("https://api.openai.com/v1");
         assert!(

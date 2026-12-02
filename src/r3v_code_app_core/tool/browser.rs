@@ -1,9 +1,9 @@
-//! Browser automation tool (Firefox + R3v-code Browser Agent from AMO).
+//! Browser automation tool (Firefox + R3v_code Browser Agent from AMO).
 //!
 //! # Bridge contract
 //!
 //! Every wire action name and parameter key below was verified against the
-//! published R3v-code Browser Agent release (`background.js` = the
+//! published R3v_code Browser Agent release (`background.js` = the
 //! tab/native side, `content.js` = the page side). Several are *not* the
 //! obvious guess, and a wrong guess fails at runtime as a bridge-side
 //! validation error rather than a compile error, so re-verify this table
@@ -1067,7 +1067,7 @@ async fn ensure_firefox_ready() -> Result<Option<String>> {
         return Ok(Some(log));
     }
     anyhow::bail!(
-        "Firefox browser bridge is not responding. Start Firefox with the R3v-code Browser Agent enabled and check action='status'.\n{log}"
+        "Firefox browser bridge is not responding. Start Firefox with the R3v_code Browser Agent enabled and check action='status'.\n{log}"
     );
 }
 
@@ -1731,7 +1731,7 @@ fn enrich_browser_error(action: &str, err: anyhow::Error) -> anyhow::Error {
             || lower.contains("\"return\" outside of function")
         {
             return anyhow::anyhow!(
-                "{msg}\n\nHint: this Firefox extension used an older raw-eval path that rejected `return` and top-level `await`. Run browser action='setup' to install the current extension; R3v-code also wraps new eval calls for backward compatibility."
+                "{msg}\n\nHint: this Firefox extension used an older raw-eval path that rejected `return` and top-level `await`. Run browser action='setup' to install the current extension; R3v_code also wraps new eval calls for backward compatibility."
             );
         }
         if lower.contains("unmatched") && lower.contains("regular expression") {
@@ -1788,7 +1788,7 @@ fn enrich_browser_error(action: &str, err: anyhow::Error) -> anyhow::Error {
     // requirement instead of leaving the agent to re-read the bridge source.
     if action == "upload" && lower.contains("requires file or files") {
         return anyhow::anyhow!(
-            "{msg}\n\nHint: the bridge expects the file's bytes inline as 'files: [{{name, type, data}}]' with base64 data (it cannot read the agent's filesystem). R3v-code now sends that automatically; if you reached this via action='provider_command', pass 'files' yourself rather than a filesystem path."
+            "{msg}\n\nHint: the bridge expects the file's bytes inline as 'files: [{{name, type, data}}]' with base64 data (it cannot read the agent's filesystem). R3v_code now sends that automatically; if you reached this via action='provider_command', pass 'files' yourself rather than a filesystem path."
         );
     }
     if action == "upload" && lower.contains("no file input") {

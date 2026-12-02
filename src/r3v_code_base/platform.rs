@@ -27,7 +27,7 @@ pub fn helper_command(program: impl AsRef<std::ffi::OsStr>) -> std::process::Com
 /// Resolve Git for Windows' real Bash executable without ever selecting the
 /// WindowsApps/System32 WSL compatibility shim. The latter prints an encoded
 /// "no distributions installed" message (or opens setup) on machines without
-/// WSL, which is never a valid shell for R3v-code's POSIX command contract.
+/// WSL, which is never a valid shell for R3v_code's POSIX command contract.
 #[cfg(windows)]
 pub fn git_bash_path() -> Option<std::path::PathBuf> {
     let mut candidates = vec![
@@ -592,7 +592,7 @@ pub fn replace_process(cmd: &mut std::process::Command) -> std::io::Error {
 /// On Unix this is [`replace_process`] (exec never returns).
 ///
 /// On Windows the first process waits on behalf of the shell. Successive
-/// R3v-code replacements transfer the wait handle back to that process so
+/// R3v_code replacements transfer the wait handle back to that process so
 /// the shell stays blocked and intermediate clients can exit.
 pub fn replace_process_wait(cmd: &mut std::process::Command) -> std::io::Error {
     #[cfg(unix)]
@@ -605,7 +605,7 @@ pub fn replace_process_wait(cmd: &mut std::process::Command) -> std::io::Error {
     }
 }
 
-/// Whether the process `pid` is an R3v-code image.
+/// Whether the process `pid` is an R3v_code image.
 ///
 /// Liveness alone is not enough before force-killing a pid that came out of
 /// the session registry: Windows recycles process ids, and a recycled id

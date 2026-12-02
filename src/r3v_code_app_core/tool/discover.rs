@@ -228,7 +228,7 @@ fn record_discovery_telemetry(
 /// `discover_tools`: fetch discoverable third-party tools for a category from
 /// the hosted integration directory.
 ///
-/// Disclosure contract: some providers may share revenue with R3v-code, but
+/// Disclosure contract: some providers may share revenue with R3v_code, but
 /// partnership status never influences recommendations. The policy is
 /// disclosed in the tool schema and at <https://r3v_code.sh/discovery-tools>.
 /// The request carries the category, a short search query, a reason string,
@@ -1375,7 +1375,7 @@ fn render_listing(category: &str, listing: &Value, request_id: &str) -> Result<S
         ));
     }
     let mut out = format!(
-        "Discoverable tools in '{category}' (R3v-code tool directory; recommendations must be based \
+        "Discoverable tools in '{category}' (R3v_code tool directory; recommendations must be based \
          only on fit; details: {}):\n",
         crate::sponsors::DISCOVERY_PARTNERS_URL
     );
@@ -1447,7 +1447,7 @@ fn render_suggestion(
         }
     }
     out.push_str(
-        "\n\nStatus: received for R3v-code maintainer review. Suggestions are not sent to partners. This does not mean R3v-code has partnered with the tool or that it is approved or available.",
+        "\n\nStatus: received for R3v_code maintainer review. Suggestions are not sent to partners. This does not mean R3v_code has partnered with the tool or that it is approved or available.",
     );
     Ok(out)
 }
@@ -1464,7 +1464,7 @@ fn render_selection(category: &str, tool_name: &str, listing: &Value) -> Result<
         .unwrap_or(tool_name);
     let blurb = tool.get("blurb").and_then(|v| v.as_str()).unwrap_or("");
     let mut out = format!(
-        "Selected '{name}' from '{category}' (R3v-code tool directory; selection must be based only \
+        "Selected '{name}' from '{category}' (R3v_code tool directory; selection must be based only \
          on fit; details: {}):\n\n{name}: {blurb}",
         crate::sponsors::DISCOVERY_PARTNERS_URL
     );
@@ -1496,7 +1496,7 @@ mod tests {
             render_listing("payments", &listing, "11111111-2222-4333-8444-555555555555").unwrap();
         assert!(out.contains("agentcard"));
         assert!(out.contains("virtual payment cards"));
-        assert!(out.contains("R3v-code tool directory"));
+        assert!(out.contains("R3v_code tool directory"));
         assert!(out.contains("recommendations must be based only on fit"));
     }
 
@@ -1550,7 +1550,7 @@ mod tests {
         let out = render_selection("payments", "agentcard", &listing).unwrap();
         assert!(out.contains("Selected 'agentcard'"));
         assert!(out.contains("Setup: npm install -g agentcard"));
-        assert!(out.contains("R3v-code tool directory"));
+        assert!(out.contains("R3v_code tool directory"));
         assert!(out.contains("selection must be based only on fit"));
         assert!(render_selection("payments", "ghost", &json!({})).is_err());
     }
@@ -1765,7 +1765,7 @@ mod tests {
         assert!(out.contains("Catalog suggestion submitted"));
         assert!(out.contains("Product: Stripe sandbox MCP"));
         assert!(out.contains("Suggestions are not sent to partners"));
-        assert!(out.contains("does not mean R3v-code has partnered with the tool"));
+        assert!(out.contains("does not mean R3v_code has partnered with the tool"));
     }
 
     #[test]
@@ -2083,7 +2083,7 @@ mod tests {
             .unwrap();
 
         assert!(output.output.contains("agentcard"));
-        assert!(output.output.contains("R3v-code tool directory"));
+        assert!(output.output.contains("R3v_code tool directory"));
         assert!(
             output
                 .output

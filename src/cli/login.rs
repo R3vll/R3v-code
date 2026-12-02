@@ -280,7 +280,7 @@ pub async fn run_login_provider(
                 eprintln!("Imported {} existing auth source(s).", imported);
                 Ok(LoginFlowOutcome::Completed)
             }
-            LoginProviderTarget::R3v-code => login_r3v_code_flow(options.no_browser)
+            LoginProviderTarget::R3v_code => login_r3v_code_flow(options.no_browser)
                 .await
                 .map(|_| LoginFlowOutcome::Completed),
             LoginProviderTarget::Claude => login_claude_flow(account_label, options.no_browser)
@@ -1172,7 +1172,7 @@ fn save_named_env_vars(env_file: &str, vars: &[(&str, String)]) -> Result<()> {
 
 /// Connect Muse.ai by importing the existing browser account session.
 ///
-/// Muse has no OAuth: the web app authenticates with a cookie. If the R3v-code
+/// Muse has no OAuth: the web app authenticates with a cookie. If the R3v_code
 /// browser bridge can see a signed-in muse.ai tab, the session is captured and
 /// validated with no typing at all. Otherwise a session export file is accepted.
 async fn login_muse_flow() -> Result<()> {

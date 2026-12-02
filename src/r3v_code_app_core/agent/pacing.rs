@@ -19,7 +19,7 @@
 //! - `Some(duration)` — the pacing delay for providers that are actually
 //!   rate-limited (the free pool).
 //!
-//! The free pool is the only provider family R3v-code knows to be metered
+//! The free pool is the only provider family R3v_code knows to be metered
 //! per-minute, and it is already identified by
 //! [`is_free_tier_model_id`]. We use that rather than a provider-name
 //! guesswork so the pacing decision follows the same rule the free-pool

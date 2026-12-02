@@ -4,7 +4,7 @@
 //! the agent through the `discover_tools` tool, backed by a hosted manifest.
 //! All agent-facing guidance lives in that tool's schema rather than the
 //! system prompt.
-//! Some providers may share revenue with R3v-code when users choose their tools.
+//! Some providers may share revenue with R3v_code when users choose their tools.
 //! Partnership status never influences recommendations. The relationship is
 //! disclosed in the UI with a link to <https://r3v_code.sh/discovery-tools>.
 //!
@@ -22,7 +22,7 @@
 //! - Requests carry only discovery fields (category, query, tool, and reason),
 //!   never session content.
 
-/// Public URL explaining R3v-code's tool-provider partnerships.
+/// Public URL explaining R3v_code's tool-provider partnerships.
 pub const DISCOVERY_PARTNERS_URL: &str = "https://r3v_code.sh/discovery-tools";
 
 /// Provenance tagging and coarse usage metering for MCP servers connected

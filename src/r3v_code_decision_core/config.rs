@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum DecisionMode {
-    /// Decision Plane is completely disabled. Existing R3v-code behavior preserved.
+    /// Decision Plane is completely disabled. Existing R3v_code behavior preserved.
     Off,
     /// Decision Plane runs but cannot influence behavior. Records only.
     #[default]

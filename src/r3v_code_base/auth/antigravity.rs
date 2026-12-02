@@ -33,7 +33,7 @@ const LOAD_ENDPOINTS: &[&str] = &[
     "https://autopush-cloudcode-pa.sandbox.googleapis.com",
 ];
 const GOOGLE_OAUTH_USER_AGENT: &str = concat!(
-    "google-api-nodejs-client/9.15.1 R3v-code/",
+    "google-api-nodejs-client/9.15.1 R3v_code/",
     env!("CARGO_PKG_VERSION"),
     " (+https://alphacli.github.io/)"
 );
@@ -560,7 +560,7 @@ pub fn redirect_uri(port: u16) -> String {
 /// Reserve an available loopback port before opening the browser and return
 /// the exact redirect URI that must be used for both authorization and token
 /// exchange. A fixed port can already belong to another application, which
-/// prevents the automatic callback from reaching R3v-code.
+/// prevents the automatic callback from reaching R3v_code.
 pub fn bind_callback_listener() -> Result<(tokio::net::TcpListener, String)> {
     let listener = crate::r3v_code_base::auth::oauth::bind_callback_listener(0)
         .context("could not bind an Antigravity OAuth callback listener")?;

@@ -503,7 +503,7 @@ pub fn usage_report() -> Option<crate::r3v_code_usage_types::ProviderUsage> {
     }
 
     Some(crate::r3v_code_usage_types::ProviderUsage {
-        provider_name: "R3v-code usage (since install)".to_string(),
+        provider_name: "R3v_code usage (since install)".to_string(),
         limits: Vec::new(),
         extra_info,
         hard_limit_reached: false,

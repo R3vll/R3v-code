@@ -1,4 +1,4 @@
-//! R3v-code Desktop & Web GUI host — `r3v_code --gui` / `r3v_code gui [--web]`
+//! R3v_code Desktop & Web GUI host — `r3v_code --gui` / `r3v_code gui [--web]`
 //!
 //! Serves the React `ui/dist` assets (embedded at build time when present, with
 //! fallback to `ui/dist` on disk) on a random localhost port and launches the
@@ -141,7 +141,7 @@ fn http_response(
     let marker_header = if marker.is_empty() {
         String::new()
     } else {
-        format!("X-R3v-code-UI: {marker}\r\n")
+        format!("X-R3v_code-UI: {marker}\r\n")
     };
     let header = format!(
         "HTTP/1.1 {status} {reason}\r\n\
@@ -408,7 +408,7 @@ async fn ws_bridge(
     if let Some(parent) = exe.parent() {
         let candidates = [
             parent.join("r3v_code.exe"),
-            parent.join("R3v-code.exe"),
+            parent.join("R3v_code.exe"),
             parent.join("r3v_code"),
         ];
         for candidate in candidates {
@@ -609,7 +609,7 @@ pub async fn run(no_update: bool, open_browser: bool) -> Result<()> {
     let bound_port = addr.port();
     let url = format!("http://127.0.0.1:{bound_port}");
 
-    println!("R3v-code Desktop GUI → {url}");
+    println!("R3v_code Desktop GUI → {url}");
     if !EMBEDDED_UI_ASSETS_GZIP.is_empty() {
         println!(
             "Serving UI: embedded gzip ({} asset(s), {})",
@@ -647,7 +647,7 @@ pub async fn run(no_update: bool, open_browser: bool) -> Result<()> {
             tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
         }
     } else {
-        println!("Launching R3v-code Native Desktop Window...");
+        println!("Launching R3v_code Native Desktop Window...");
         tokio::task::block_in_place(|| crate::cli::gui::desktop::run_desktop_window(&url))
     }
 }
@@ -746,7 +746,7 @@ mod tests {
     #[test]
     fn decode_gzip_asset_round_trips_and_embedded_bundle_decodes() {
         use std::io::Write;
-        let sample = b"<!doctype html><html><body>R3v-code</body></html>";
+        let sample = b"<!doctype html><html><body>R3v_code</body></html>";
         let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
         encoder.write_all(sample).unwrap();
         let gz = encoder.finish().unwrap();

@@ -106,7 +106,7 @@ impl MultiProvider {
             LoginProviderTarget::Antigravity => Some("antigravity"),
             LoginProviderTarget::Muse => Some("muse"),
             LoginProviderTarget::AutoImport
-            | LoginProviderTarget::R3v-code
+            | LoginProviderTarget::R3v_code
             | LoginProviderTarget::Azure
             | LoginProviderTarget::Google => None,
         }
@@ -178,7 +178,7 @@ impl MultiProvider {
         };
 
         let provider_key = match &api_method_kind {
-            ModelRouteApiMethod::R3v-codeSubscription => Some("r3v_code".to_string()),
+            ModelRouteApiMethod::R3v_codeSubscription => Some("r3v_code".to_string()),
             ModelRouteApiMethod::AnthropicApiKey
                 if provider_display == "Anthropic"
                     && crate::provider::provider_for_model(bare_name) == Some("claude") =>
@@ -460,7 +460,7 @@ impl MultiProvider {
             .filter(|api_method| !api_method.is_empty())
         {
             match ModelRouteApiMethod::parse(api_method) {
-                ModelRouteApiMethod::R3v-codeSubscription => return model.to_string(),
+                ModelRouteApiMethod::R3v_codeSubscription => return model.to_string(),
                 ModelRouteApiMethod::ClaudeOAuth => return format!("claude-oauth:{model}"),
                 ModelRouteApiMethod::AnthropicApiKey => return format!("claude-api:{model}"),
                 ModelRouteApiMethod::OpenAIOAuth => return format!("openai-oauth:{model}"),

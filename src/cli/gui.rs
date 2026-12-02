@@ -1198,7 +1198,7 @@ impl Bridge {
                     && !crate::session::user_session_presence()
                         .iter()
                         .any(|presence| presence.session_id == id),
-                "Close this chat in its other R3v-code window before deleting it"
+                "Close this chat in its other R3v_code window before deleting it"
             );
         }
 
@@ -1479,7 +1479,7 @@ async fn pick_folder() -> Value {
         let ps_script = r#"
 Add-Type -AssemblyName System.Windows.Forms
 $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
-$dialog.Description = "Select R3v-code Workspace Folder"
+$dialog.Description = "Select R3v_code Workspace Folder"
 $dialog.ShowNewFolderButton = $true
 $topForm = New-Object System.Windows.Forms.Form
 $topForm.TopMost = $true
@@ -2255,7 +2255,7 @@ impl Bridge {
         for message in messages {
             let role = match message.get("role").and_then(Value::as_str) {
                 Some("user") => "You",
-                Some("assistant") => "R3v-code",
+                Some("assistant") => "R3v_code",
                 _ => continue,
             };
             let Some(body) = message.get("content").and_then(Value::as_str) else {
@@ -2790,7 +2790,7 @@ impl Bridge {
         let id = id.trim();
         let on_disk = is_safe_session_id(id) && crate::session::session_exists(id);
         if (!self.stored_ids.contains(id) && !on_disk) || self.sessions.contains_key(id) {
-            bail!("Select a local R3v-code chat from saved history to resume it");
+            bail!("Select a local R3v_code chat from saved history to resume it");
         }
         {
             let state = self.owned.lock().unwrap_or_else(|error| error.into_inner());
@@ -2815,7 +2815,7 @@ impl Bridge {
             for message in history.into_iter().skip(count.saturating_sub(40)) {
                 let role = match message.role.as_str() {
                     "user" => "You",
-                    "assistant" => "R3v-code",
+                    "assistant" => "R3v_code",
                     _ => "Session",
                 };
                 let body = display_text(&message.content, 4000);
@@ -4232,7 +4232,7 @@ impl Bridge {
         // 3) Fallback to current in-memory owned transcript + reply.
         let owned = self.owned.lock().unwrap_or_else(|e| e.into_inner());
         let mut md = String::new();
-        let title = owned.title.as_deref().unwrap_or("R3v-code Session");
+        let title = owned.title.as_deref().unwrap_or("R3v_code Session");
         if !owned.transcript.trim().is_empty() || !owned.reply.trim().is_empty() {
             md.push_str(&format!("# {title}\n\n"));
             if let Some(sid) = &owned.session_id {
@@ -4490,12 +4490,12 @@ impl Bridge {
             .control_tx
             .as_ref()
             .filter(|tx| !tx.is_closed())
-            .context("R3v-code GUI session control channel unavailable")?;
+            .context("R3v_code GUI session control channel unavailable")?;
         let (tx, rx) = oneshot::channel();
         sender
             .send(build(tx))
             .await
-            .context("R3v-code GUI session closed before control command could be delivered")?;
+            .context("R3v_code GUI session closed before control command could be delivered")?;
         let result = tokio::time::timeout(Duration::from_secs(20), rx)
             .await
             .context("Session control command timed out")?
@@ -5066,7 +5066,7 @@ impl Bridge {
                     .map(str::trim)
                     .filter(|t| !t.is_empty())
                     .map(str::to_string)
-                    .unwrap_or_else(|| "R3v-code chat".to_string()),
+                    .unwrap_or_else(|| "R3v_code chat".to_string()),
                 state: if owned.error.is_some() || owned.input_request.is_some() {
                     "attention"
                 } else if owned.busy {
@@ -5307,7 +5307,7 @@ impl Bridge {
             {
                 let mut state = self.owned.lock().unwrap_or_else(|error| error.into_inner());
                 if state.busy {
-                    bail!("R3v-code chat is still working; wait for its response");
+                    bail!("R3v_code chat is still working; wait for its response");
                 }
                 let has_open_workspace = state
                     .working_dir
@@ -5331,7 +5331,7 @@ impl Bridge {
                 }
                 append_reply(
                     &mut state.transcript,
-                    &format!("You\n{prompt}\n\nR3v-code\n"),
+                    &format!("You\n{prompt}\n\nR3v_code\n"),
                 );
                 state.prompt_pre_recorded = true;
                 state.turn_seq = state.turn_seq.saturating_add(1);
@@ -5344,7 +5344,7 @@ impl Bridge {
                 state.generated_images.clear();
                 state.turn_started_at = Some(Instant::now());
                 state.api_call_started_at = Some(Instant::now());
-                state.detail = "Connecting to R3v-code…".to_string();
+                state.detail = "Connecting to R3v_code…".to_string();
                 state.notify_live_change();
             }
             self.ensure_owned_chat();
@@ -5355,9 +5355,9 @@ impl Bridge {
                     .unwrap_or_else(|error| error.into_inner())
                     .finish_turn(
                         "Could not send prompt",
-                        Some("R3v-code GUI connection unavailable".into()),
+                        Some("R3v_code GUI connection unavailable".into()),
                     );
-                bail!("R3v-code GUI connection unavailable");
+                bail!("R3v_code GUI connection unavailable");
             };
             if sender
                 .send(DesktopInput {
@@ -5372,7 +5372,7 @@ impl Bridge {
                     .lock()
                     .unwrap_or_else(|error| error.into_inner())
                     .busy = false;
-                bail!("R3v-code GUI connection closed; your prompt was not sent");
+                bail!("R3v_code GUI connection closed; your prompt was not sent");
             }
             match confirmation.await {
                 Ok(Ok(())) => {}
@@ -5433,11 +5433,11 @@ async fn connect_owned_chat(
             crate::server_spawn::spawn_default_server(),
         )
         .await
-        .context("R3v-code server startup timed out")??;
+        .context("R3v_code server startup timed out")??;
     }
     let mut client = BridgeSocketClient::connect()
         .await
-        .context("Could not connect to R3v-code")?;
+        .context("Could not connect to R3v_code")?;
     // Fresh desktop chats start outside automatic workspace swarm sharing.
     // Apply this before subscribing, so the initial workspace bind cannot
     // advertise the chat to sibling sessions in the same workspace.
@@ -5487,7 +5487,7 @@ async fn connect_owned_chat(
         }
     })
     .await
-    .context("R3v-code GUI session startup timed out")??;
+    .context("R3v_code GUI session startup timed out")??;
     Ok((client, session_id))
 }
 
@@ -5709,7 +5709,7 @@ fn rebuild_transcript_from_history(messages: &[crate::protocol::HistoryMessage])
     for message in messages.iter().skip(count.saturating_sub(40)) {
         let role = match message.role.as_str() {
             "user" => "You",
-            "assistant" => "R3v-code",
+            "assistant" => "R3v_code",
             _ => "Session",
         };
         let body = display_text(&message.content, 4000);
@@ -6196,7 +6196,7 @@ async fn run_owned_chat(
             Err(error) => {
                 let _ = prompt
                     .accepted
-                    .send(Err("Could not send the prompt to R3v-code".to_string()));
+                    .send(Err("Could not send the prompt to R3v_code".to_string()));
                 return Err(error);
             }
         };
@@ -6218,7 +6218,7 @@ async fn run_owned_chat(
             let _ = prompt.accepted.send(Err(
                 "Delivery could not be confirmed. Check the chat before retrying.".to_string(),
             ));
-            bail!("R3v-code did not acknowledge the prompt");
+            bail!("R3v_code did not acknowledge the prompt");
         }
         {
             let mut state = state.lock().unwrap_or_else(|error| error.into_inner());
@@ -6230,7 +6230,7 @@ async fn run_owned_chat(
                 }
                 append_reply(
                     &mut state.transcript,
-                    &format!("You\n{}\n\nR3v-code\n", prompt.content),
+                    &format!("You\n{}\n\nR3v_code\n", prompt.content),
                 );
                 state.turn_seq = state.turn_seq.saturating_add(1);
                 state.live_thinking = LiveThinking::default();
@@ -6252,8 +6252,8 @@ async fn run_owned_chat(
                     let tr = t.trim();
                     tr.is_empty()
                         || tr.eq_ignore_ascii_case("New Conversation")
-                        || tr.eq_ignore_ascii_case("R3v-code chat")
-                        || tr.eq_ignore_ascii_case("R3v-code Companion")
+                        || tr.eq_ignore_ascii_case("R3v_code chat")
+                        || tr.eq_ignore_ascii_case("R3v_code Companion")
                         || tr.eq_ignore_ascii_case("New Chat")
                 });
                 if is_default {
@@ -6952,7 +6952,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn desktop_host_filename_matches_build_and_installer() {
-        const DESKTOP_HOST_FILENAME: &str = "R3v-code.Desktop.exe";
+        const DESKTOP_HOST_FILENAME: &str = "R3v_code.Desktop.exe";
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let build_rs = std::fs::read_to_string(root.join("build.rs"))
             .expect("build.rs is part of the source tree");
@@ -6983,7 +6983,7 @@ mod tests {
 
     /// The GUI host is its own PE, so it needs its own structural checks.
     ///
-    /// The 1.1.21 host (`R3v-code.Desktop.exe`, sha256 `f61b747a…`) was
+    /// The 1.1.21 host (`R3v_code.Desktop.exe`, sha256 `f61b747a…`) was
     /// reported malicious by 11 engines and tagged `overlay`: `build.rs`
     /// appended a compiled VERSIONINFO `.res` after the last section, which left
     /// a PE overlay *and* made Windows read ProductName/CompanyName/
@@ -6994,7 +6994,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn release_guards_cover_the_gui_host_too() {
-        const DESKTOP_HOST_FILENAME: &str = "R3v-code.Desktop.exe";
+        const DESKTOP_HOST_FILENAME: &str = "R3v_code.Desktop.exe";
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         assert!(
             root.join("scripts").join("verify-pe-metadata.py").is_file(),
@@ -7010,7 +7010,7 @@ mod tests {
                 .unwrap_or_else(|_| panic!("{} is part of the source tree", entry.display()));
 
             // `release.yml` names the host file literally; `release-build.sh`
-            // assigns it to a shell variable (HOST=.../R3v-code.Desktop.exe)
+            // assigns it to a shell variable (HOST=.../R3v_code.Desktop.exe)
             // and passes "$HOST". Both are valid as long as the variable really
             // resolves to the host, so collect the variable names whose
             // assignment mentions the filename and accept either form.
@@ -7715,7 +7715,7 @@ mod tests {
             state.session_id = Some("resumed-session-uuid".to_string());
             state.working_dir = Some(temp_ws.path().to_string_lossy().into_owned());
             state.reply = "First turn answer".to_string();
-            state.transcript = "You\nFirst prompt\n\nR3v-code\n".to_string();
+            state.transcript = "You\nFirst prompt\n\nR3v_code\n".to_string();
         }
         assert!(bridge.is_owned_selected(Some(OWN_CHAT)));
         assert!(bridge.is_owned_selected(Some("resumed-session-uuid")));
@@ -7743,7 +7743,7 @@ mod tests {
         assert!(
             state
                 .transcript
-                .ends_with("You\nSecond prompt\n\nR3v-code\n")
+                .ends_with("You\nSecond prompt\n\nR3v_code\n")
         );
         assert_eq!(display_text_tail("abcdef", 3), "def");
     }

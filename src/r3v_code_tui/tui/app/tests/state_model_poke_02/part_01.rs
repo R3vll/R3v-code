@@ -1399,7 +1399,7 @@ fn test_swarm_prompt_command_is_discoverable_in_suggestions_and_help() {
         .expect("/swarm-prompt should have detailed help");
     assert!(help.contains("/swarm-prompt"));
     assert!(help.contains(".r3v_code/swarm-prompt.md"));
-    assert!(help.contains("Restart or reload R3v-code"));
+    assert!(help.contains("Restart or reload R3v_code"));
 }
 
 #[test]

@@ -133,7 +133,7 @@ impl Tool for CtfWebReconTool {
             .default_headers(headers)
             .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(6))
-            .user_agent("R3v-code-CTF-Recon/1.0")
+            .user_agent("R3v_code-CTF-Recon/1.0")
             .build()?;
         let total_requests = targets.len();
         let mut rows = Vec::new();

@@ -2648,7 +2648,7 @@ mod tests {
     /// A plain task description — no skill name, no alias — must still load
     /// the security playbook.
     ///
-    /// This is the reported bug: the user asked R3v-code to "use bugbounty
+    /// This is the reported bug: the user asked R3v_code to "use bugbounty
     /// hunting skills" on a target and it improvised instead, because the
     /// matcher only fired on a literal name/alias mention.
     #[test]

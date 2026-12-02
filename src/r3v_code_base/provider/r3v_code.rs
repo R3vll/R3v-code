@@ -5,12 +5,12 @@ use anyhow::Result;
 use async_trait::async_trait;
 use std::sync::{Arc, RwLock};
 
-pub struct R3v-codeProvider {
+pub struct R3v_codeProvider {
     inner: MultiProvider,
     selected_model: Arc<RwLock<String>>,
 }
 
-impl R3v-codeProvider {
+impl R3v_codeProvider {
     pub fn new() -> Self {
         crate::subscription_catalog::apply_runtime_env();
         Self::apply_runtime_profile();
@@ -38,7 +38,7 @@ impl R3v-codeProvider {
     }
 
     fn entitled_models_for(
-        tier: crate::subscription_catalog::R3v-codeTier,
+        tier: crate::subscription_catalog::R3v_codeTier,
     ) -> impl Iterator<Item = &'static crate::subscription_catalog::CuratedModel> {
         crate::subscription_catalog::curated_models()
             .iter()
@@ -50,7 +50,7 @@ impl R3v-codeProvider {
         Self::entitled_models_for(crate::subscription_catalog::effective_tier())
     }
 
-    fn model_routes_for(tier: crate::subscription_catalog::R3v-codeTier) -> Vec<ModelRoute> {
+    fn model_routes_for(tier: crate::subscription_catalog::R3v_codeTier) -> Vec<ModelRoute> {
         Self::entitled_models_for(tier)
             .map(|model| ModelRoute {
                 model: model.id.to_string(),
@@ -64,14 +64,14 @@ impl R3v-codeProvider {
     }
 }
 
-impl Default for R3v-codeProvider {
+impl Default for R3v_codeProvider {
     fn default() -> Self {
         Self::new()
     }
 }
 
 #[async_trait]
-impl Provider for R3v-codeProvider {
+impl Provider for R3v_codeProvider {
     async fn complete(
         &self,
         messages: &[Message],
@@ -292,7 +292,7 @@ mod tests {
         let runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
 
         runtime.block_on(async {
-            let provider = R3v-codeProvider::new();
+            let provider = R3v_codeProvider::new();
             assert!(crate::subscription_catalog::is_runtime_mode_enabled());
             assert!(
                 provider
@@ -312,8 +312,8 @@ mod tests {
         let runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
 
         runtime.block_on(async {
-            let provider = R3v-codeProvider::new();
-            assert_eq!(provider.name(), "R3v-code Subscription");
+            let provider = R3v_codeProvider::new();
+            assert_eq!(provider.name(), "R3v_code Subscription");
             let model = provider.model();
             assert!(
                 crate::subscription_catalog::is_curated_model(&model),
@@ -326,16 +326,16 @@ mod tests {
 
     #[test]
     fn r3v_code_provider_exposes_only_explicit_subscription_routes() {
-        use crate::subscription_catalog::R3v-codeTier;
+        use crate::subscription_catalog::R3v_codeTier;
 
-        let plus_routes = R3v-codeProvider::model_routes_for(R3v-codeTier::Plus);
+        let plus_routes = R3v_codeProvider::model_routes_for(R3v_codeTier::Plus);
         let gpt_route = plus_routes
             .iter()
             .find(|route| route.model == "gpt-5.5")
             .expect("Plus tier includes GPT-5.5");
         let route_selection =
             crate::r3v_code_provider_core::RouteSelection::from_model_route(gpt_route);
-        let flagship_routes = R3v-codeProvider::model_routes_for(R3v-codeTier::Flagship);
+        let flagship_routes = R3v_codeProvider::model_routes_for(R3v_codeTier::Flagship);
         let expected_models = vec![
             "claude-opus-4-8",
             "claude-sonnet-4-6",
@@ -365,12 +365,12 @@ mod tests {
             expected_models
         );
         assert!(plus_routes.iter().all(|route| {
-            route.provider == "R3v-code Subscription"
+            route.provider == "R3v_code Subscription"
                 && route.api_method == "r3v_code-subscription"
                 && route.available
         }));
         assert_eq!(
-            R3v-codeProvider::entitled_models_for(R3v-codeTier::Plus)
+            R3v_codeProvider::entitled_models_for(R3v_codeTier::Plus)
                 .map(|model| model.id.to_string())
                 .collect::<Vec<_>>(),
             expected_models
@@ -381,10 +381,10 @@ mod tests {
         assert_eq!(route_selection.routed_model_spec(), "gpt-5.5");
         assert_eq!(
             route_selection.runtime_key,
-            crate::r3v_code_provider_core::RuntimeKey::R3v-codeSubscription
+            crate::r3v_code_provider_core::RuntimeKey::R3v_codeSubscription
         );
         assert_eq!(route_selection.api_method, "r3v_code-subscription");
-        assert_eq!(route_selection.provider_label, "R3v-code Subscription");
+        assert_eq!(route_selection.provider_label, "R3v_code Subscription");
         assert_eq!(flagship_routes.len(), 19);
         assert!(
             flagship_routes

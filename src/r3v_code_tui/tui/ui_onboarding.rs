@@ -427,7 +427,7 @@ fn keyboard_hint_line(suggestions: bool) -> Line<'static> {
 }
 
 /// Trust line shown on the Suggestions phase (after login). Telegraphs the
-/// guarantees a user can hold R3v-code to: smallest possible change, every
+/// guarantees a user can hold R3v_code to: smallest possible change, every
 /// claim backed by evidence, and regressions surfaced immediately. Reinforces
 /// the rules in `system_prompt.md` (Smallest Change / Anti-Regression /
 /// Self-Critique) so the UI and the prompt tell the same story.

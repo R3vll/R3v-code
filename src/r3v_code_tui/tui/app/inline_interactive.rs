@@ -754,7 +754,7 @@ impl App {
         if remote_available_entries.is_empty() {
             return;
         }
-        // R3v-code subscription routes are a complete, server-managed catalog.
+        // R3v_code subscription routes are a complete, server-managed catalog.
         // Do not mix in locally configured Anthropic/OpenAI credentials merely
         // because a curated model also belongs to one of those upstreams.
         let provider_is_r3v_code_subscription = remote_provider_name.is_some_and(|name| {
@@ -777,7 +777,7 @@ impl App {
                     .eq_ignore_ascii_case(crate::subscription_catalog::R3V_CODE_ROUTE_API_METHOD)
             });
         if poisoned_by_r3v_code_subscription {
-            // Version 1 could turn a mixed provider catalog into all-R3v-code rows
+            // Version 1 could turn a mixed provider catalog into all-R3v_code rows
             // after seeing just one managed subscription route. Rebuild ordinary
             // routes from the names catalog, then append only the current tier's
             // actual subscription entitlements.
@@ -851,7 +851,7 @@ impl App {
             }
         }
         // Detailed provider hydration describes ordinary configured routes. A
-        // signed-in R3v-code subscriber still needs the managed route for each
+        // signed-in R3v_code subscriber still needs the managed route for each
         // entitled curated model alongside those Anthropic/OpenAI/etc. rows.
         // The curated client catalog is versioned with the backend and is the
         // authority for managed subscription entitlements. Do not hide newly
@@ -2761,7 +2761,7 @@ impl App {
             let current_session_id = super::commands::active_session_id(self);
             let mut names = Vec::with_capacity(targets.len());
             for target in targets {
-                let ResumeTarget::R3v-codeSession { session_id } = target else {
+                let ResumeTarget::R3v_codeSession { session_id } = target else {
                     continue;
                 };
                 let queue_position = catchup_queue_position(&current_session_id, session_id);
@@ -2814,7 +2814,7 @@ impl App {
             }
 
             let name = match target {
-                ResumeTarget::R3v-codeSession { session_id } => {
+                ResumeTarget::R3v_codeSession { session_id } => {
                     crate::id::extract_session_name(session_id)
                         .map(|s| s.to_string())
                         .unwrap_or_else(|| session_id.to_string())
@@ -2868,7 +2868,7 @@ impl App {
                     // instead of dead-ending with a manual command (issue #203).
                     if targets.len() == 1
                         && spawned == 0
-                        && matches!(resolved_target, ResumeTarget::R3v-codeSession { .. })
+                        && matches!(resolved_target, ResumeTarget::R3v_codeSession { .. })
                     {
                         self.handle_session_picker_current_terminal_selection(
                             std::slice::from_ref(target),
@@ -2928,7 +2928,7 @@ impl App {
         };
 
         let name = match target {
-            ResumeTarget::R3v-codeSession { session_id } => {
+            ResumeTarget::R3v_codeSession { session_id } => {
                 crate::id::extract_session_name(session_id)
                     .map(|s| s.to_string())
                     .unwrap_or_else(|| session_id.to_string())
@@ -2975,7 +2975,7 @@ impl App {
             }
         };
 
-        let ResumeTarget::R3v-codeSession { session_id } = resolved_target else {
+        let ResumeTarget::R3v_codeSession { session_id } = resolved_target else {
             self.push_display_message(DisplayMessage::error(format!(
                 "Cannot resume {} in the current terminal.",
                 name
@@ -3025,9 +3025,9 @@ impl App {
                 return false;
             }
         };
-        let ResumeTarget::R3v-codeSession { session_id } = resolved else {
+        let ResumeTarget::R3v_codeSession { session_id } = resolved else {
             self.push_display_message(DisplayMessage::error(
-                "Claude takeover did not produce a R3v-code session.",
+                "Claude takeover did not produce a R3v_code session.",
             ));
             return false;
         };
@@ -3093,7 +3093,7 @@ impl App {
         // in the current terminal instead of forcing a manual command (#203).
         if spawned == 0 && recovered.len() == 1 && failed.len() == 1 {
             self.handle_session_picker_current_terminal_selection(&[
-                ResumeTarget::R3v-codeSession {
+                ResumeTarget::R3v_codeSession {
                     session_id: recovered[0].clone(),
                 },
             ]);

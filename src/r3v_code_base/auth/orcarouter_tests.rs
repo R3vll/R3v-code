@@ -87,7 +87,7 @@ fn authorize_url_carries_only_the_challenge_and_state() {
     assert!(url.contains(&format!("code_challenge={}", attempt.challenge)));
     assert!(url.contains(&format!("state={}", attempt.state)));
     assert!(url.contains("callback_url=http%3A%2F%2F127.0.0.1%3A51733%2Fcb"));
-    assert!(url.contains("app_name=R3v-code"));
+    assert!(url.contains("app_name=R3v_code"));
     assert!(url.contains("scope=api"));
     assert!(
         !url.contains(&attempt.verifier),

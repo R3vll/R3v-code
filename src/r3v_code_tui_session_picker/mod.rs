@@ -5,7 +5,7 @@ use chrono::{DateTime, Utc};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum SessionSource {
-    R3v-code,
+    R3v_code,
     ClaudeCode,
     Codex,
     Pi,
@@ -16,7 +16,7 @@ pub enum SessionSource {
 impl SessionSource {
     pub fn badge(self) -> Option<&'static str> {
         match self {
-            Self::R3v-code => None,
+            Self::R3v_code => None,
             Self::ClaudeCode => Some("🧵 Claude Code"),
             Self::Codex => Some("🧠 Codex"),
             Self::Pi => Some("π Pi"),
@@ -207,7 +207,7 @@ pub fn session_is_pi(
     }
     // Namespaced ids are the real on-disk form (`vendor/pi-fast`), so the bare
     // prefix has to be tested against the last `/`-separated segment as well as
-    // the whole string. Without that, an R3v-code session whose model id came
+    // the whole string. Without that, an R3v_code session whose model id came
     // from a namespaced provider was not recognised as a Pi session and was
     // filtered out of the Pi picker.
     let segment_matches = |value: &str| {
@@ -279,25 +279,25 @@ mod tests {
     #[test]
     fn source_predicates_cover_provider_and_model_fallbacks() {
         assert!(session_is_claude_code(
-            SessionSource::R3v-code,
+            SessionSource::R3v_code,
             "imported_cc_123"
         ));
         assert!(session_is_codex(
-            SessionSource::R3v-code,
+            SessionSource::R3v_code,
             Some("openai/codex-mini")
         ));
         assert!(session_is_pi(
-            SessionSource::R3v-code,
+            SessionSource::R3v_code,
             Some("pi-main"),
             None
         ));
         assert!(session_is_pi(
-            SessionSource::R3v-code,
+            SessionSource::R3v_code,
             None,
             Some("vendor/pi-fast")
         ));
         assert!(session_is_open_code(
-            SessionSource::R3v-code,
+            SessionSource::R3v_code,
             Some("opencode-go")
         ));
     }

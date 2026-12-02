@@ -279,7 +279,7 @@ pub fn resolve_palette(id: &str) -> Option<Palette> {
         .map(ThemeSeed::palette)
 }
 
-/// R3v-code's default look: warm gold accents on quiet charcoal surfaces.
+/// R3v_code's default look: warm gold accents on quiet charcoal surfaces.
 pub const ROYAL_GOLD: ThemeSeed = ThemeSeed {
     id: "royal-gold",
     display_name: "Royal Gold",
@@ -325,7 +325,7 @@ pub const ROYAL_GOLD_LIGHT: ThemeSeed = ThemeSeed {
 
 pub const R3V_CODE: ThemeSeed = ThemeSeed {
     id: "r3v_code",
-    display_name: "R3v-code",
+    display_name: "R3v_code",
     description: "Premium obsidian dark with electric teal accents and warm highlights",
     is_dark: true,
     fg: (230, 235, 248),

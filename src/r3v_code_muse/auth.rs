@@ -1,11 +1,11 @@
 //! Muse.ai session authentication (native, no `muse-cli` dependency).
 //!
 //! Muse.ai has no OAuth: the web app authenticates with a cookie (`hatch_sess`)
-//! and the API mints short-lived tokens from it. R3v-code therefore imports the
+//! and the API mints short-lived tokens from it. R3v_code therefore imports the
 //! account session from a user-selected export and talks to `muse.ai` over
 //! HTTPS.
 //!
-//! The cookie jar is stored in R3v-code's own protected config directory
+//! The cookie jar is stored in R3v_code's own protected config directory
 //! (owner-only permissions, same store as every other provider secret). It is
 //! never logged, never sent anywhere except `muse.ai`, and never placed in model
 //! context.
@@ -71,7 +71,7 @@ pub fn contains_session_cookie(cookie: &str) -> bool {
     })
 }
 
-/// Path to R3v-code's Muse session file.
+/// Path to R3v_code's Muse session file.
 pub fn session_path() -> Result<PathBuf> {
     Ok(crate::storage::r3v_code_dir()?.join("muse_session.json"))
 }
@@ -83,7 +83,7 @@ pub fn load() -> Option<StoredSession> {
     session.has_session_cookie().then_some(session)
 }
 
-/// Persist a cookie jar to R3v-code's protected store.
+/// Persist a cookie jar to R3v_code's protected store.
 pub fn save(cookie: &str, vm_id: Option<String>) -> Result<StoredSession> {
     let cookie = normalize_cookie_header(cookie);
     if !contains_session_cookie(&cookie) {

@@ -652,19 +652,19 @@ impl NativeToolResult {
 /// Public project website advertised in request metadata and user-facing help.
 pub const R3V_CODE_HOMEPAGE: &str = "https://alphacli.github.io/";
 
-/// Canonical User-Agent for generic outbound R3v-code HTTP requests.
+/// Canonical User-Agent for generic outbound R3v_code HTTP requests.
 pub const R3V_CODE_USER_AGENT: &str = concat!(
-    "R3v-code/",
+    "R3v_code/",
     env!("CARGO_PKG_VERSION"),
     " (+https://alphacli.github.io/)"
 );
 
-/// Add R3v-code attribution to a protocol-compatible or browser-like User-Agent.
+/// Add R3v_code attribution to a protocol-compatible or browser-like User-Agent.
 ///
 /// Some APIs and test tools need a particular base identity. Keep that identity
-/// first, then make R3v-code's version and homepage visible to the server.
+/// first, then make R3v_code's version and homepage visible to the server.
 pub fn with_r3v_code_brand(base_user_agent: &str) -> String {
-    if base_user_agent.contains("R3v-code/") && base_user_agent.contains(R3V_CODE_HOMEPAGE) {
+    if base_user_agent.contains("R3v_code/") && base_user_agent.contains(R3V_CODE_HOMEPAGE) {
         return base_user_agent.to_string();
     }
     format!("{base_user_agent} {}", R3V_CODE_USER_AGENT)
@@ -815,7 +815,7 @@ impl ModelRoute {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum RuntimeKey {
-    R3v-codeSubscription,
+    R3v_codeSubscription,
     ClaudeOAuth,
     AnthropicApiKey,
     OpenAIOAuth,
@@ -843,7 +843,7 @@ pub enum RuntimeKey {
 impl RuntimeKey {
     pub fn from_api_method(api_method: &ModelRouteApiMethod, _provider_label: &str) -> Self {
         match api_method {
-            ModelRouteApiMethod::R3v-codeSubscription => Self::R3v-codeSubscription,
+            ModelRouteApiMethod::R3v_codeSubscription => Self::R3v_codeSubscription,
             ModelRouteApiMethod::ClaudeOAuth => Self::ClaudeOAuth,
             ModelRouteApiMethod::AnthropicApiKey => Self::AnthropicApiKey,
             ModelRouteApiMethod::OpenAIOAuth => Self::OpenAIOAuth,
@@ -866,7 +866,7 @@ impl RuntimeKey {
 
     pub fn stable_id(&self) -> String {
         match self {
-            Self::R3v-codeSubscription => "r3v_code-subscription".to_string(),
+            Self::R3v_codeSubscription => "r3v_code-subscription".to_string(),
             Self::ClaudeOAuth => "claude-oauth".to_string(),
             Self::AnthropicApiKey => "anthropic-api-key".to_string(),
             Self::OpenAIOAuth => "openai-oauth".to_string(),
@@ -929,7 +929,7 @@ impl RouteSelection {
     pub fn routed_model_spec(&self) -> String {
         let model = self.model.trim();
         match &self.runtime_key {
-            RuntimeKey::R3v-codeSubscription => model.to_string(),
+            RuntimeKey::R3v_codeSubscription => model.to_string(),
             RuntimeKey::ClaudeOAuth => format!("claude-oauth:{model}"),
             RuntimeKey::AnthropicApiKey => format!("claude-api:{model}"),
             RuntimeKey::OpenAIOAuth => format!("openai-oauth:{model}"),
@@ -984,7 +984,7 @@ fn openrouter_catalog_model_id(model: &str) -> String {
 /// module boundaries instead of scattering string comparisons everywhere.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModelRouteApiMethod {
-    R3v-codeSubscription,
+    R3v_codeSubscription,
     ClaudeOAuth,
     AnthropicApiKey,
     OpenAIOAuth,
@@ -1023,7 +1023,7 @@ impl ModelRouteApiMethod {
             return Self::from_auth_route(route);
         }
         match lower.as_str() {
-            "r3v_code-subscription" => Self::R3v-codeSubscription,
+            "r3v_code-subscription" => Self::R3v_codeSubscription,
             "openrouter" => Self::OpenRouter,
             "openai-compatible" => Self::OpenAiCompatible { profile_id: None },
             "copilot" => Self::Copilot,
@@ -1090,7 +1090,7 @@ impl ModelRouteApiMethod {
 
     pub fn display_label(&self) -> String {
         match self {
-            Self::R3v-codeSubscription => "subscription".to_string(),
+            Self::R3v_codeSubscription => "subscription".to_string(),
             Self::ClaudeOAuth | Self::OpenAIOAuth | Self::CodeAssistOAuth => "oauth".to_string(),
             Self::AnthropicApiKey | Self::OpenAIApiKey => "api key".to_string(),
             // A named direct endpoint keeps its own label when it also has a

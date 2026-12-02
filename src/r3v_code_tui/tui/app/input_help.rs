@@ -50,7 +50,7 @@ impl App {
                 "/agents\nOpen the agent-model config picker.\n\n/agents <swarm|review|judge|memory|ambient>\nJump straight to that agent role's saved model override."
             }
             "swarm-prompt" => {
-                "/swarm-prompt\nOpen the active swarm routing prompt in $VISUAL or $EDITOR.\n\nR3v-code uses a nonblank project override at ./.r3v_code/swarm-prompt.md when present, then ~/.r3v_code/swarm-prompt.md, then the built-in default. If no editable override exists, this command creates the global file from the built-in default. Restart or reload R3v-code after editing because running agent tool registries cache the prompt."
+                "/swarm-prompt\nOpen the active swarm routing prompt in $VISUAL or $EDITOR.\n\nR3v_code uses a nonblank project override at ./.r3v_code/swarm-prompt.md when present, then ~/.r3v_code/swarm-prompt.md, then the built-in default. If no editable override exists, this command creates the global file from the built-in default. Restart or reload R3v_code after editing because running agent tool registries cache the prompt."
             }
             "subagent" => {
                 "/subagent <prompt>\nLaunch a subagent immediately.\n\nOptional flags:\n  --type <kind>         sets the subagent type (default general)\n  --model <name>        overrides the subagent model for this run\n  --continue <id>       resumes an existing subagent session"
@@ -83,7 +83,7 @@ impl App {
                 "/remote-release\nSame as /commit-push, then push the release tag without running any local build.\n\nThe agent picks the semver bump, updates Cargo.toml/Cargo.lock and the changelog, commits and pushes, then runs scripts/quick-release.sh --remote. GitHub Actions builds, signs, checksums, and publishes every platform; the release remains a draft until the remote gates pass."
             }
             "triage" => {
-                "/triage [focus]\nTriage open GitHub issues for the current repo, then autonomously fix the safe ones.\n\nThe agent lists untriaged issues with gh, classifies each (auto-fix, needs-info, needs-human, duplicate, question), applies existing labels, fixes and verifies the clear-cut bugs, and reports back with a summary table. Every public comment is clearly signed as the R3v-code agent, and issues are never closed as wontfix/invalid without your confirmation.\n\nOptional focus text narrows the triage, for example /triage only crash reports."
+                "/triage [focus]\nTriage open GitHub issues for the current repo, then autonomously fix the safe ones.\n\nThe agent lists untriaged issues with gh, classifies each (auto-fix, needs-info, needs-human, duplicate, question), applies existing labels, fixes and verifies the clear-cut bugs, and reports back with a summary table. Every public comment is clearly signed as the R3v_code agent, and issues are never closed as wontfix/invalid without your confirmation.\n\nOptional focus text narrows the triage, for example /triage only crash reports."
             }
             "catchup" => {
                 "/catchup\nOpen the Catch Up picker for finished sessions that need attention.\n\n/catchup next\nTeleport to the next session needing attention and open a Catch Up brief in the side panel.\n\n/catchup list\nAlias for opening the picker."
@@ -239,7 +239,7 @@ impl App {
                 "/remote\nReach this session from another machine over the network.\n\n/remote on | off\nEnable or disable the gateway.\n\n/remote pair\nShow a pairing code and QR for a new device.\n\n/remote revoke <device>\nRemove a paired device.\n\nSetup: /remote on, restart the server, then /remote pair."
             }
             "ssh" => {
-                "/ssh\nList configured SSH remotes.\n\n/ssh add [name]\nAdd a remote (r3v_code asks for the target).\n\n/ssh <name>\nConnect to a remote.\n\n/ssh status\nShow connection status.\n\n/ssh disconnect <name>\nDisconnect. R3v-code stores targets only, never SSH passwords."
+                "/ssh\nList configured SSH remotes.\n\n/ssh add [name]\nAdd a remote (r3v_code asks for the target).\n\n/ssh <name>\nConnect to a remote.\n\n/ssh status\nShow connection status.\n\n/ssh disconnect <name>\nDisconnect. R3v_code stores targets only, never SSH passwords."
             }
             "workspace" => {
                 "/workspace\nShow workspace status.\n\n/workspace on | off\nEnable or disable workspace mode.\n\n/workspace add [right|up|down]\nSplit the current session and place it in the workspace."

@@ -963,13 +963,13 @@ fn body_prose_lines(text: &str) -> Vec<String> {
         let t = t.replace("  •  ", " ").replace(" • ", " ");
         // Last of the same kind: decorative *framing* on the edges of a text
         // line -- the box-drawing corners of the version banner
-        // (`┌ R3v-code v1.0.52-test ┐`), the rules bracketing a title
+        // (`┌ R3v_code v1.0.52-test ┐`), the rules bracketing a title
         // (`─── Welcome to r3v_code ───`), and the sparkle in front of the
         // logo (`✨ r3v_code`). These are the last three lines the Tier 10
         // `no_unicode_dependence` scan counted, at 9 glyphs.
         //
         // The alpha-ratio test below is what the file uses to recognise "art",
-        // and it cannot see these: `R3v-code v1.0.52-test` is mostly letters,
+        // and it cannot see these: `R3v_code v1.0.52-test` is mostly letters,
         // so the banner scored 0.56 and was kept as prose. The text itself is
         // kept -- a version string and a title are readable content and still
         // belong in the reading-load analysis -- and only the framing goes, on

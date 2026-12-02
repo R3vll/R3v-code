@@ -369,7 +369,7 @@ fn camel_case_to_snake_case(key: &str) -> Option<String> {
 }
 
 /// Provider-quirk recovery: some models are trained on harnesses whose tool
-/// schemas use camelCase (`oldString`, `filePath`, `replaceAll`). R3v-code's
+/// schemas use camelCase (`oldString`, `filePath`, `replaceAll`). R3v_code's
 /// schemas are snake_case, so those keys deserialized as unknown fields and
 /// the call failed with "missing field `old_string`" even though the model
 /// supplied usable values. Convert top-level camelCase keys to their

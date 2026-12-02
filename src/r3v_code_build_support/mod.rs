@@ -258,7 +258,7 @@ pub fn install_binary_at_version(source: &std::path::Path, version: &str) -> Res
     let dest = dest_dir.join(binary_name());
 
     // Rename any existing file aside rather than removing it: the destination
-    // is frequently the binary of a running R3v-code instance (or its
+    // is frequently the binary of a running R3v_code instance (or its
     // just-spawned replacement), and on Windows deleting a loaded executable
     // fails with "Access is denied. (os error 5)". Renaming the directory
     // entry always works; the new file then takes the stable path.
@@ -299,7 +299,7 @@ pub fn install_binary_at_version(source: &std::path::Path, version: &str) -> Res
 /// Used by the archive-extraction install path, whose files land directly in
 /// `builds/versions/<version>/`. Plain `remove_file` + `copy` aborted updates
 /// with "Access is denied. (os error 5)" whenever the destination was the
-/// image of a running R3v-code instance.
+/// image of a running R3v_code instance.
 pub fn replace_file_with(source: &Path, dest: &Path) -> Result<()> {
     let aside = platform_support::move_file_aside(dest)?;
     match std::fs::copy(source, dest) {
@@ -330,9 +330,9 @@ fn sync_desktop_host(source_binary: &Path, destination_binary: &Path) -> Result<
     let Some(destination_dir) = destination_binary.parent() else {
         return Ok(());
     };
-    let source = source_dir.join("R3v-code.Desktop.exe");
+    let source = source_dir.join("R3v_code.Desktop.exe");
     if source.is_file() {
-        let destination = destination_dir.join("R3v-code.Desktop.exe");
+        let destination = destination_dir.join("R3v_code.Desktop.exe");
         replace_file_with(&source, &destination)?;
     }
     Ok(())

@@ -308,7 +308,7 @@ async fn run_provider_tool_smoke_for_choice(
         validate_auth_test_tool_smoke_transcript(&agent.messages()[transcript_start..], &output)
             .with_context(|| {
                 format!(
-                    "{} tool-enabled smoke prompt did not complete a valid real R3v-code tool loop",
+                    "{} tool-enabled smoke prompt did not complete a valid real R3v_code tool loop",
                     choice.as_arg_value()
                 )
             })?;

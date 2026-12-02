@@ -841,7 +841,7 @@ fn gradient_text_spans(text: &str) -> Vec<Span<'static>> {
 /// selector, so the header cannot disagree with the splash or the CLI banner
 /// about which wordmark a given width receives. Each surface used to carry its
 /// own copy of the tier list and they had already drifted (the header printed
-/// `‹ r3v_code ›` while the canonical wordmark is `‹ R3v-code ›`).
+/// `‹ r3v_code ›` while the canonical wordmark is `‹ R3v_code ›`).
 ///
 /// This deliberately reads the **full** ladder, not a text-only subset. The
 /// cyan block art *is* the logo, and the header has always drawn it on

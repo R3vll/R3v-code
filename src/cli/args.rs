@@ -29,7 +29,7 @@ pub(crate) enum ProviderAuthArg {
 #[derive(Parser, Debug)]
 #[command(name = "r3v_code")]
 #[command(version = crate::r3v_code_build_meta::version())]
-#[command(about = "R3v-code — coding workspace for the terminal and desktop")]
+#[command(about = "R3v_code — coding workspace for the terminal and desktop")]
 #[command(
     after_help = "Start a session with 'r3v_code', open the desktop with 'r3v_code gui', or run a single task with 'r3v_code run'.\n\nWebsite: https://alphacli.github.io/\nSource:  https://github.com/dragonked2/r3v_code"
 )]
@@ -188,7 +188,7 @@ pub(crate) enum Command {
         server_name: Option<String>,
     },
 
-    /// Run as an Agent Client Protocol (ACP) adapter backed by the R3v-code daemon
+    /// Run as an Agent Client Protocol (ACP) adapter backed by the R3v_code daemon
     Acp,
 
     /// Manage the background server daemon (e.g. `r3v_code server stop`).
@@ -200,7 +200,7 @@ pub(crate) enum Command {
     /// Connect to a running server in a line REPL. Run `r3v_code` for the full TUI.
     Connect,
 
-    /// Find ways to support the R3v-code project
+    /// Find ways to support the R3v_code project
     Support {
         #[command(subcommand)]
         action: SupportAction,
@@ -292,7 +292,7 @@ pub(crate) enum Command {
         api_key_env: Option<String>,
     },
 
-    /// Log in to and manage your R3v-code account
+    /// Log in to and manage your R3v_code account
     Account {
         #[command(subcommand)]
         action: AccountCommand,
@@ -385,7 +385,7 @@ pub(crate) enum Command {
     #[command(subcommand)]
     Schedule(ScheduleCommand),
 
-    /// Optional R3v-code Cloud/Jade integration commands
+    /// Optional R3v_code Cloud/Jade integration commands
     #[command(subcommand)]
     Cloud(CloudCommand),
 
@@ -407,12 +407,12 @@ pub(crate) enum Command {
     /// Review and respond to pending ambient permission requests
     Permissions,
 
-    /// Inject externally transcribed text into the active R3v-code TUI
+    /// Inject externally transcribed text into the active R3v_code TUI
     Transcript {
         /// Transcript text. If omitted, reads from stdin.
         text: Option<String>,
 
-        /// How to apply the transcript inside R3v-code
+        /// How to apply the transcript inside R3v_code
         #[arg(long, value_enum, default_value = "send")]
         mode: TranscriptModeArg,
 
@@ -669,7 +669,7 @@ pub(crate) enum AccountCommand {
         #[arg(long)]
         json: bool,
     },
-    /// Open the public R3v-code account management page
+    /// Open the public R3v_code account management page
     Manage,
     /// Revoke the current key when reachable, then securely clear local state
     Logout,
@@ -794,7 +794,7 @@ pub(crate) enum CloudSessionsCommand {
 
     /// Upload a specific local session JSON file to Jade cloud storage
     Upload {
-        /// Path to a local R3v-code session JSON file
+        /// Path to a local R3v_code session JSON file
         session_file: String,
 
         /// Upload without Jade's redaction pass
@@ -805,9 +805,9 @@ pub(crate) enum CloudSessionsCommand {
         jade: JadeCloudOptions,
     },
 
-    /// Upload the newest local R3v-code session to Jade cloud storage
+    /// Upload the newest local R3v_code session to Jade cloud storage
     UploadLatest {
-        /// Directory containing local R3v-code session JSON files
+        /// Directory containing local R3v_code session JSON files
         #[arg(long, default_value = "~/.r3v_code/sessions")]
         sessions_dir: String,
 
@@ -821,7 +821,7 @@ pub(crate) enum CloudSessionsCommand {
 
     /// Sync new or changed local sessions to Jade cloud storage (idempotent; safe to schedule)
     Sync {
-        /// Directory containing local R3v-code session JSON files (default: ~/.r3v_code/sessions)
+        /// Directory containing local R3v_code session JSON files (default: ~/.r3v_code/sessions)
         #[arg(long)]
         sessions_dir: Option<String>,
 

@@ -1,6 +1,6 @@
 //! `r3v_code doctor` — one command that answers "why isn't this working?".
 //!
-//! R3v-code had three separate diagnostics, each reachable only by remembering
+//! R3v_code had three separate diagnostics, each reachable only by remembering
 //! which one you wanted: `auth doctor` (credentials), `provider-doctor`
 //! (end-to-end model checkpoints), and `bugbounty doctor` (recon toolchain).
 //! None of them looked at the things that break a session on a new machine —
@@ -305,7 +305,7 @@ fn render_human(
 ) {
     println!(
         "{}",
-        crate::cli::output::CliOutput::section("R3v-code doctor")
+        crate::cli::output::CliOutput::section("R3v_code doctor")
     );
     println!();
 

@@ -419,7 +419,7 @@ fn windows_native_hotkey_loop(entries: Vec<WindowsHotkey>) -> Result<()> {
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY};
 
-    const MUTEX_NAME: &str = "Local\\R3v-codeLaunchHotkeyListener";
+    const MUTEX_NAME: &str = "Local\\R3v_codeLaunchHotkeyListener";
 
     let mutex_name = wide_null(MUTEX_NAME);
     let mut retry_count = 0;
@@ -559,7 +559,7 @@ pub(super) fn windows_launch_hotkeys_notice(state: &SetupHintsState) -> Option<S
         "Launch hotkeys available".to_string(),
         "Launch hotkeys",
         format!(
-            "Configured R3v-code launch hotkeys:\n{}\n\nThese fire system-wide.",
+            "Configured R3v_code launch hotkeys:\n{}\n\nThese fire system-wide.",
             lines.join("\n")
         ),
     ))
@@ -800,7 +800,7 @@ fn prompt_try_it_out(installed_alacritty: bool) {
         "\x1b[32m│\x1b[0m    Press \x1b[1mAlt+;\x1b[0m or the \x1b[1mCopilot key\x1b[0m to launch r3v_code.       \x1b[32m│\x1b[0m"
     );
     setup_eprintln!(
-        "\x1b[32m│\x1b[0m    The listener is native R3v-code, no AutoHotkey required.          \x1b[32m│\x1b[0m"
+        "\x1b[32m│\x1b[0m    The listener is native R3v_code, no AutoHotkey required.          \x1b[32m│\x1b[0m"
     );
     if installed_alacritty {
         setup_eprintln!(
@@ -1039,7 +1039,7 @@ mod tests {
     fn startup_shortcut_uses_native_listener_without_vbscript_or_bypass() {
         let script = render_startup_shortcut_script(
             Path::new(r"C:\Users\O'Hara\Startup\r3v_code-hotkey.lnk"),
-            Path::new(r"C:\Program Files\R3v-code O'Hara\r3v_code.exe"),
+            Path::new(r"C:\Program Files\R3v_code O'Hara\r3v_code.exe"),
         );
         assert!(script.contains("$shortcut.TargetPath = 'powershell.exe'"));
         assert!(script.contains("-ExecutionPolicy RemoteSigned"));

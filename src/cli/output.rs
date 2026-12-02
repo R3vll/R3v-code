@@ -525,7 +525,7 @@ mod tests {
         }
         assert_eq!(
             startup_banner_with_unicode(9, false),
-            "R3v-code\n---------"
+            "R3v_code\n---------"
         );
         assert!(startup_banner_with_unicode(80, false).is_ascii());
     }

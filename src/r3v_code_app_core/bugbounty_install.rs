@@ -437,7 +437,7 @@ pub fn go_available() -> bool {
     go_executable().is_some()
 }
 
-/// Find Go even when a package manager installed it after R3v-code started.
+/// Find Go even when a package manager installed it after R3v_code started.
 /// A running process does not inherit persistent PATH changes made by an
 /// installer, so check the standard Windows install locations explicitly.
 fn go_executable() -> Option<PathBuf> {

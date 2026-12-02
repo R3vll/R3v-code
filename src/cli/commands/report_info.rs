@@ -599,7 +599,7 @@ fn usage_provider_report(provider: &crate::usage::ProviderUsage) -> UsageProvide
 
 pub(super) fn list_cli_providers() -> Vec<ProviderListEntry> {
     let choices = [
-        ProviderChoice::R3v-code,
+        ProviderChoice::R3v_code,
         ProviderChoice::Claude,
         ProviderChoice::Openai,
         ProviderChoice::Openrouter,

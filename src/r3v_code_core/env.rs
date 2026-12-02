@@ -37,7 +37,7 @@ where
 /// Environment variables that describe how r3v_code resolves and routes a
 /// request.
 ///
-/// R3v-code sets several of these itself during startup and provider
+/// R3v_code sets several of these itself during startup and provider
 /// activation (see `provider_catalog` and `provider::activation`), and the
 /// process environment is then inherited by every child process. These
 /// variables are r3v_code's own runtime configuration, not part of the
@@ -106,9 +106,9 @@ pub const INTERNAL_ROUTING_ENV_VARS: &[&str] = &[
     "R3V_CODE_LOG_SERVED_MODEL",
 ];
 
-/// R3v-code's own copies of credential material.
+/// R3v_code's own copies of credential material.
 ///
-/// Every one of these is a *secret or a pointer to one*. R3v-code holds them
+/// Every one of these is a *secret or a pointer to one*. R3v_code holds them
 /// in its own process environment for provider auth, and the environment is
 /// inherited by tool subprocesses, so a tool output could contain them. Tool
 /// output is rendered straight into the transcript, so anything in it should
@@ -169,7 +169,7 @@ impl CommandEnv for tokio::process::Command {
 /// and [`R3V_CODE_CREDENTIAL_ENV_VARS`] (alpha's working copies of secrets).
 /// Apply this to processes the agent can start — shell, python, browser,
 /// scrapers, recon tools. Do **not** apply it to r3v_code's own respawn paths
-/// (`/reload`, self-dev, ACP bootstrap): those start a new R3v-code process
+/// (`/reload`, self-dev, ACP bootstrap): those start a new R3v_code process
 /// that needs this configuration to rebuild its provider state.
 ///
 /// Tool output is presented to the user as ordinary program output, so the

@@ -847,7 +847,7 @@ impl RelayLauncherClient {
             request.provider_key.as_deref(),
         )?;
         if !launched {
-            anyhow::bail!("no supported terminal found for headed R3v-code launch")
+            anyhow::bail!("no supported terminal found for headed R3v_code launch")
         }
 
         let launched_data = serde_json::json!({
@@ -858,7 +858,7 @@ impl RelayLauncherClient {
         let _ = self
             .post_device_event(
                 "launch_status",
-                &format!("Launched headed R3v-code session {session_id}"),
+                &format!("Launched headed R3v_code session {session_id}"),
                 event.seq,
                 Some(launched_data),
             )
@@ -1235,7 +1235,7 @@ async fn deliver_to_session(
         guard.get(session_id).cloned()
     };
     let Some(agent) = agent else {
-        anyhow::bail!("session '{session_id}' is not live in this R3v-code server")
+        anyhow::bail!("session '{session_id}' is not live in this R3v_code server")
     };
 
     if agent.try_lock().is_err() {
@@ -1278,7 +1278,7 @@ async fn deliver_to_launched_session(
         guard.get(session_id).cloned()
     };
     let Some(agent) = agent else {
-        anyhow::bail!("session '{session_id}' is not live in this R3v-code server")
+        anyhow::bail!("session '{session_id}' is not live in this R3v_code server")
     };
 
     // A just-spawned headed TUI briefly owns the agent lock while it subscribes

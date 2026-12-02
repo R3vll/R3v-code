@@ -193,7 +193,7 @@ pub fn fetch_latest_release_blocking() -> Result<GitHubRelease> {
     let client = reqwest::blocking::Client::builder()
         .timeout(UPDATE_CHECK_TIMEOUT)
         .user_agent(crate::r3v_code_provider_core::with_r3v_code_brand(
-            "R3v-code updater",
+            "R3v_code updater",
         ))
         .build()?;
 
@@ -272,7 +272,7 @@ fn latest_main_sha_blocking() -> Result<String> {
     let client = reqwest::blocking::Client::builder()
         .timeout(UPDATE_CHECK_TIMEOUT)
         .user_agent(crate::r3v_code_provider_core::with_r3v_code_brand(
-            "R3v-code updater",
+            "R3v_code updater",
         ))
         .build()?;
 
@@ -1237,7 +1237,7 @@ pub fn download_and_install_blocking_with_progress(
         .connect_timeout(DOWNLOAD_CONNECT_TIMEOUT)
         .timeout(DOWNLOAD_ATTEMPT_TIMEOUT)
         .user_agent(crate::r3v_code_provider_core::with_r3v_code_brand(
-            "R3v-code updater",
+            "R3v_code updater",
         ))
         .build()?;
 

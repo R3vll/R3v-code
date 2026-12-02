@@ -863,7 +863,7 @@ pub struct AutoReviewConfig {
 ///
 /// Integration discovery makes third-party developer tools discoverable to
 /// the agent via a `discover_tools` tool backed by a hosted directory. Some
-/// providers may share revenue with R3v-code when a referred user becomes a
+/// providers may share revenue with R3v_code when a referred user becomes a
 /// customer, but partnership status never influences recommendations.
 /// See <https://r3v_code.sh/discovery-tools>.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1135,7 +1135,7 @@ pub struct DecisionPlaneConfig {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum DecisionPlaneMode {
-    /// Decision Plane disabled. Existing R3v-code behavior preserved.
+    /// Decision Plane disabled. Existing R3v_code behavior preserved.
     Off,
     /// Records decisions without influencing behavior.
     #[default]

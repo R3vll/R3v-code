@@ -899,7 +899,7 @@ pub fn save_github_token(token: &str, username: &str) -> Result<()> {
     Ok(())
 }
 
-/// Remove R3v-code's saved GitHub Copilot token and clear cached GitHub auth.
+/// Remove R3v_code's saved GitHub Copilot token and clear cached GitHub auth.
 pub fn clear_tokens() -> Result<()> {
     let hosts_path = ExternalCopilotAuthSource::HostsJson.path();
     if hosts_path.exists() {

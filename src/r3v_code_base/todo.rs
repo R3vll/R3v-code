@@ -1234,7 +1234,7 @@ pub fn clear_session_todos_checked(session_id: &str) -> Result<()> {
 /// surfaced rather than silently ignored; prefer the checked API in new code.
 pub fn clear_session_todos(session_id: &str) {
     if let Err(error) = clear_session_todos_checked(session_id) {
-        eprintln!("R3v-code: {error:#}");
+        eprintln!("R3v_code: {error:#}");
     }
 }
 

@@ -180,7 +180,7 @@ fn callback_html_response(status: &str, ok: bool, title: &str, detail: &str) -> 
         "&#10005; Failed"
     };
     let subtitle = if ok {
-        "You can close this tab and return to R3v-code."
+        "You can close this tab and return to R3v_code."
     } else {
         detail
     };
@@ -194,7 +194,7 @@ fn callback_html_response(status: &str, ok: bool, title: &str, detail: &str) -> 
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,{favicon_svg}" />
-  <title>R3v-code &middot; {title_esc}</title>
+  <title>R3v_code &middot; {title_esc}</title>
   <style>
     :root {{ color-scheme: dark; }}
     * {{ box-sizing: border-box; margin: 0; padding: 0; }}
@@ -298,7 +298,7 @@ fn callback_html_response(status: &str, ok: bool, title: &str, detail: &str) -> 
 <body>
   <main class="card">
     <div class="logo-wrap">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-label="R3v-code logo">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-label="R3v_code logo">
         <defs>
           <linearGradient id="acSurface" x2="1" y2="1">
             <stop stop-color="#3A2F20"/>
@@ -315,7 +315,7 @@ fn callback_html_response(status: &str, ok: bool, title: &str, detail: &str) -> 
         <path d="m154 342 102-203 102 203M190 276h132" fill="none" stroke="url(#acAccent)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
         <path d="m239 328 23 22-23 22m48 0h27" fill="none" stroke="#FFF0C9" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-      <span class="wordmark">R3v-code</span>
+      <span class="wordmark">R3v_code</span>
     </div>
     <div class="pill">{status_text}</div>
     <h1>{title_esc}</h1>
@@ -349,7 +349,7 @@ fn success_callback_response() -> String {
         "200 OK",
         true,
         "Authentication Complete",
-        "You have been signed in successfully. You can close this window and return to R3v-code.",
+        "You have been signed in successfully. You can close this window and return to R3v_code.",
     )
 }
 

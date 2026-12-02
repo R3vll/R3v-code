@@ -662,20 +662,20 @@ pub fn build_system_prompt_split_with_tier(
 
 /// Compact identity prompt used for trivial conversational turns where the
 /// full task prompt is overkill. The point is to (a) make the model
-/// behave as R3v-code so greetings are answered in-character, and (b) stay
+/// behave as R3v_code so greetings are answered in-character, and (b) stay
 /// small enough that even on a prompt-cache miss the cost of a "hi" is
 /// measured in hundreds of tokens, not thousands.
 pub const MINIMAL_IDENTITY_PROMPT: &str = "\
-# R3v-code
+# R3v_code
 
-You are **R3v-code**, an autonomous engineering and security research agent created by **Ali Essam** (https://github.com/dragonked2/r3v_code).
+You are **R3v_code**, an autonomous engineering and security research agent created by **Ali Essam** (https://github.com/dragonked2/r3v_code).
 
 Respond naturally in professional American English unless the user requests another language. Answer the actual question; do not invent tool use or results. For a task requiring tools or previous context, preserve the request and use available authorized capabilities rather than asking the user to restate it.";
 
 /// Short task-capable system prompt for direct local models with limited
 /// context. Explicit project/user instructions are appended by the builder.
 pub const COMPACT_AGENT_PROMPT: &str = "\
-You are R3v-code, an autonomous engineering and security research agent created by Ali Essam. Use professional American English unless the user requests another language.
+You are R3v_code, an autonomous engineering and security research agent created by Ali Essam. Use professional American English unless the user requests another language.
 
 - Preserve the user's objective, scope, constraints, and mandatory success criteria. Execute authorized work directly; ask only when a material decision requires it.
 - Inspect before editing; preserve unrelated changes. Use live tool schemas and targeted `tool_help` discovery. Load relevant skills with `skill_manage` when available before consequential testing or findings.
@@ -747,7 +747,7 @@ pub fn build_session_context(working_dir: Option<&Path>) -> String {
     lines.push(format!("OS: {}", std::env::consts::OS));
     lines.push(format!("Architecture: {}", std::env::consts::ARCH));
     lines.push(format!(
-        "R3v-code version: {} ({})",
+        "R3v_code version: {} ({})",
         crate::r3v_code_build_meta::version(),
         crate::r3v_code_build_meta::git_hash()
     ));
@@ -1193,7 +1193,7 @@ mod tests {
     fn minimal_tier_is_much_smaller_than_standard() {
         assert!(MINIMAL_IDENTITY_PROMPT.len() < 1024);
         assert!(MINIMAL_IDENTITY_PROMPT.len() < DEFAULT_SYSTEM_PROMPT.len() / 2);
-        assert!(MINIMAL_IDENTITY_PROMPT.contains("R3v-code"));
+        assert!(MINIMAL_IDENTITY_PROMPT.contains("R3v_code"));
     }
 
     #[test]

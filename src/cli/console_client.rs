@@ -9,7 +9,7 @@ use crate::server::Client;
 pub async fn run_client() -> Result<()> {
     let client = Client::connect()
         .await
-        .context("Could not connect to the R3v-code server")?;
+        .context("Could not connect to the R3v_code server")?;
     let stdin = io::stdin();
     let stdout = io::stdout();
     let interactive = stdin.is_terminal() && stdout.is_terminal();
@@ -55,7 +55,7 @@ async fn run_console_chat(
         writeln!(
             stdout,
             "{}",
-            colorized("Connected to R3v-code", "\u{1b}[38;5;10m")
+            colorized("Connected to R3v_code", "\u{1b}[38;5;10m")
         )?;
         writeln!(stdout, "Enter sends a message. Type quit to leave.\n")?;
         let (r, g, b) = crate::r3v_code_core::output_enhance::pick_for_terminal_bg(
@@ -93,7 +93,7 @@ async fn run_console_chat(
         let msg_id = client
             .send_message(input.trim_end_matches(['\r', '\n']))
             .await
-            .context("Failed to send message to R3v-code")?;
+            .context("Failed to send message to R3v_code")?;
 
         let mut line_open = false;
         let response = loop {
@@ -128,7 +128,7 @@ async fn run_console_chat(
         };
 
         finish_response_line(&mut stdout, &mut line_open)?;
-        response.context("Failed to receive response from R3v-code")?;
+        response.context("Failed to receive response from R3v_code")?;
     }
 
     Ok(())
@@ -143,7 +143,7 @@ fn finish_response_line(stdout: &mut impl Write, line_open: &mut bool) -> io::Re
 }
 
 fn server_reloading() -> anyhow::Error {
-    anyhow::anyhow!("R3v-code is restarting. Run `r3v_code connect` when the server is ready.")
+    anyhow::anyhow!("R3v_code is restarting. Run `r3v_code connect` when the server is ready.")
 }
 
 #[cfg(test)]

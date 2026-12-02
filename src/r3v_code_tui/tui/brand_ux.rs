@@ -817,7 +817,7 @@ impl SplashScreen {
     /// a given terminal width produces the same art in the splash, the header
     /// and the CLI banner. The splash used to keep a fourth private copy, and
     /// its narrowest tier was written as a **raw** string — it printed the
-    /// literal characters `\u{2039} r3v_code \u{203a}` instead of `‹ R3v-code ›`.
+    /// literal characters `\u{2039} r3v_code \u{203a}` instead of `‹ R3v_code ›`.
     pub fn wordmark_art(max_width: usize) -> Vec<Line<'static>> {
         let Some(art) = crate::r3v_code_brand::wordmark_for(max_width.saturating_sub(4)) else {
             return Vec::new();

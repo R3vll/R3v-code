@@ -98,7 +98,7 @@ pub fn terminal_window_title(
 ///
 /// Deliberately **excludes** the product name. [`terminal_window_title`] already
 /// leads with the brand, and the call sites used to prepend their own lowercase
-/// copy, which produced titles like `R3v-code · r3v_code Fox` — the name
+/// copy, which produced titles like `R3v_code · r3v_code Fox` — the name
 /// twice, the second time misspelled. A remote server still contributes its
 /// name so the window says which server the session came from; the default
 /// server is named after the product, so repeating it would be redundant.
@@ -120,7 +120,7 @@ pub fn terminal_fallback_label(server_name: Option<&str>, session_label: &str) -
 /// the product name.
 ///
 /// A menubar lists sessions *under the app's own name*, so repeating
-/// `R3v-code ·` on every row spends the row's width on information the menu
+/// `R3v_code ·` on every row spends the row's width on information the menu
 /// already shows. The standalone window title keeps the brand; the per-session
 /// rows inside a menu do not.
 pub fn terminal_session_menu_title(
@@ -233,17 +233,17 @@ mod tests {
                 Some("r3v_code Octopus"),
                 false
             ),
-            "🐙 R3v-code \u{00b7} resume window title"
+            "🐙 R3v_code \u{00b7} resume window title"
         );
         // With no explicit title the fallback label still rides behind the
         // brand, so the window never loses its identity.
         assert_eq!(
             terminal_window_title("🐙", None, Some("Octopus"), false),
-            "🐙 R3v-code \u{00b7} Octopus"
+            "🐙 R3v_code \u{00b7} Octopus"
         );
         assert_eq!(
             terminal_window_title("🐙", None, None, false),
-            "🐙 R3v-code"
+            "🐙 R3v_code"
         );
         assert_eq!(
             terminal_window_title(
@@ -252,7 +252,7 @@ mod tests {
                 Some("r3v_code Octopus"),
                 true
             ),
-            "🐙 R3v-code \u{00b7} resume window title [self-dev]"
+            "🐙 R3v_code \u{00b7} resume window title [self-dev]"
         );
         // Window chrome must never fall back to the lowercase slug.
         assert!(!terminal_window_title("", Some("x"), None, false).contains("r3v_code"));
@@ -262,7 +262,7 @@ mod tests {
     ///
     /// Every caller used to build this string itself as `"r3v_code {label}"`,
     /// which `terminal_window_title` then prefixed with the brand — so a real
-    /// window read `R3v-code · r3v_code Fox`: the name twice, once in the
+    /// window read `R3v_code · r3v_code Fox`: the name twice, once in the
     /// wrong case. The helper now returns a bare label for the default server.
     #[test]
     fn fallback_label_never_repeats_the_product_name() {
@@ -270,7 +270,7 @@ mod tests {
         // The default server is named after the product; repeating it would be
         // the exact duplication this helper exists to prevent.
         assert_eq!(terminal_fallback_label(Some("r3v_code"), "Fox"), "Fox");
-        assert_eq!(terminal_fallback_label(Some("R3v-code"), "Fox"), "Fox");
+        assert_eq!(terminal_fallback_label(Some("R3v_code"), "Fox"), "Fox");
         assert_eq!(terminal_fallback_label(Some("  "), "Fox"), "Fox");
         // Whitespace around a real server name must not leak into the title.
         assert_eq!(
@@ -285,7 +285,7 @@ mod tests {
     fn window_title_names_the_product_once_and_in_branded_case() {
         let label = terminal_fallback_label(Some("r3v_code"), "Fox");
         let title = terminal_window_title("", None, Some(&label), false);
-        assert_eq!(title, "R3v-code \u{00b7} Fox");
+        assert_eq!(title, "R3v_code \u{00b7} Fox");
         assert_eq!(title.matches("lphaCode").count(), 1, "brand appears once");
         assert!(
             !title.contains("r3v_code"),

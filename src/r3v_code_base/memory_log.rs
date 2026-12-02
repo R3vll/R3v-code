@@ -1,7 +1,7 @@
 //! Persistent memory event log for post-session analysis.
 //!
 //! Writes structured JSONL (one JSON object per line) to:
-//!   `<R3v-code home>/logs/memory-events-YYYY-MM-DD.jsonl`
+//!   `<R3v_code home>/logs/memory-events-YYYY-MM-DD.jsonl`
 //!
 //! Every memory pipeline event - embedding search, sidecar verification,
 //! injection, extraction, maintenance, tool actions - is captured with
@@ -26,7 +26,7 @@ static LOG_FAILURE_REPORTED: std::sync::atomic::AtomicBool =
 
 fn report_log_failure() {
     if !LOG_FAILURE_REPORTED.swap(true, std::sync::atomic::Ordering::Relaxed) {
-        eprintln!("R3v-code: memory event logging unavailable or daily limit reached");
+        eprintln!("R3v_code: memory event logging unavailable or daily limit reached");
     }
 }
 

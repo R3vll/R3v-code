@@ -3,7 +3,7 @@
 //! Historically every surface spelled the product name itself: the header
 //! wordmark, the splash banner, the status bar, the terminal window title and
 //! the side-panel session widget each embedded their own literal, and they had
-//! drifted (`r3v_code` vs `R3v-code` vs `R3V_CODE`). Reading the name from
+//! drifted (`r3v_code` vs `R3v_code` vs `R3V_CODE`). Reading the name from
 //! one module makes that class of drift impossible and gives a single edit
 //! point for a future rename.
 //!
@@ -26,7 +26,7 @@
 
 /// Canonical product display name — the spelling every piece of user-facing
 /// chrome should use (header wordmark, splash, widget titles, window title).
-pub const DISPLAY_NAME: &str = "R3v-code";
+pub const DISPLAY_NAME: &str = "R3v_code";
 
 /// Lowercase slug used where a conventional binary/sentence token is expected
 /// (`r3v_code`, `r3v_code doctor`, `r3v_code/octopus`).
@@ -52,7 +52,7 @@ pub const GOLD_SURFACE: (u8, u8, u8) = (59, 50, 30);
 /// tier art and the two had already drifted — the splash's copy was a *raw*
 /// string, so it rendered the literal characters `\u{2039}` instead of `‹`.
 /// A shared `&str` cannot regress that way.
-pub const WORDMARK_MINIMAL: &str = "‹ R3v-code ›";
+pub const WORDMARK_MINIMAL: &str = "‹ R3v_code ›";
 
 /// Spaced-letter wordmark tier, one step wider than [`WORDMARK_MINIMAL`].
 /// Shared by the header and splash tier lists for the same reason: the two
@@ -149,7 +149,7 @@ pub const WORDMARK_LADDER: [&[&str]; 5] = [
     WORDMARK_MINIMAL_ROWS,
 ];
 
-/// `"R3v-code ◆"`-style label with the mark leading, ready to drop into a
+/// `"R3v_code ◆"`-style label with the mark leading, ready to drop into a
 /// bordered widget title. Kept here so every widget title that shows the brand
 /// uses identical spacing.
 pub fn mark_label() -> String {
@@ -217,13 +217,13 @@ pub fn window_title(label: Option<&str>, is_selfdev: bool) -> String {
     }
 }
 
-/// Brand label padded for a ratatui `Block` title (`" ◆ R3v-code "`).
+/// Brand label padded for a ratatui `Block` title (`" ◆ R3v_code "`).
 pub fn widget_title() -> String {
     format!(" {MARK} {DISPLAY_NAME} ")
 }
 
 /// Branded section title for a widget that shows one named section, e.g.
-/// `" ◆ R3v-code · Session "`. Keeping the section name means the widget still
+/// `" ◆ R3v_code · Session "`. Keeping the section name means the widget still
 /// says what it is; the brand just rides alongside it.
 pub fn section_title(section: &str) -> String {
     let section = section.trim();
@@ -239,7 +239,7 @@ mod tests {
 
     #[test]
     fn display_name_uses_canonical_casing() {
-        assert_eq!(DISPLAY_NAME, "R3v-code");
+        assert_eq!(DISPLAY_NAME, "R3v_code");
         assert_eq!(SLUG, "r3v_code");
     }
 
@@ -259,14 +259,14 @@ mod tests {
 
     #[test]
     fn widget_title_is_padded_and_branded() {
-        assert_eq!(widget_title(), " \u{25c6} R3v-code ");
-        assert_eq!(mark_label(), "\u{25c6} R3v-code");
+        assert_eq!(widget_title(), " \u{25c6} R3v_code ");
+        assert_eq!(mark_label(), "\u{25c6} R3v_code");
     }
 
     #[test]
     fn section_title_keeps_the_section_name_after_the_brand() {
         let title = section_title("Session");
-        assert_eq!(title, " \u{25c6} R3v-code \u{00b7} Session ");
+        assert_eq!(title, " \u{25c6} R3v_code \u{00b7} Session ");
         assert!(title.contains(DISPLAY_NAME));
         assert!(title.contains("Session"));
         // Fits the narrowest side-panel widget (MIN_WIDGET_WIDTH = 35) with
@@ -285,7 +285,7 @@ mod tests {
 
     #[test]
     fn wordmark_tiers_are_branded_and_render_their_glyphs() {
-        assert_eq!(WORDMARK_MINIMAL, "\u{2039} R3v-code \u{203a}");
+        assert_eq!(WORDMARK_MINIMAL, "\u{2039} R3v_code \u{203a}");
         assert!(WORDMARK_MINIMAL.contains(DISPLAY_NAME));
         // The splash tier list once held this text in a *raw* string, so the
         // escapes never resolved and the narrowest banner printed its own
@@ -378,7 +378,7 @@ mod tests {
         // One column short of the block art falls to the compact tier.
         assert_eq!(wordmark_for(72), Some(WORDMARK_COMPACT));
         assert_eq!(wordmark_for(17), Some(WORDMARK_MONOSPACE_ROWS));
-        // `‹ R3v-code ›` is 13 cells.
+        // `‹ R3v_code ›` is 13 cells.
         assert_eq!(wordmark_for(13), Some(WORDMARK_MINIMAL_ROWS));
         // Narrower than the minimal mark: no art at all, so callers can
         // degrade to a text label instead of wrapping.
@@ -515,7 +515,7 @@ mod tests {
                 "persistent chrome must not use splash art at width {width}"
             );
         }
-        // `A L P H A C O D E` is 17 cells, `‹ R3v-code ›` is 13.
+        // `A L P H A C O D E` is 17 cells, `‹ R3v_code ›` is 13.
         assert_eq!(compact_wordmark_for(17), Some(WORDMARK_MONOSPACE_ROWS));
         assert_eq!(compact_wordmark_for(16), Some(WORDMARK_MINIMAL_ROWS));
         assert_eq!(compact_wordmark_for(12), None);
@@ -583,15 +583,15 @@ mod tests {
 
     #[test]
     fn window_title_uses_branded_spelling_and_keeps_the_label() {
-        assert_eq!(window_title(None, false), "R3v-code");
-        assert_eq!(window_title(Some("  "), false), "R3v-code");
+        assert_eq!(window_title(None, false), "R3v_code");
+        assert_eq!(window_title(Some("  "), false), "R3v_code");
         assert_eq!(
             window_title(Some("Release planning"), false),
-            "R3v-code \u{00b7} Release planning"
+            "R3v_code \u{00b7} Release planning"
         );
         assert_eq!(
             window_title(Some("Release planning"), true),
-            "R3v-code \u{00b7} Release planning [self-dev]"
+            "R3v_code \u{00b7} Release planning [self-dev]"
         );
         // The whole point: no lowercase drift in window chrome.
         assert!(!window_title(Some("x"), false).contains("r3v_code"));
