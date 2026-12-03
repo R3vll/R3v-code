@@ -230,7 +230,7 @@ It 'treats a trailing separator as the same directory' {
 }
 
 It 'matches case-insensitively' {
-    $plan = Get-R3v-codePathPlan -UserPath 'c:\TOOLS\R3v-code\BIN' -BinDir 'C:\tools\r3v_code\bin'
+    $plan = Get-R3v-codePathPlan -UserPath 'c:\TOOLS\R3v_code\BIN' -BinDir 'C:\tools\r3v_code\bin'
     Assert-True $plan.AlreadyPresent -Because 'PATH comparison must be case-insensitive'
 }
 
