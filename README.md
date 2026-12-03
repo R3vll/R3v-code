@@ -1389,16 +1389,6 @@ Before opening a pull request, check that:
 
 Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before submitting a change.
 
-### Contributors
-
-Thanks to everyone who has contributed code, tests, or reviews.
-
-- [@levz0r](https://github.com/levz0r): lifecycle hooks now inherit the attached client's terminal environment ([#20](https://github.com/dragonked2/r3v_code/issues/20)), so hooks target the pane a session is actually shown in.
-- [@thaer-assfour](https://github.com/thaer-assfour): reported two desktop/TUI defects with clear reproductions — pasted text losing its first character ([#37](https://github.com/dragonked2/r3v_code/issues/37)) and the GUI showing only the last assistant message ([#38](https://github.com/dragonked2/r3v_code/issues/38)). Both are fixed in 1.1.21.
-- [@mharsikarim](https://github.com/mharsikarim): reported the Kaspersky `Trojan-Spy.Win32.Stealer.fxcr` false positive ([#36](https://github.com/dragonked2/r3v_code/issues/36)) with the exact hash, engine version, and VirusTotal link. That report led us to the root cause — security-methodology documentation shipping as plaintext inside the binary — and to the fix and release guard in 1.1.21.
-- [@Ahmed-Makled](https://github.com/Ahmed-Makled): fixed a macOS/iTerm2 input freeze caused by mouse-move event floods ([#39](https://github.com/dragonked2/r3v_code/pull/39)).
-- [@Ahmedfahmy8308](https://github.com/Ahmedfahmy8308): cross-platform native GUI (loopback WebSocket bridge with CSWSH origin checks + React workbench), Arabic BiDi/RTL shaping across CLI/TUI/markdown, Gemini/Antigravity schema normalization and failover diagnostics, unified OAuth account visibility, and reliable conversation auto-titling ([#41](https://github.com/dragonked2/r3v_code/pull/41)).
-
 ## Sponsors and partners
 
 R3v-code is free and open source, and it is kept that way with the help of
@@ -1409,7 +1399,6 @@ cannot pay for a frontier model. Thank you.
 |---|---|---|
 | [**Token Harbor**](https://tokenharbor.ai/) | A unified, OpenAI-compatible API gateway for leading hosted models, with a zero-priced, tool-capable tier. | Listed near the front of the provider list, so a new user can start without a paid key. The provider's default route is a zero-cost, tool-capable model. [See provider setup](#models-and-providers). |
 | [**SignPath Foundation**](https://signpath.org/) | Free code signing for open-source projects. | R3v-code has been accepted into the program; the release pipeline is wired to Authenticode-sign the Windows builds. [See the code-signing runbook](docs/engineering/code-signing.md). |
-| **Individual supporters** | One-off and recurring support for development time. | [Buy Me a Coffee](https://www.buymeacoffee.com/dragonked2). |
 
 Want to sponsor or partner with the project? Open a
 [discussion](https://github.com/R3vll/R3v-code/discussions) or reach out
@@ -1429,7 +1418,6 @@ If R3v-code saves you time, the best ways to help are free:
 <p align="center">
   <a href="https://github.com/R3vll/R3v-code"><img src="https://img.shields.io/badge/Star_R3v-code_on_GitHub-FFD34D?style=for-the-badge&logo=github&logoColor=black&labelColor=1a1a2e" alt="Star R3v-code on GitHub"></a>
   <a href="https://addons.mozilla.org/en-US/firefox/addon/r3v_code-browser-agent/"><img src="https://img.shields.io/badge/Get_the_Firefox_Browser_Agent-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white&labelColor=1a1a2e" alt="Get the R3v-code Firefox Browser Agent"></a>
-  <a href="https://www.buymeacoffee.com/dragonked2"><img src="https://img.shields.io/badge/Support_the_Project-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black&labelColor=1a1a2e" alt="Support the project on Buy Me a Coffee"></a>
 </p>
 
 ### Spread the word
