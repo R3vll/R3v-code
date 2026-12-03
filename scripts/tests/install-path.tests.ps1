@@ -86,7 +86,7 @@ function Get-InstallerDefinitions {
 $installerFunctions = Get-InstallerDefinitions -Path $Installer
 . $installerFunctions.Definition
 
-# install.ps1 assigns $script:R3v-codeIsHosted at the top level. That is a
+# install.ps1 assigns $script:R3v_codeIsHosted at the top level. That is a
 # statement, not a function, so the AST extraction above does not carry it --
 # and Test-R3v-codeHost returns it, meaning the helper answers $null rather
 # than a boolean until the assignment is supplied here. Without this line the
@@ -96,7 +96,7 @@ $installerFunctions = Get-InstallerDefinitions -Path $Installer
 # The value mirrors the installer's own: a function created by
 # [scriptblock]::Create() has no file origin, so $PSCommandPath is empty
 # inside it and "hosted" is the correct answer for this harness.
-$script:R3v-codeIsHosted = $true
+$script:R3v_codeIsHosted = $true
 
 # Verify the functions are actually callable, not merely present in the AST.
 # A name-only check passed while every test failed with "not recognized",

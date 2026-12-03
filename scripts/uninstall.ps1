@@ -104,8 +104,8 @@ function Remove-R3v-codeFromUserPath {
     }
 
     try {
-        if (-not ('R3v-codeUninstaller.Native' -as [type])) {
-            Add-Type -Namespace 'R3v-codeUninstaller' -Name 'Native' -MemberDefinition @'
+        if (-not ('R3v_codeUninstaller.Native' -as [type])) {
+            Add-Type -Namespace 'R3v_codeUninstaller' -Name 'Native' -MemberDefinition @'
 [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
 public static extern IntPtr SendMessageTimeout(
     IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam,
@@ -113,7 +113,7 @@ public static extern IntPtr SendMessageTimeout(
 '@
         }
         $result = [UIntPtr]::Zero
-        [void][R3v-codeUninstaller.Native]::SendMessageTimeout(
+        [void][R3v_codeUninstaller.Native]::SendMessageTimeout(
             [IntPtr]0xffff, 0x001A, [UIntPtr]::Zero, 'Environment', 0x0002, 5000, [ref]$result)
     } catch {
         Write-Host "[warn] Could not broadcast the environment change: $($_.Exception.Message)" -ForegroundColor Yellow
