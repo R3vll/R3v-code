@@ -456,11 +456,11 @@ It 'Test-R3v-codeHost keys off $PSCommandPath, not $MyInvocation' {
     # $PSCommandPath itself, so the read has moved to that flag's definition --
     # assert it there, or this would pass while the flag was assigned from
     # anything at all.
-    Assert-True ($installerCode -match 'R3v-codeIsHosted\s*=\s*\[string\]::IsNullOrEmpty\(\$PSCommandPath\)') `
+    Assert-True ($installerCode -match 'R3v_codeIsHosted\s*=\s*\[string\]::IsNullOrEmpty\(\$PSCommandPath\)') `
         -Because 'the hosted flag must be derived from $PSCommandPath, which is populated for a -File run'
-    Assert-True ($installerCode -match 'function\s+Test-R3v-codeHost[\s\S]{0,300}?R3v-codeIsHosted') `
+    Assert-True ($installerCode -match 'function\s+Test-R3v-codeHost[\s\S]{0,300}?R3v_codeIsHosted') `
         -Because 'Test-R3v-codeHost must answer from that flag, not re-derive it'
-    Assert-True ($installerCode -notmatch 'R3v-codeIsHosted\s*=\s*\[string\]::IsNullOrEmpty\(\$MyInvocation') `
+    Assert-True ($installerCode -notmatch 'R3v_codeIsHosted\s*=\s*\[string\]::IsNullOrEmpty\(\$MyInvocation') `
         -Because '$MyInvocation.ScriptName is empty at the top level of a -File script, so using it would suppress the exit code CI relies on'
 }
 
