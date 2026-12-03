@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<a href="https://alphacli.github.io/">
+<a href="https://github.com/R3vll/R3v-code">
   <img src="logo.png" alt="R3v-code logo: free open-source AI coding agent for the terminal" width="840">
 </a>
 
@@ -16,15 +16,15 @@
 
 <br>
 
-[![GitHub stars](https://img.shields.io/github/stars/dragonked2/r3v_code?style=for-the-badge&label=Stars&labelColor=1a1a2e&color=FFD34D&logo=github&logoColor=white)](https://github.com/dragonked2/r3v_code/stargazers)
-[![Latest release](https://img.shields.io/github/v/release/dragonked2/r3v_code?style=for-the-badge&label=Release&labelColor=1a1a2e&color=D7A93F)](https://github.com/dragonked2/r3v_code/releases)
-[![MIT license](https://img.shields.io/github/license/dragonked2/r3v_code?style=for-the-badge&label=License&labelColor=1a1a2e&color=F5A623)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/R3vll/R3v-code?style=for-the-badge&label=Stars&labelColor=1a1a2e&color=FFD34D&logo=github&logoColor=white)](https://github.com/R3vll/R3v-code/stargazers)
+[![Latest release](https://img.shields.io/github/v/release/R3vll/R3v-code?style=for-the-badge&label=Release&labelColor=1a1a2e&color=D7A93F)](https://github.com/R3vll/R3v-code/releases)
+[![MIT license](https://img.shields.io/github/license/R3vll/R3v-code?style=for-the-badge&label=License&labelColor=1a1a2e&color=F5A623)](LICENSE)
 
 [![Built with Rust](https://img.shields.io/badge/Rust-native_binary-DEA584?style=flat-square&logo=rust&logoColor=white&labelColor=1a1a2e)](#installation-options)
 [![40+ agent tools](https://img.shields.io/badge/Agent_tools-40%2B-D7A93F?style=flat-square&labelColor=1a1a2e)](#built-in-tools-skills-and-mcp)
 [![No API key required](https://img.shields.io/badge/Free_to_start-no_API_key-2CBB5D?style=flat-square&labelColor=1a1a2e)](#quick-start)
 [![Windows, macOS, Linux](https://img.shields.io/badge/Platforms-Windows_%7C_macOS_%7C_Linux-4A90D9?style=flat-square&labelColor=1a1a2e)](#install-in-30-seconds)
-[![Last commit](https://img.shields.io/github/last-commit/dragonked2/r3v_code?style=flat-square&label=Last_commit&labelColor=1a1a2e&color=8E7CC3)](https://github.com/dragonked2/r3v_code/commits/main)
+[![Last commit](https://img.shields.io/github/last-commit/R3vll/R3v-code?style=flat-square&label=Last_commit&labelColor=1a1a2e&color=8E7CC3)](https://github.com/R3vll/R3v-code/commits/main)
 [![SignPath Foundation](https://img.shields.io/badge/Code_signing-SignPath_Foundation-6E4AFF?style=flat-square&labelColor=1a1a2e)](https://signpath.org/)
 
 <br>
@@ -48,7 +48,7 @@
 [🔌 Models](#models-and-providers)
 
 [📚 Docs](docs) &nbsp;·&nbsp;
-[🌐 Website](https://alphacli.github.io/) &nbsp;·&nbsp;
+[🌐 Website](https://github.com/R3vll/R3v-code) &nbsp;·&nbsp;
 [🦊 Firefox Agent](https://addons.mozilla.org/en-US/firefox/addon/r3v_code-browser-agent/) &nbsp;·&nbsp;
 [💬 Discussions](https://github.com/dragonked2/r3v_code/discussions) &nbsp;·&nbsp;
 [🐞 Report a bug](https://github.com/dragonked2/r3v_code/issues)
@@ -1346,7 +1346,7 @@ Open an issue or start a thread in [Discussions](https://github.com/dragonked2/r
 | [Configuration reference](docs/configuration.md)                                                  | Every config section and option    |
 | [Changelog](CHANGELOG.md)                                                                         | What changed in each release       |
 | [Releases](https://github.com/dragonked2/r3v_code/releases)                                      | Downloads and release notes        |
-| [Official website](https://alphacli.github.io/)                                                   | Overview and news                  |
+| [Official website](https://github.com/R3vll/R3v-code)                                                   | Overview and news                  |
 | [Firefox Browser Agent](https://addons.mozilla.org/en-US/firefox/addon/r3v_code-browser-agent/) | Browser automation extension       |
 | [Contributing guide](CONTRIBUTING.md)                                                             | How to submit changes              |
 | [Code of conduct](CODE_OF_CONDUCT.md)                                                             | Community standards                |
@@ -1413,7 +1413,7 @@ cannot pay for a frontier model. Thank you.
 
 Want to sponsor or partner with the project? Open a
 [discussion](https://github.com/dragonked2/r3v_code/discussions) or reach out
-through the [website](https://alphacli.github.io/). Providers and tooling
+through the [repository](https://github.com/R3vll/R3v-code). Providers and tooling
 companies whose service integrates with R3v-code are welcome to get in touch.
 
 ## Support R3v-code
