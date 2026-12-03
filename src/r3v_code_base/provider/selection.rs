@@ -1,6 +1,6 @@
 use super::*;
-pub(super) use crate::r3v_code_provider_core::{ActiveProvider, ProviderAvailability};
 use crate::provider_catalog::{LoginProviderDescriptor, LoginProviderTarget};
+pub(super) use crate::r3v_code_provider_core::{ActiveProvider, ProviderAvailability};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ConfigProviderSelection {
@@ -411,9 +411,7 @@ impl MultiProvider {
         // spells the OAuth routes out (`claude-oauth` / `openai-oauth`) rather
         // than reusing the bare provider name.
         if let Some(route) =
-            crate::r3v_code_provider_core::AuthRoute::parse_explicit_credential_prefix(
-                provider_key,
-            )
+            crate::r3v_code_provider_core::AuthRoute::parse_explicit_credential_prefix(provider_key)
         {
             return format!("{}:{model}", route.model_prefix());
         }

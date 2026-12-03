@@ -9,10 +9,8 @@ async fn adopted_process_failure_preserves_exit_code_and_output() -> Result<()> 
     let tmp = tempdir()?;
     let manager = BackgroundTaskManager::with_output_dir(tmp.path().to_path_buf());
     let handle = tokio::spawn(async {
-        Ok(
-            crate::r3v_code_tool_types::ToolOutput::new("failed output")
-                .with_metadata(serde_json::json!({"process_exit_code": 7})),
-        )
+        Ok(crate::r3v_code_tool_types::ToolOutput::new("failed output")
+            .with_metadata(serde_json::json!({"process_exit_code": 7})))
     });
     let info = manager.adopt("bash", "test-adopted-failure", handle).await;
     for _ in 0..100 {

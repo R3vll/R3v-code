@@ -236,9 +236,7 @@ pub(super) fn handle_bus_event(
             app.session.model = Some(model.clone());
             let _ = app.session.save();
             if !app.auth_catalog_refresh_pending {
-                app.push_display_message(crate::r3v_code_tui::tui::DisplayMessage::system(
-                    message,
-                ));
+                app.push_display_message(crate::r3v_code_tui::tui::DisplayMessage::system(message));
             }
             app.set_status_notice(format!(
                 "Model → {}",

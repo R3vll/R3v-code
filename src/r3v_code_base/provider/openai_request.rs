@@ -4,8 +4,8 @@ pub use crate::r3v_code_provider_openai::{
     openai_encrypted_content_is_sendable,
 };
 
-use crate::r3v_code_provider_openai::OpenAiRequestLogLevel;
 use crate::message::Message as ChatMessage;
+use crate::r3v_code_provider_openai::OpenAiRequestLogLevel;
 use serde_json::Value;
 
 pub fn build_responses_input(messages: &[ChatMessage]) -> Vec<Value> {

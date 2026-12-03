@@ -40,7 +40,8 @@ impl App {
             crate::telemetry::record_auth_surface_blocked_reason(
                 provider_id,
                 "oauth",
-                crate::r3v_code_base::auth::login_diagnostics::AuthFailureReason::BrowserOpenFailed.label(),
+                crate::r3v_code_base::auth::login_diagnostics::AuthFailureReason::BrowserOpenFailed
+                    .label(),
             );
             notices.push("This machine could not open a browser automatically.".to_string());
         }
@@ -118,8 +119,7 @@ impl App {
             } else {
                 ""
             };
-            let tier_suffix = if model.min_tier == crate::subscription_catalog::R3vCodeTier::Plus
-            {
+            let tier_suffix = if model.min_tier == crate::subscription_catalog::R3vCodeTier::Plus {
                 String::new()
             } else {
                 format!(" [{}]", model.min_tier.display_name())
@@ -1357,13 +1357,9 @@ impl App {
             .await
             .map_err(|e| e.to_string())?
         } else {
-            crate::r3v_code_base::auth::oauth::exchange_openai_code(
-                &input,
-                &verifier,
-                redirect_uri,
-            )
-            .await
-            .map_err(|e| e.to_string())?
+            crate::r3v_code_base::auth::oauth::exchange_openai_code(&input, &verifier, redirect_uri)
+                .await
+                .map_err(|e| e.to_string())?
         };
 
         let label = label.unwrap_or_else(crate::r3v_code_base::auth::codex::primary_account_label);
@@ -1883,9 +1879,7 @@ impl App {
                                 true,
                                 format!(
                                     "Successfully logged in to OrcaRouter! Key {} saved to {}.",
-                                    crate::r3v_code_base::auth::orcarouter::redact_key(
-                                        &issued.key
-                                    ),
+                                    crate::r3v_code_base::auth::orcarouter::redact_key(&issued.key),
                                     redirect_clone
                                 ),
                             ),
@@ -3743,11 +3737,10 @@ impl App {
             // install, walk them through model selection -> continue/suggestions.
             self.maybe_begin_onboarding_flow_after_login();
         } else {
-            let message =
-                crate::r3v_code_base::auth::login_diagnostics::augment_auth_error_message(
-                    &login.provider,
-                    &login.message,
-                );
+            let message = crate::r3v_code_base::auth::login_diagnostics::augment_auth_error_message(
+                &login.provider,
+                &login.message,
+            );
             // During onboarding we route the failure to the recovery screen
             // (which explains next steps) instead of dumping a raw error message
             // and a status notice the user can miss.
@@ -3770,9 +3763,8 @@ impl App {
         label: &str,
         redirect_uri: Option<String>,
     ) -> Result<String, String> {
-        let fallback_redirect_uri = redirect_uri.unwrap_or_else(|| {
-            crate::r3v_code_base::auth::oauth::claude::REDIRECT_URI.to_string()
-        });
+        let fallback_redirect_uri = redirect_uri
+            .unwrap_or_else(|| crate::r3v_code_base::auth::oauth::claude::REDIRECT_URI.to_string());
         let redirect_uri = crate::r3v_code_base::auth::oauth::claude_redirect_uri_for_input(
             input.trim(),
             &fallback_redirect_uri,
@@ -3788,23 +3780,22 @@ impl App {
         crate::r3v_code_base::auth::oauth::save_claude_tokens_for_account(&oauth_tokens, label)
             .map_err(|e| format!("Failed to save tokens: {}", e))?;
 
-        let profile_suffix =
-            match crate::r3v_code_base::auth::oauth::update_claude_account_profile(
-                label,
-                &oauth_tokens.access_token,
-            )
-            .await
-            {
-                Ok(Some(email)) => format!(" (email: {})", mask_email(&email)),
-                Ok(None) => String::new(),
-                Err(e) => {
-                    crate::logging::warn(&format!(
-                        "Claude login [{}] profile fetch failed: {}",
-                        label, e
-                    ));
-                    String::new()
-                }
-            };
+        let profile_suffix = match crate::r3v_code_base::auth::oauth::update_claude_account_profile(
+            label,
+            &oauth_tokens.access_token,
+        )
+        .await
+        {
+            Ok(Some(email)) => format!(" (email: {})", mask_email(&email)),
+            Ok(None) => String::new(),
+            Err(e) => {
+                crate::logging::warn(&format!(
+                    "Claude login [{}] profile fetch failed: {}",
+                    label, e
+                ));
+                String::new()
+            }
+        };
 
         Ok(format!(
             "Successfully logged in to Claude! (account: {}){}",

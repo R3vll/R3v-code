@@ -286,11 +286,7 @@ mod tests {
             SessionSource::R3vCode,
             Some("openai/codex-mini")
         ));
-        assert!(session_is_pi(
-            SessionSource::R3vCode,
-            Some("pi-main"),
-            None
-        ));
+        assert!(session_is_pi(SessionSource::R3vCode, Some("pi-main"), None));
         assert!(session_is_pi(
             SessionSource::R3vCode,
             None,

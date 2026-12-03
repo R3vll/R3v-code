@@ -788,9 +788,7 @@ mod tests {
         assert_ne!(agent_host(), "   ");
 
         match prev {
-            Some(value) => {
-                crate::r3v_code_base::env::set_var("R3V_CODE_CURSOR_AGENT_HOST", value)
-            }
+            Some(value) => crate::r3v_code_base::env::set_var("R3V_CODE_CURSOR_AGENT_HOST", value),
             None => crate::r3v_code_base::env::remove_var("R3V_CODE_CURSOR_AGENT_HOST"),
         }
     }

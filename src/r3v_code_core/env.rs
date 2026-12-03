@@ -194,10 +194,7 @@ mod tests {
         let mut seen = HashSet::new();
         for key in INTERNAL_ROUTING_ENV_VARS {
             assert!(!key.trim().is_empty(), "blank routing env key");
-            assert!(
-                key.starts_with("R3V_CODE_"),
-                "{key} is not r3v_code-owned"
-            );
+            assert!(key.starts_with("R3V_CODE_"), "{key} is not r3v_code-owned");
             assert!(seen.insert(*key), "duplicate routing env key: {key}");
         }
     }
@@ -234,10 +231,7 @@ mod tests {
         use std::collections::HashSet;
         let mut seen = HashSet::new();
         for key in R3V_CODE_CREDENTIAL_ENV_VARS {
-            assert!(
-                key.starts_with("R3V_CODE_"),
-                "{key} is not r3v_code-owned"
-            );
+            assert!(key.starts_with("R3V_CODE_"), "{key} is not r3v_code-owned");
             assert!(!key.trim().is_empty(), "blank credential env key");
             assert!(seen.insert(*key), "duplicate credential env key: {key}");
         }

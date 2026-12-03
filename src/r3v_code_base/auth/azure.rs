@@ -88,10 +88,7 @@ pub fn apply_runtime_env() -> Result<()> {
             "R3V_CODE_OPENROUTER_AUTH_HEADER",
             "authorization-bearer",
         );
-        crate::r3v_code_core::env::set_var(
-            "R3V_CODE_OPENROUTER_DYNAMIC_BEARER_PROVIDER",
-            "azure",
-        );
+        crate::r3v_code_core::env::set_var("R3V_CODE_OPENROUTER_DYNAMIC_BEARER_PROVIDER", "azure");
     } else {
         crate::r3v_code_core::env::set_var("R3V_CODE_OPENROUTER_AUTH_HEADER", "api-key");
         crate::r3v_code_core::env::remove_var("R3V_CODE_OPENROUTER_DYNAMIC_BEARER_PROVIDER");

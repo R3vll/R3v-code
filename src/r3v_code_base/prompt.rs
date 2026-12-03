@@ -701,8 +701,7 @@ impl SelfDevProductContext {
         let path = working_dir.to_string_lossy().replace('\\', "/");
         let mut previous = "";
         for component in path.split('/') {
-            if previous == "crates"
-                && matches!(component, "r3v_code-desktop" | "r3v_code-desktop2")
+            if previous == "crates" && matches!(component, "r3v_code-desktop" | "r3v_code-desktop2")
             {
                 return Self::Desktop2;
             }

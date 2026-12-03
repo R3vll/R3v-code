@@ -6,13 +6,13 @@
 //! aliases, well-formed endpoints and key slots) so a malformed entry fails
 //! here rather than at runtime on a user's machine.
 
-use crate::r3v_code_provider_metadata::OpenAiCompatibleProfile;
 use crate::provider_catalog::{
     AGENTROUTER_PROFILE, LoginProviderTarget, is_safe_env_file_name, is_safe_env_key_name,
     login_providers, normalize_api_base, openai_compatible_profile_by_id,
     openai_compatible_profile_static_models, openai_compatible_profiles, resolve_login_provider,
     resolve_openai_compatible_profile,
 };
+use crate::r3v_code_provider_metadata::OpenAiCompatibleProfile;
 use std::collections::HashSet;
 
 #[test]
@@ -373,8 +373,8 @@ fn orcarouter_both_logins_boot_one_inference_profile() {
 /// all, stays available.
 #[test]
 fn orcarouter_endpoint_capabilities_gate_chat_models() {
-    use crate::r3v_code_provider_openrouter::ModelInfo;
     use crate::provider_catalog::openai_compatible_profile_model_supports_chat;
+    use crate::r3v_code_provider_openrouter::ModelInfo;
 
     let _home = OrcaCatalogHome::new();
     let model =
@@ -535,9 +535,7 @@ fn undated_local_models_still_yield_a_default() {
     );
 
     match previous {
-        Some(value) => {
-            crate::r3v_code_core::env::set_var("R3V_CODE_OPENAI_COMPAT_API_BASE", value)
-        }
+        Some(value) => crate::r3v_code_core::env::set_var("R3V_CODE_OPENAI_COMPAT_API_BASE", value),
         None => crate::r3v_code_core::env::remove_var("R3V_CODE_OPENAI_COMPAT_API_BASE"),
     }
 }
@@ -604,9 +602,7 @@ fn borrowed_generic_default_is_replaced_by_what_the_endpoint_advertises() {
     );
 
     match previous {
-        Some(value) => {
-            crate::r3v_code_core::env::set_var("R3V_CODE_OPENAI_COMPAT_API_BASE", value)
-        }
+        Some(value) => crate::r3v_code_core::env::set_var("R3V_CODE_OPENAI_COMPAT_API_BASE", value),
         None => crate::r3v_code_core::env::remove_var("R3V_CODE_OPENAI_COMPAT_API_BASE"),
     }
 }
@@ -650,9 +646,7 @@ fn declared_default_survives_a_catalog_that_actually_serves_it() {
     );
 
     match previous {
-        Some(value) => {
-            crate::r3v_code_core::env::set_var("R3V_CODE_OPENAI_COMPAT_API_BASE", value)
-        }
+        Some(value) => crate::r3v_code_core::env::set_var("R3V_CODE_OPENAI_COMPAT_API_BASE", value),
         None => crate::r3v_code_core::env::remove_var("R3V_CODE_OPENAI_COMPAT_API_BASE"),
     }
 }

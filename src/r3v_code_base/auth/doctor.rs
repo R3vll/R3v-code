@@ -1,5 +1,5 @@
-use crate::r3v_code_base::auth::{AuthRefreshSupport, AuthState, ProviderAuthAssessment};
 use crate::provider_catalog::{LoginProviderAuthKind, LoginProviderDescriptor};
+use crate::r3v_code_base::auth::{AuthRefreshSupport, AuthState, ProviderAuthAssessment};
 
 pub const VALIDATION_STALE_AFTER_MS: i64 = 7 * 24 * 60 * 60 * 1000;
 

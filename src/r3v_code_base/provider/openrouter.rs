@@ -13,15 +13,15 @@
 //! - re-exports of the pure catalog/cache types from
 //!   `r3v_code-provider-openrouter`.
 
-pub use crate::r3v_code_provider_openrouter::{
-    EndpointInfo, ModelInfo, ModelPricing, ModelTimestampIndex, ProviderRouting,
-    all_model_timestamps, load_endpoints_disk_cache_public, load_model_pricing_disk_cache_public,
-    load_model_timestamp_index, model_created_timestamp, model_created_timestamp_from_index,
-};
 use crate::provider_catalog::{
     OPENAI_COMPAT_PROFILE, is_safe_env_file_name, is_safe_env_key_name,
     load_api_key_from_env_or_config, normalize_api_base, openai_compatible_profiles,
     resolve_openai_compatible_profile,
+};
+pub use crate::r3v_code_provider_openrouter::{
+    EndpointInfo, ModelInfo, ModelPricing, ModelTimestampIndex, ProviderRouting,
+    all_model_timestamps, load_endpoints_disk_cache_public, load_model_pricing_disk_cache_public,
+    load_model_timestamp_index, model_created_timestamp, model_created_timestamp_from_index,
 };
 
 /// Whether the standard OpenRouter public catalog (disk cache) lists a model.

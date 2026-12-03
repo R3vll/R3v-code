@@ -107,9 +107,7 @@ pub use r3v_code_tui::*;
 
 // Re-export sub-crate public items at crate root for internal crate:: paths
 pub use r3v_code_command_risk::{RiskAssessment, RiskLevel};
-pub use r3v_code_harness_api::{
-    API_VERSION_MAJOR, ApiEvent, ApiRequest, ClientFrame, ServerFrame,
-};
+pub use r3v_code_harness_api::{API_VERSION_MAJOR, ApiEvent, ApiRequest, ClientFrame, ServerFrame};
 pub use r3v_code_memory_types::{MemoryEntry, MemoryStore};
 pub use r3v_code_plan::{NodeMeta, PlanItem, VersionedPlan, summarize_plan_graph};
 pub use r3v_code_provider_core::ModelRoute;

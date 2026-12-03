@@ -1,9 +1,9 @@
 use anyhow::{Context, Result};
 use std::io::{self, IsTerminal, Write};
 
+use crate::protocol::ServerEvent;
 use crate::r3v_code_base::output_style::error_message;
 use crate::r3v_code_core::output_style::{colorized, terminal_text, truecolor};
-use crate::protocol::ServerEvent;
 use crate::server::Client;
 
 pub async fn run_client() -> Result<()> {
@@ -149,8 +149,8 @@ fn server_reloading() -> anyhow::Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::r3v_code_base::transport::Listener;
     use crate::protocol::Request;
+    use crate::r3v_code_base::transport::Listener;
     use std::time::Duration;
     use tokio::io::{AsyncBufReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 

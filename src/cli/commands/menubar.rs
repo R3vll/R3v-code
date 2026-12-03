@@ -449,8 +449,7 @@ mod macos {
         // to spawn from sandboxes) plus the global singleton lock below, but a
         // stray `r3v_code menubar` invoked directly inside a test harness should
         // still never realize a status item.
-        if super::env_truthy("R3V_CODE_TEST_SESSION") || super::env_truthy("R3V_CODE_TEMP_SERVER")
-        {
+        if super::env_truthy("R3V_CODE_TEST_SESSION") || super::env_truthy("R3V_CODE_TEMP_SERVER") {
             return;
         }
 

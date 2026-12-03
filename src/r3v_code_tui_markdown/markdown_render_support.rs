@@ -244,9 +244,7 @@ pub(super) fn render_table_aligned(
             .iter()
             .map(|cell| {
                 if !native_shaping && crate::r3v_code_render_core::contains_rtl(cell) {
-                    Some(crate::r3v_code_render_core::detect_dominant_direction(
-                        cell,
-                    ))
+                    Some(crate::r3v_code_render_core::detect_dominant_direction(cell))
                 } else {
                     None
                 }

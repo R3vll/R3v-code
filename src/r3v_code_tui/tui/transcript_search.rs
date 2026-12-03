@@ -400,8 +400,7 @@ fn extend_section_hits(
                         .wrapped_lines
                         .get(offset)
                         .and_then(|line| line.alignment);
-                    let gutter =
-                        crate::r3v_code_tui_markdown::wrapped_gutter_text(text, alignment);
+                    let gutter = crate::r3v_code_tui_markdown::wrapped_gutter_text(text, alignment);
                     if extend_wrapped_hits(
                         matches,
                         continuations,

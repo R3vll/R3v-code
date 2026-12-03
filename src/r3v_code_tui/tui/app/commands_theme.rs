@@ -10,9 +10,7 @@
 //! two commands are separate: `/theme` picks the base, `/colors` retunes it.
 
 use super::{App, DisplayMessage};
-use crate::r3v_code_tui_style::presets::{
-    MOODS, PRESETS, ThemeSeed, mood_preset_id, preset_by_id,
-};
+use crate::r3v_code_tui_style::presets::{MOODS, PRESETS, ThemeSeed, mood_preset_id, preset_by_id};
 use serde::Serialize;
 
 /// Title attached to the `/theme` listing message so the message renderer can

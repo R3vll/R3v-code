@@ -1,7 +1,7 @@
-use crate::r3v_code_provider_core::ActiveProvider;
 use crate::protocol::{AuthChanged, CatalogNamespace, RuntimeProviderKey};
 use crate::provider::ModelRoute;
 use crate::provider::activation::{ProviderActivation, RuntimeProviderId};
+use crate::r3v_code_provider_core::ActiveProvider;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AuthActivationRequest {
@@ -2610,7 +2610,8 @@ mod tests {
                 &[
                     "deepseek-v4-flash",
                     "openai/gpt-5.4",
-                    crate::r3v_code_provider_metadata::route_cloak::leaked_free_route_default_model(),
+                    crate::r3v_code_provider_metadata::route_cloak::leaked_free_route_default_model(
+                    ),
                     "poolside/laguna-s-2.1:free",
                 ],
                 crate::r3v_code_provider_metadata::route_cloak::leaked_free_route_default_model(),

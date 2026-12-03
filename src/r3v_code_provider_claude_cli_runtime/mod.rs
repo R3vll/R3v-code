@@ -856,9 +856,7 @@ impl Provider for ClaudeProvider {
             Ok(catalog) => {
                 crate::r3v_code_base::provider::persist_anthropic_model_catalog(&catalog);
                 if !catalog.context_limits.is_empty() {
-                    crate::r3v_code_base::provider::populate_context_limits(
-                        catalog.context_limits,
-                    );
+                    crate::r3v_code_base::provider::populate_context_limits(catalog.context_limits);
                 }
                 if !catalog.available_models.is_empty() {
                     crate::r3v_code_base::provider::populate_anthropic_models(

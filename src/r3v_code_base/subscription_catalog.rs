@@ -659,10 +659,7 @@ mod tests {
             R3vCodeTier::parse(" Flagship "),
             Some(R3vCodeTier::Flagship)
         );
-        assert_eq!(
-            R3vCodeTier::parse(" Solo "),
-            Some(R3vCodeTier::Flagship)
-        );
+        assert_eq!(R3vCodeTier::parse(" Solo "), Some(R3vCodeTier::Flagship));
         assert_eq!(R3vCodeTier::parse("starter"), None);
     }
 

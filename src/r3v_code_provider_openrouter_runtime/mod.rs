@@ -2078,8 +2078,7 @@ impl OpenRouterProvider {
             }
         }
 
-        if let Some(raw) =
-            load_env_value_from_env_or_config("R3V_CODE_OPENAI_EXTRA_BODY", env_file)
+        if let Some(raw) = load_env_value_from_env_or_config("R3V_CODE_OPENAI_EXTRA_BODY", env_file)
         {
             match serde_json::from_str::<Value>(&raw) {
                 Ok(Value::Object(object)) => {
@@ -2521,10 +2520,7 @@ impl OpenRouterProvider {
         if std::env::var_os("R3V_CODE_OPENROUTER_CACHE_NAMESPACE").is_none()
             && let Some(profile) = autodetected_profile.as_ref()
         {
-            crate::r3v_code_base::env::set_var(
-                "R3V_CODE_OPENROUTER_CACHE_NAMESPACE",
-                &profile.id,
-            );
+            crate::r3v_code_base::env::set_var("R3V_CODE_OPENROUTER_CACHE_NAMESPACE", &profile.id);
         }
 
         let env_model = std::env::var("R3V_CODE_OPENROUTER_MODEL").ok();

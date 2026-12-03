@@ -18,6 +18,10 @@
 //! intentionally record the API-dependent checkpoints as skipped so nothing is
 //! over-credited in the ledger.
 
+use crate::live_tests::{
+    self, LiveVerificationAuth, LiveVerificationEvent, LiveVerificationResult,
+    LiveVerificationStage, LiveVerificationStageStatus, checkpoints,
+};
 use crate::r3v_code_base::auth::lifecycle::{
     AuthActivationRequest, activate_auth_change, validate_catalog_invariants,
 };
@@ -33,10 +37,6 @@ use crate::r3v_code_provider_doctor::live_provider_probes::{
     run_live_native_provider_smoke, run_live_native_provider_stream_smoke,
     run_live_native_provider_tool_smoke, run_live_openai_compatible_smoke,
     run_live_openai_compatible_stream_smoke, run_live_openai_compatible_tool_smoke,
-};
-use crate::live_tests::{
-    self, LiveVerificationAuth, LiveVerificationEvent, LiveVerificationResult,
-    LiveVerificationStage, LiveVerificationStageStatus, checkpoints,
 };
 
 /// How much of the strict pipeline to exercise.
@@ -1489,9 +1489,9 @@ impl NativeProviderKind {
                 };
                 std::sync::Arc::new(runtime)
             }
-            Self::Bedrock => std::sync::Arc::new(
-                crate::r3v_code_base::provider::bedrock::BedrockProvider::new(),
-            ),
+            Self::Bedrock => {
+                std::sync::Arc::new(crate::r3v_code_base::provider::bedrock::BedrockProvider::new())
+            }
             Self::R3vCode => std::sync::Arc::new(
                 crate::r3v_code_base::provider::r3v_code::R3vCodeProvider::new(),
             ),

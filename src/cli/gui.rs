@@ -12,10 +12,10 @@ use std::time::{Duration, Instant};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{Notify, OnceCell, mpsc, oneshot, watch};
 
+use crate::protocol::{Request, ServerEvent};
 use crate::r3v_code_app_core::server::{connect_socket, socket_path};
 use crate::r3v_code_app_core::transport::{ReadHalf, WriteHalf};
 use crate::r3v_code_provider_core::{EventStream, Provider};
-use crate::protocol::{Request, ServerEvent};
 use crate::server::Client;
 
 #[path = "../r3v_code_app_core/server/debug_sessions_index.rs"]
@@ -2419,7 +2419,10 @@ impl Bridge {
         // arrives as that label rather than as a routable model id. Translate it
         // back before the request leaves the bridge; otherwise the gateway is
         // asked for a model named after our own UI copy and the switch fails.
-        let model = crate::r3v_code_app_core::agent::free_pool_rotation::resolve_free_pool_model_selection(model)
+        let model =
+            crate::r3v_code_app_core::agent::free_pool_rotation::resolve_free_pool_model_selection(
+                model,
+            )
             .unwrap_or(model);
         let target = if self.is_owned_selected(selected) {
             Some(OWN_CHAT)
