@@ -39,12 +39,12 @@ pub const SLUG: &str = "r3v_code";
 pub const MARK: &str = "\u{25c6}"; // ◆
 
 /// Project homepage, shown in the header on wide terminals.
-pub const HOMEPAGE: &str = "https://alphacli.github.io/";
+pub const HOMEPAGE: &str = "https://github.com/R3vll/R3v-code";
 
-/// Shared warm-gold identity used by banners, focus and session chrome.
-pub const GOLD: (u8, u8, u8) = (212, 175, 55);
-/// Selected surfaces keep gold quiet enough for readable body text.
-pub const GOLD_SURFACE: (u8, u8, u8) = (59, 50, 30);
+/// Shared cyan identity used by banners, focus and session chrome.
+pub const GOLD: (u8, u8, u8) = (76, 215, 246);
+/// Selected surfaces keep cyan quiet enough for readable body text.
+pub const GOLD_SURFACE: (u8, u8, u8) = (16, 45, 58);
 
 /// Narrowest wordmark, used once the ASCII-art tiers cannot fit (roughly
 /// 17 columns and up). Kept here, rather than inline in each banner tier list,

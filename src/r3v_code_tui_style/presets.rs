@@ -279,11 +279,11 @@ pub fn resolve_palette(id: &str) -> Option<Palette> {
         .map(ThemeSeed::palette)
 }
 
-/// R3v_code's default look: warm gold accents on quiet charcoal surfaces.
+/// R3v_code's default look: cool cyan accents on quiet charcoal surfaces.
 pub const ROYAL_GOLD: ThemeSeed = ThemeSeed {
     id: "royal-gold",
-    display_name: "Royal Gold",
-    description: "Warm gold and ivory on charcoal",
+    display_name: "Royal Cyan",
+    description: "Cool cyan and ivory on charcoal",
     is_dark: true,
     fg: (245, 239, 224),
     fg_muted: (197, 184, 157),
@@ -295,17 +295,17 @@ pub const ROYAL_GOLD: ThemeSeed = ThemeSeed {
     orange: (245, 185, 105),
     yellow: (245, 207, 111),
     green: (135, 211, 165),
-    cyan: (238, 211, 150),
+    cyan: (76, 215, 246),
     blue: (229, 193, 115),
     magenta: (218, 177, 94),
-    accent: (232, 190, 96),
+    accent: (76, 215, 246),
 };
 
 /// Readable counterpart for terminals with a light background.
 pub const ROYAL_GOLD_LIGHT: ThemeSeed = ThemeSeed {
     id: "royal-gold-light",
-    display_name: "Royal Gold Light",
-    description: "Deep gold and ink on warm ivory",
+    display_name: "Royal Cyan Light",
+    description: "Deep cyan and ink on warm ivory",
     is_dark: false,
     fg: (44, 38, 29),
     fg_muted: (91, 76, 52),
@@ -317,10 +317,10 @@ pub const ROYAL_GOLD_LIGHT: ThemeSeed = ThemeSeed {
     orange: (138, 74, 18),
     yellow: (126, 83, 14),
     green: (35, 112, 65),
-    cyan: (120, 83, 28),
+    cyan: (10, 105, 135),
     blue: (123, 83, 19),
     magenta: (129, 84, 20),
-    accent: (126, 83, 14),
+    accent: (10, 105, 135),
 };
 
 pub const R3V_CODE: ThemeSeed = ThemeSeed {
@@ -346,7 +346,7 @@ pub const R3V_CODE: ThemeSeed = ThemeSeed {
 
 // Phase 1b: three branded themes. Same hex resolution as existing presets,
 // but tuned for a quieter, more deliberate look than the 39 community themes.
-// These remain available as explicit alternatives to Royal Gold.
+// These remain available as explicit alternatives to Royal Cyan.
 
 /// Premium, dark, teal-on-graphite. The brand gradient survives, but only as
 /// the focus ring on the active element. Body text is one near-white; accent
