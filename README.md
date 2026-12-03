@@ -50,8 +50,8 @@
 [📚 Docs](docs) &nbsp;·&nbsp;
 [🌐 Website](https://github.com/R3vll/R3v-code) &nbsp;·&nbsp;
 [🦊 Firefox Agent](https://addons.mozilla.org/en-US/firefox/addon/r3v_code-browser-agent/) &nbsp;·&nbsp;
-[💬 Discussions](https://github.com/dragonked2/r3v_code/discussions) &nbsp;·&nbsp;
-[🐞 Report a bug](https://github.com/dragonked2/r3v_code/issues)
+[💬 Discussions](https://github.com/R3vll/R3v-code/discussions) &nbsp;·&nbsp;
+[🐞 Report a bug](https://github.com/R3vll/R3v-code/issues)
 
 </div>
 
@@ -62,13 +62,13 @@
 **macOS / Linux**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/R3vll/R3v-code/main/scripts/install.sh | bash
 ```
 
 **Windows (PowerShell)**
 
 ```powershell
-irm https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/R3vll/R3v-code/main/scripts/install.ps1 | iex
 ```
 
 **Then:**
@@ -814,7 +814,7 @@ The quick-start commands use the latest installer. Not sure which method to use?
 <br>
 
 ```powershell
-irm https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/R3vll/R3v-code/main/scripts/install.ps1 | iex
 ```
 
 The installer:
@@ -838,7 +838,7 @@ To pass installer parameters, load the script as a script block instead of pipin
 | `-Prefix <dir>`   | Choose a custom installation prefix                |
 
 ```powershell
-$installer = [scriptblock]::Create((irm https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.ps1))
+$installer = [scriptblock]::Create((irm https://raw.githubusercontent.com/R3vll/R3v-code/main/scripts/install.ps1))
 
 & $installer -Version vX.Y.Z      # Pin a release version
 & $installer -FromSource          # Build from source
@@ -847,7 +847,7 @@ $installer = [scriptblock]::Create((irm https://raw.githubusercontent.com/dragon
 & $installer -Prefix "$env:LOCALAPPDATA\Programs\r3v_code"   # Custom prefix
 ```
 
-Run one parameter at a time, or combine them, for example `& $installer -Version vX.Y.Z -NoPath`. Replace `vX.Y.Z` with a real tag from the [releases page](https://github.com/dragonked2/r3v_code/releases).
+Run one parameter at a time, or combine them, for example `& $installer -Version vX.Y.Z -NoPath`. Replace `vX.Y.Z` with a real tag from the [releases page](https://github.com/R3vll/R3v-code/releases).
 
 </details>
 
@@ -857,7 +857,7 @@ Run one parameter at a time, or combine them, for example `& $installer -Version
 <br>
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/R3vll/R3v-code/main/scripts/install.sh | bash
 ```
 
 The installer downloads a release, verifies its checksum, installs `r3v_code` under `~/.local/bin`, and updates a supported shell profile (bash, zsh, fish, nushell, csh, and ksh). It is safe to re-run without duplicating its profile entry.
@@ -871,16 +871,16 @@ The installer downloads a release, verifies its checksum, installs `r3v_code` un
 
 ```bash
 # Pin a release version
-curl -fsSL https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.sh | bash -s -- --version vX.Y.Z
+curl -fsSL https://raw.githubusercontent.com/R3vll/R3v-code/main/scripts/install.sh | bash -s -- --version vX.Y.Z
 
 # Do not modify PATH
-curl -fsSL https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.sh | bash -s -- --no-path
+curl -fsSL https://raw.githubusercontent.com/R3vll/R3v-code/main/scripts/install.sh | bash -s -- --no-path
 
 # Link into /usr/local/bin
-curl -fsSL https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.sh | bash -s -- --link
+curl -fsSL https://raw.githubusercontent.com/R3vll/R3v-code/main/scripts/install.sh | bash -s -- --link
 
 # Choose a custom installation prefix
-curl -fsSL https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/install.sh | bash -s -- --prefix ~/.local
+curl -fsSL https://raw.githubusercontent.com/R3vll/R3v-code/main/scripts/install.sh | bash -s -- --prefix ~/.local
 ```
 
 </details>
@@ -891,7 +891,7 @@ curl -fsSL https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/in
 <br>
 
 ```bash
-git clone https://github.com/dragonked2/r3v_code.git
+git clone https://github.com/R3vll/R3v-code.git
 cd r3v_code
 cargo build --release
 ./target/release/r3v_code --version
@@ -1021,7 +1021,7 @@ On Windows, an interactive session normally uses one terminal client and one sha
 | Firefox Browser Agent not responding | `r3v_code browser setup`, then `r3v_code browser status`.                               |
 | Desktop automation unavailable       | Check accessibility permissions for your OS (details below).                              |
 | OpenAI login times out               | Free up localhost port `1455`, then retry `/login`.                                       |
-| Anything else                        | `r3v_code doctor`, then [open an issue](https://github.com/dragonked2/r3v_code/issues). |
+| Anything else                        | `r3v_code doctor`, then [open an issue](https://github.com/R3vll/R3v-code/issues). |
 
 <details>
 <summary><b><code>r3v_code</code> command not found</b></summary>
@@ -1088,7 +1088,7 @@ Port `1455` on localhost may already be in use. Check for another process listen
 
 </details>
 
-Still stuck? Run `r3v_code doctor` and [open an issue](https://github.com/dragonked2/r3v_code/issues) with reproducible steps and relevant logs.
+Still stuck? Run `r3v_code doctor` and [open an issue](https://github.com/R3vll/R3v-code/issues) with reproducible steps and relevant logs.
 
 > [!WARNING]
 > Remove secrets and tokens from diagnostic output before sharing it.
@@ -1101,12 +1101,12 @@ Close active R3v-code sessions first. On Windows, a running `r3v_code.exe` canno
 
 ```bash
 # macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/uninstall.sh | bash
+curl -fsSL https://raw.githubusercontent.com/R3vll/R3v-code/main/scripts/uninstall.sh | bash
 ```
 
 ```powershell
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/uninstall.ps1 | iex
+irm https://raw.githubusercontent.com/R3vll/R3v-code/main/scripts/uninstall.ps1 | iex
 ```
 
 <details>
@@ -1119,15 +1119,15 @@ irm https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/uninstall
 
 ```bash
 # macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/uninstall.sh | bash -s -- --purge
+curl -fsSL https://raw.githubusercontent.com/R3vll/R3v-code/main/scripts/uninstall.sh | bash -s -- --purge
 
 # Equivalent environment-variable form
-curl -fsSL https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/uninstall.sh | R3V_CODE_PURGE=1 bash
+curl -fsSL https://raw.githubusercontent.com/R3vll/R3v-code/main/scripts/uninstall.sh | R3V_CODE_PURGE=1 bash
 ```
 
 ```powershell
 # Windows (PowerShell)
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/dragonked2/r3v_code/main/scripts/uninstall.ps1))) -Purge
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/R3vll/R3v-code/main/scripts/uninstall.ps1))) -Purge
 ```
 
 </details>
@@ -1324,7 +1324,7 @@ Run `r3v_code update`.
 
 <br>
 
-Open an issue or start a thread in [Discussions](https://github.com/dragonked2/r3v_code/discussions), or read the [Contributing](#contributing) section to send a pull request.
+Open an issue or start a thread in [Discussions](https://github.com/R3vll/R3v-code/discussions), or read the [Contributing](#contributing) section to send a pull request.
 
 </details>
 
@@ -1345,7 +1345,7 @@ Open an issue or start a thread in [Discussions](https://github.com/dragonked2/r
 | [Documentation index](docs)                                                                       | Guides and provider-specific setup |
 | [Configuration reference](docs/configuration.md)                                                  | Every config section and option    |
 | [Changelog](CHANGELOG.md)                                                                         | What changed in each release       |
-| [Releases](https://github.com/dragonked2/r3v_code/releases)                                      | Downloads and release notes        |
+| [Releases](https://github.com/R3vll/R3v-code/releases)                                      | Downloads and release notes        |
 | [Official website](https://github.com/R3vll/R3v-code)                                                   | Overview and news                  |
 | [Firefox Browser Agent](https://addons.mozilla.org/en-US/firefox/addon/r3v_code-browser-agent/) | Browser automation extension       |
 | [Contributing guide](CONTRIBUTING.md)                                                             | How to submit changes              |
@@ -1356,8 +1356,8 @@ Open an issue or start a thread in [Discussions](https://github.com/dragonked2/r
 
 | I need to…                         | Best place                                                                  |
 |------------------------------------|-----------------------------------------------------------------------------|
-| Ask a question or share an idea    | [GitHub Discussions](https://github.com/dragonked2/r3v_code/discussions)   |
-| Report a reproducible bug          | [GitHub Issues](https://github.com/dragonked2/r3v_code/issues)             |
+| Ask a question or share an idea    | [GitHub Discussions](https://github.com/R3vll/R3v-code/discussions)   |
+| Report a reproducible bug          | [GitHub Issues](https://github.com/R3vll/R3v-code/issues)             |
 | Check my setup                     | `r3v_code doctor`                                                          |
 | Report a security vulnerability    | Privately, per [`SECURITY.md`](SECURITY.md)                                 |
 
@@ -1370,7 +1370,7 @@ Report vulnerabilities **privately** using the instructions in [`SECURITY.md`](S
 Issues, reproducible bug reports, documentation updates, and pull requests are welcome. New here? Look for a small bug or a docs improvement to start.
 
 ```bash
-git clone https://github.com/dragonked2/r3v_code.git
+git clone https://github.com/R3vll/R3v-code.git
 cd r3v_code
 cargo build --release
 cargo test --lib
@@ -1412,7 +1412,7 @@ cannot pay for a frontier model. Thank you.
 | **Individual supporters** | One-off and recurring support for development time. | [Buy Me a Coffee](https://www.buymeacoffee.com/dragonked2). |
 
 Want to sponsor or partner with the project? Open a
-[discussion](https://github.com/dragonked2/r3v_code/discussions) or reach out
+[discussion](https://github.com/R3vll/R3v-code/discussions) or reach out
 through the [repository](https://github.com/R3vll/R3v-code). Providers and tooling
 companies whose service integrates with R3v-code are welcome to get in touch.
 
@@ -1427,7 +1427,7 @@ If R3v-code saves you time, the best ways to help are free:
 - 📣 **Share it** with a teammate or your community
 
 <p align="center">
-  <a href="https://github.com/dragonked2/r3v_code"><img src="https://img.shields.io/badge/Star_R3v-code_on_GitHub-FFD34D?style=for-the-badge&logo=github&logoColor=black&labelColor=1a1a2e" alt="Star R3v-code on GitHub"></a>
+  <a href="https://github.com/R3vll/R3v-code"><img src="https://img.shields.io/badge/Star_R3v-code_on_GitHub-FFD34D?style=for-the-badge&logo=github&logoColor=black&labelColor=1a1a2e" alt="Star R3v-code on GitHub"></a>
   <a href="https://addons.mozilla.org/en-US/firefox/addon/r3v_code-browser-agent/"><img src="https://img.shields.io/badge/Get_the_Firefox_Browser_Agent-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white&labelColor=1a1a2e" alt="Get the R3v-code Firefox Browser Agent"></a>
   <a href="https://www.buymeacoffee.com/dragonked2"><img src="https://img.shields.io/badge/Support_the_Project-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black&labelColor=1a1a2e" alt="Support the project on Buy Me a Coffee"></a>
 </p>
@@ -1435,22 +1435,22 @@ If R3v-code saves you time, the best ways to help are free:
 ### Spread the word
 
 <p align="center">
-  <a href="https://twitter.com/intent/tweet?text=R3v-code%3A%20a%20free%2C%20open-source%20AI%20coding%20agent%20for%20the%20terminal%20%28Rust%2C%20no%20API%20key%20needed%29&url=https%3A%2F%2Fgithub.com%2Fdragonked2%2Fr3v_code"><img src="https://img.shields.io/badge/Share_on-X-000000?style=flat-square&logo=x&logoColor=white" alt="Share R3v-code on X"></a>
-  <a href="https://www.reddit.com/submit?url=https%3A%2F%2Fgithub.com%2Fdragonked2%2Fr3v_code&title=R3v-code%3A%20free%20open-source%20AI%20coding%20agent%20for%20the%20terminal"><img src="https://img.shields.io/badge/Share_on-Reddit-FF4500?style=flat-square&logo=reddit&logoColor=white" alt="Share R3v-code on Reddit"></a>
-  <a href="https://news.ycombinator.com/submitlink?u=https%3A%2F%2Fgithub.com%2Fdragonked2%2Fr3v_code&t=R3v-code%3A%20Free%20open-source%20AI%20coding%20agent%20in%20Rust"><img src="https://img.shields.io/badge/Share_on-Hacker_News-FF6600?style=flat-square&logo=ycombinator&logoColor=white" alt="Share R3v-code on Hacker News"></a>
-  <a href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fgithub.com%2Fdragonked2%2Fr3v_code"><img src="https://img.shields.io/badge/Share_on-LinkedIn-0A66C2?style=flat-square&logo=linkedin&logoColor=white" alt="Share R3v-code on LinkedIn"></a>
+  <a href="https://twitter.com/intent/tweet?text=R3v-code%3A%20a%20free%2C%20open-source%20AI%20coding%20agent%20for%20the%20terminal%20%28Rust%2C%20no%20API%20key%20needed%29&url=https%3A%2F%2Fgithub.com%2FR3vll%2FR3v-code"><img src="https://img.shields.io/badge/Share_on-X-000000?style=flat-square&logo=x&logoColor=white" alt="Share R3v-code on X"></a>
+  <a href="https://www.reddit.com/submit?url=https%3A%2F%2Fgithub.com%2FR3vll%2FR3v-code&title=R3v-code%3A%20free%20open-source%20AI%20coding%20agent%20for%20the%20terminal"><img src="https://img.shields.io/badge/Share_on-Reddit-FF4500?style=flat-square&logo=reddit&logoColor=white" alt="Share R3v-code on Reddit"></a>
+  <a href="https://news.ycombinator.com/submitlink?u=https%3A%2F%2Fgithub.com%2FR3vll%2FR3v-code&t=R3v-code%3A%20Free%20open-source%20AI%20coding%20agent%20in%20Rust"><img src="https://img.shields.io/badge/Share_on-Hacker_News-FF6600?style=flat-square&logo=ycombinator&logoColor=white" alt="Share R3v-code on Hacker News"></a>
+  <a href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fgithub.com%2FR3vll%2FR3v-code"><img src="https://img.shields.io/badge/Share_on-LinkedIn-0A66C2?style=flat-square&logo=linkedin&logoColor=white" alt="Share R3v-code on LinkedIn"></a>
 </p>
 
 ### Star history
 
-<a href="https://star-history.com/#dragonked2/r3v_code&Date">
-  <img src="https://api.star-history.com/svg?repos=dragonked2/r3v_code&type=Date" alt="R3v-code GitHub star history chart" width="640">
+<a href="https://star-history.com/#R3vll/R3v-code&Date">
+  <img src="https://api.star-history.com/svg?repos=R3vll/R3v-code&type=Date" alt="R3v-code GitHub star history chart" width="640">
 </a>
 
 <br>
 
 <p align="center">
-  Built with Rust by <a href="https://github.com/dragonked2">Ali Essam</a> · MIT licensed · Open source
+  Built with Rust · MIT licensed · Open source
 </p>
 
 <p align="center"><a href="#readme-top">↑ Back to top</a></p>
