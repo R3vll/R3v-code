@@ -786,7 +786,7 @@ fn route_matches_activation(route: &ModelRoute, activation: &AuthActivationResul
             // identity even though the runtime reuses OpenRouter transport code.
             return matches!(
                 api_method,
-                crate::provider::ModelRouteApiMethod::R3v_codeSubscription
+                crate::provider::ModelRouteApiMethod::R3vCodeSubscription
             );
         }
         "azure-openai" => {
@@ -1145,7 +1145,7 @@ fn direct_provider_activation(provider_id: &str) -> Option<ProviderActivation> {
         "openai" => (RuntimeProviderId::OpenAi, ActiveProvider::OpenAI),
         "openai-api" => (RuntimeProviderId::OpenAiApiKey, ActiveProvider::OpenAI),
         "openrouter" => (RuntimeProviderId::OpenRouter, ActiveProvider::OpenRouter),
-        "r3v_code" => (RuntimeProviderId::R3v_code, ActiveProvider::OpenRouter),
+        "r3v_code" => (RuntimeProviderId::R3vCode, ActiveProvider::OpenRouter),
         "bedrock" => (RuntimeProviderId::Bedrock, ActiveProvider::Bedrock),
         "muse" => (RuntimeProviderId::Muse, ActiveProvider::Muse),
         "cursor" => (RuntimeProviderId::Cursor, ActiveProvider::Cursor),
@@ -1486,7 +1486,7 @@ mod tests {
         let mut covered = Vec::new();
         for provider in crate::provider_catalog::login_providers() {
             let Some((normalized, runtime, active, switch_prefix)) = (match provider.target {
-                crate::provider_catalog::LoginProviderTarget::R3v_code => {
+                crate::provider_catalog::LoginProviderTarget::R3vCode => {
                     Some(("r3v_code", "r3v_code", "openrouter", ""))
                 }
                 crate::provider_catalog::LoginProviderTarget::Claude => {

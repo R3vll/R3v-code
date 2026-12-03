@@ -217,7 +217,7 @@ mod tests {
             readiness: crate::r3v_code_base::auth::AuthReadinessLevel::RequestValid,
             method_detail: "OAuth".to_string(),
             account_summary: None,
-            credential_source: AuthCredentialSource::R3v_codeManagedFile,
+            credential_source: AuthCredentialSource::R3vCodeManagedFile,
             credential_source_detail: "~/.r3v_code/auth.json".to_string(),
             expiry_confidence: AuthExpiryConfidence::Exact,
             refresh_support: AuthRefreshSupport::Automatic,

@@ -118,7 +118,7 @@ impl App {
             } else {
                 ""
             };
-            let tier_suffix = if model.min_tier == crate::subscription_catalog::R3v_codeTier::Plus
+            let tier_suffix = if model.min_tier == crate::subscription_catalog::R3vCodeTier::Plus
             {
                 String::new()
             } else {
@@ -136,7 +136,7 @@ impl App {
         }
 
         message.push_str("\nTiers\n\n");
-        for tier in crate::subscription_catalog::R3v_codeTier::ALL
+        for tier in crate::subscription_catalog::R3vCodeTier::ALL
             .iter()
             .copied()
         {
@@ -319,7 +319,7 @@ impl App {
     ) {
         use crate::r3v_code_tui::provider_catalog::LoginProviderTarget;
 
-        if matches!(provider.target, LoginProviderTarget::R3v_code) {
+        if matches!(provider.target, LoginProviderTarget::R3vCode) {
             self.start_r3v_code_account_logout();
             return;
         }
@@ -557,7 +557,7 @@ impl App {
                     }
                 }
             }
-            crate::provider_catalog::LoginProviderTarget::R3v_code => self.start_r3v_code_login(),
+            crate::provider_catalog::LoginProviderTarget::R3vCode => self.start_r3v_code_login(),
             crate::provider_catalog::LoginProviderTarget::Claude => self.start_claude_login(),
             crate::provider_catalog::LoginProviderTarget::ClaudeApiKey => {
                 self.start_anthropic_api_key_login()
@@ -688,7 +688,7 @@ impl App {
             let device = match crate::subscription_api::request_device_authorization(
                 &client,
                 &api_base,
-                Some(crate::subscription_catalog::R3v_codeTier::Pro),
+                Some(crate::subscription_catalog::R3vCodeTier::Pro),
             )
             .await
             {

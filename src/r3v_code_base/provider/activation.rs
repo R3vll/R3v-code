@@ -8,7 +8,7 @@ use anyhow::Result;
 /// transport, but its runtime identity is still Azure OpenAI.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RuntimeProviderId {
-    R3v_code,
+    R3vCode,
     Claude,
     ClaudeApiKey,
     /// Anthropic-compatible gateway (e.g. AgentRouter). Routes through the
@@ -33,7 +33,7 @@ pub enum RuntimeProviderId {
 impl RuntimeProviderId {
     pub const fn key(self) -> &'static str {
         match self {
-            Self::R3v_code => "r3v_code",
+            Self::R3vCode => "r3v_code",
             Self::Claude => "claude",
             Self::ClaudeApiKey => "claude-api",
             Self::AgentRouterAnthropic => "agentrouter-anthropic",
@@ -54,7 +54,7 @@ impl RuntimeProviderId {
 
     pub const fn label(self) -> &'static str {
         match self {
-            Self::R3v_code => "R3v_code Subscription",
+            Self::R3vCode => "R3v_code Subscription",
             Self::Claude => "Anthropic/Claude",
             Self::ClaudeApiKey => "Anthropic API",
             Self::AgentRouterAnthropic => "AgentRouter (Anthropic)",
@@ -162,14 +162,14 @@ impl ProviderActivation {
     }
 
     pub fn r3v_code_subscription(model: impl Into<String>) -> Self {
-        Self::initial(RuntimeProviderId::R3v_code, ActiveProvider::OpenRouter)
+        Self::initial(RuntimeProviderId::R3vCode, ActiveProvider::OpenRouter)
             .with_model_hint("R3V_CODE_OPENROUTER_MODEL", model)
     }
 
     pub fn apply_env(&self) -> Result<()> {
         crate::r3v_code_core::env::set_var("R3V_CODE_RUNTIME_PROVIDER", self.runtime_id.key());
         match self.runtime_id {
-            RuntimeProviderId::R3v_code => crate::r3v_code_core::env::set_var(
+            RuntimeProviderId::R3vCode => crate::r3v_code_core::env::set_var(
                 "R3V_CODE_OPENROUTER_TRANSPORT_STATE",
                 "r3v_code-subscription",
             ),

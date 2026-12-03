@@ -594,7 +594,7 @@ pub fn imported_session_id_for_target(
     target: &crate::r3v_code_session_types::ResumeTarget,
 ) -> Option<String> {
     match target {
-        crate::r3v_code_session_types::ResumeTarget::R3v_codeSession { session_id } => {
+        crate::r3v_code_session_types::ResumeTarget::R3vCodeSession { session_id } => {
             Some(session_id.clone())
         }
         crate::r3v_code_session_types::ResumeTarget::ClaudeCodeSession { session_id, .. } => {
@@ -624,8 +624,8 @@ pub fn resolve_resume_target_to_r3v_code(
     let cache_hit;
     let source_label;
     let session_id = match target {
-        ResumeTarget::R3v_codeSession { session_id } => {
-            return Ok(ResumeTarget::R3v_codeSession {
+        ResumeTarget::R3vCodeSession { session_id } => {
+            return Ok(ResumeTarget::R3vCodeSession {
                 session_id: session_id.clone(),
             });
         }
@@ -693,7 +693,7 @@ pub fn resolve_resume_target_to_r3v_code(
         prepare_start.elapsed().as_millis()
     ));
 
-    Ok(ResumeTarget::R3v_codeSession { session_id })
+    Ok(ResumeTarget::R3vCodeSession { session_id })
 }
 
 pub fn import_external_resume_id(resume_id: &str) -> Result<Option<String>> {
@@ -961,7 +961,7 @@ fn take_over_live_claude_session_with_timeout(
         live.pid
     ));
     crate::session_list_cache::invalidate();
-    Ok(ResumeTarget::R3v_codeSession {
+    Ok(ResumeTarget::R3vCodeSession {
         session_id: takeover_id,
     })
 }
