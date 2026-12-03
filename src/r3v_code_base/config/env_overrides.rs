@@ -451,10 +451,7 @@ impl Config {
         }
         hook_env_override(&mut self.hooks.turn_start, "R3V_CODE_HOOK_TURN_START");
         hook_env_override(&mut self.hooks.turn_end, "R3V_CODE_HOOK_TURN_END");
-        hook_env_override(
-            &mut self.hooks.session_start,
-            "R3V_CODE_HOOK_SESSION_START",
-        );
+        hook_env_override(&mut self.hooks.session_start, "R3V_CODE_HOOK_SESSION_START");
         hook_env_override(&mut self.hooks.session_end, "R3V_CODE_HOOK_SESSION_END");
         hook_env_override(&mut self.hooks.pre_tool, "R3V_CODE_HOOK_PRE_TOOL");
         hook_env_override(&mut self.hooks.post_tool, "R3V_CODE_HOOK_POST_TOOL");

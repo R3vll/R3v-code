@@ -380,9 +380,8 @@ impl AuthLifecycleDriver {
         &self,
         spec: &AuthLifecycleSpec,
     ) -> anyhow::Result<AuthLifecycleResult> {
-        let resolved = crate::r3v_code_base::provider_catalog::resolve_openai_compatible_profile(
-            spec.profile,
-        );
+        let resolved =
+            crate::r3v_code_base::provider_catalog::resolve_openai_compatible_profile(spec.profile);
         ensure!(
             resolved.id == spec.provider_id,
             "spec provider id {} did not match profile {}",
@@ -977,12 +976,11 @@ mod tests {
         // Native-routed profiles (Anthropic/OpenAI API-key) deliberately use a
         // native runtime route, not the generic `openai-compatible:<id>` one, so
         // exclude them from this generic switch/reauth contract.
-        let profiles: Vec<_> =
-            crate::r3v_code_base::provider_catalog::openai_compatible_profiles()
-                .iter()
-                .copied()
-                .filter(|profile| !is_native_routed_compat_profile(profile))
-                .collect();
+        let profiles: Vec<_> = crate::r3v_code_base::provider_catalog::openai_compatible_profiles()
+            .iter()
+            .copied()
+            .filter(|profile| !is_native_routed_compat_profile(profile))
+            .collect();
         assert!(
             profiles.len() >= 2,
             "switch/reauth matrix needs at least two OpenAI-compatible providers"
@@ -1928,9 +1926,8 @@ mod tests {
     fn fresh_start_sandbox_is_unconfigured_then_tui_key_lifecycle_configures_provider() {
         let driver = AuthLifecycleDriver::new().expect("driver");
         let spec = AuthLifecycleSpec::cerebras_fixture(AuthLifecycleAuthPath::TuiPasteApiKey);
-        let resolved = crate::r3v_code_base::provider_catalog::resolve_openai_compatible_profile(
-            spec.profile,
-        );
+        let resolved =
+            crate::r3v_code_base::provider_catalog::resolve_openai_compatible_profile(spec.profile);
         let env_file = driver.sandbox.env_file_path(&resolved.env_file);
         let provider =
             crate::r3v_code_base::provider_catalog::resolve_login_provider(spec.provider_id)

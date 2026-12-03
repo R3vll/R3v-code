@@ -507,8 +507,7 @@ pub(crate) async fn execute_account_command_remote(
                 .any(|account| account.label == label);
             match (has_anthropic, has_openai) {
                 (true, false) => {
-                    if let Err(e) = crate::r3v_code_base::auth::claude::set_active_account(&label)
-                    {
+                    if let Err(e) = crate::r3v_code_base::auth::claude::set_active_account(&label) {
                         app.push_display_message(DisplayMessage::error(format!(
                             "Failed to switch account: {}",
                             e

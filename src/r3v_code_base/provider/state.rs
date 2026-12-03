@@ -1,7 +1,7 @@
 use super::MultiProvider;
 use super::selection::{ActiveProvider, ConfigProviderSelection, ProviderAvailability};
-use crate::r3v_code_base::auth::AuthStatus;
 use crate::config::Config;
+use crate::r3v_code_base::auth::AuthStatus;
 
 /// Canonical aggregate view of provider-related state.
 ///

@@ -770,8 +770,7 @@ mod tests {
 
     #[test]
     fn collect_missing_dir_is_empty() {
-        let locs =
-            collect_r3v_code_session_locations(Path::new("/nonexistent/r3v_code/sessions"));
+        let locs = collect_r3v_code_session_locations(Path::new("/nonexistent/r3v_code/sessions"));
         assert!(locs.is_empty());
     }
 }

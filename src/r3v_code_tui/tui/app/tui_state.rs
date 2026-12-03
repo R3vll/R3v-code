@@ -443,26 +443,24 @@ impl App {
         };
 
         match route.provider {
-            WidgetProviderKind::Copilot => {
-                Some(crate::r3v_code_tui::tui::info_widget::UsageInfo {
-                    provider: crate::r3v_code_tui::tui::info_widget::UsageProvider::Copilot,
-                    primary_limit_label: None,
-                    five_hour: 0.0,
-                    five_hour_resets_at: None,
-                    secondary_limit_label: None,
-                    seven_day: 0.0,
-                    seven_day_resets_at: None,
-                    spark: None,
-                    spark_resets_at: None,
-                    total_cost: 0.0,
-                    input_tokens: display_input_tokens,
-                    output_tokens: display_output_tokens,
-                    cache_read_tokens: None,
-                    cache_write_tokens: None,
-                    output_tps,
-                    available: display_input_tokens > 0 || display_output_tokens > 0,
-                })
-            }
+            WidgetProviderKind::Copilot => Some(crate::r3v_code_tui::tui::info_widget::UsageInfo {
+                provider: crate::r3v_code_tui::tui::info_widget::UsageProvider::Copilot,
+                primary_limit_label: None,
+                five_hour: 0.0,
+                five_hour_resets_at: None,
+                secondary_limit_label: None,
+                seven_day: 0.0,
+                seven_day_resets_at: None,
+                spark: None,
+                spark_resets_at: None,
+                total_cost: 0.0,
+                input_tokens: display_input_tokens,
+                output_tokens: display_output_tokens,
+                cache_read_tokens: None,
+                cache_write_tokens: None,
+                output_tps,
+                available: display_input_tokens > 0 || display_output_tokens > 0,
+            }),
             WidgetProviderKind::Anthropic => {
                 match auth_method {
                     crate::r3v_code_tui::tui::info_widget::AuthMethod::AnthropicApiKey => {

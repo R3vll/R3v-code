@@ -930,11 +930,8 @@ fn copied_channel_keeps_the_matching_desktop_host() {
     std::fs::create_dir_all(&channel).unwrap();
     std::fs::write(version.join("R3v_code.Desktop.exe"), b"new host").unwrap();
     std::fs::write(channel.join("R3v_code.Desktop.exe"), b"old host").unwrap();
-    super::sync_desktop_host(
-        &version.join("r3v_code.exe"),
-        &channel.join("r3v_code.exe"),
-    )
-    .expect("copy companion host");
+    super::sync_desktop_host(&version.join("r3v_code.exe"), &channel.join("r3v_code.exe"))
+        .expect("copy companion host");
     assert_eq!(
         std::fs::read(channel.join("R3v_code.Desktop.exe")).unwrap(),
         b"new host"

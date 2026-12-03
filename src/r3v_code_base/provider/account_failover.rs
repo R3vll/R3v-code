@@ -85,8 +85,7 @@ pub(super) fn same_provider_account_candidates(provider: ActiveProvider) -> Vec<
 
     match provider {
         ActiveProvider::Claude => {
-            for account in crate::r3v_code_base::auth::claude::list_accounts().unwrap_or_default()
-            {
+            for account in crate::r3v_code_base::auth::claude::list_accounts().unwrap_or_default() {
                 push_unique(account.label);
             }
         }

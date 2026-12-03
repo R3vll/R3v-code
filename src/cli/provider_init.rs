@@ -2,6 +2,8 @@ use anyhow::Result;
 use std::io::{self, Write};
 use std::sync::Arc;
 
+use crate::provider;
+use crate::provider::Provider;
 use crate::r3v_code_base::auth;
 use crate::r3v_code_base::provider_catalog::{
     LoginProviderDescriptor, LoginProviderTarget, OpenAiCompatibleProfile,
@@ -9,8 +11,6 @@ use crate::r3v_code_base::provider_catalog::{
     is_safe_env_file_name, is_safe_env_key_name, resolve_login_selection,
     resolve_openai_compatible_profile,
 };
-use crate::provider;
-use crate::provider::Provider;
 use crate::tool;
 
 use super::login::run_login_provider;
@@ -1726,8 +1726,7 @@ async fn init_provider_with_options(
                 force_apply_openai_compatible_profile_env(Some(profile));
             }
             let mut runtime_model_hint = None;
-            let display_name = if let Ok(named) = std::env::var("R3V_CODE_NAMED_PROVIDER_PROFILE")
-            {
+            let display_name = if let Ok(named) = std::env::var("R3V_CODE_NAMED_PROVIDER_PROFILE") {
                 if let Some(profile) = crate::config::config().providers.get(&named) {
                     runtime_model_hint = profile.default_model.clone();
                 }

@@ -880,13 +880,7 @@ fn build_from_source_with_progress(mut on_phase: impl FnMut(SourceBuildPhase)) -
         let clone_url = format!("https://github.com/{}.git", GITHUB_REPO);
         let output = crate::r3v_code_base::platform::helper_command("git")
             .args([
-                "clone",
-                "--depth",
-                "1",
-                "--branch",
-                "main",
-                &clone_url,
-                "r3v_code",
+                "clone", "--depth", "1", "--branch", "main", &clone_url, "r3v_code",
             ])
             .current_dir(&build_dir)
             .output()

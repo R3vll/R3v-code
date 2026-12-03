@@ -156,8 +156,7 @@ mod tests {
 
     #[test]
     fn cache_returns_the_value_while_the_file_is_unchanged() {
-        let dir =
-            std::env::temp_dir().join(format!("r3v_code-token-cache-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("r3v_code-token-cache-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("tokens.json");
         std::fs::write(&path, b"{\"v\":1}").unwrap();

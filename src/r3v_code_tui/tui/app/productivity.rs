@@ -6,9 +6,7 @@
 //! [`BusEvent::ProductivityReportReady`].
 
 use super::*;
-use crate::r3v_code_tui::bus::{
-    Bus, BusEvent, ProductivityReportPayload, ProductivityReportReady,
-};
+use crate::r3v_code_tui::bus::{Bus, BusEvent, ProductivityReportPayload, ProductivityReportReady};
 use std::io::Write;
 use std::path::Path;
 

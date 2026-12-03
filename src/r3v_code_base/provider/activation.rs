@@ -198,10 +198,7 @@ impl ProviderActivation {
         match self.selection {
             RuntimeSelection::Initial(active_provider) => {
                 active_key_for_log = provider_key(active_provider);
-                crate::r3v_code_core::env::set_var(
-                    "R3V_CODE_ACTIVE_PROVIDER",
-                    active_key_for_log,
-                );
+                crate::r3v_code_core::env::set_var("R3V_CODE_ACTIVE_PROVIDER", active_key_for_log);
                 crate::r3v_code_core::env::set_var("R3V_CODE_INITIAL_PROVIDER_EXPLICIT", "1");
             }
             RuntimeSelection::Unlocked { active_hint } => {

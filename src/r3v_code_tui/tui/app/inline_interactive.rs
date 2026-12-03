@@ -4273,10 +4273,7 @@ mod tests {
     #[test]
     fn model_picker_current_route_allows_provider_aliases() {
         assert!(
-            crate::r3v_code_provider_core::model_route_provider_labels_match(
-                "Anthropic",
-                "Claude"
-            )
+            crate::r3v_code_provider_core::model_route_provider_labels_match("Anthropic", "Claude")
         );
         assert!(
             crate::r3v_code_provider_core::model_route_provider_labels_match("auto", "OpenRouter")

@@ -145,9 +145,8 @@ pub(super) fn subscribe_pitch_markdown() -> String {
             model_names.join(", ")
         ));
     }
-    message.push_str(
-        "  - No key management: sign in once in the browser, r3v_code routes the rest\n",
-    );
+    message
+        .push_str("  - No key management: sign in once in the browser, r3v_code routes the rest\n");
     message.push_str("  - Automatic failover routing when a provider has a bad day\n");
     message.push_str("  - Funds r3v_code development - r3v_code is open source\n");
 

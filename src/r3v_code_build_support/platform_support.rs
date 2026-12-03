@@ -205,10 +205,7 @@ mod tests {
         assert!(!temp.exists());
         assert!(
             !dir.path()
-                .join(format!(
-                    ".r3v_code-launcher-old-{}.exe",
-                    std::process::id()
-                ))
+                .join(format!(".r3v_code-launcher-old-{}.exe", std::process::id()))
                 .exists()
         );
     }

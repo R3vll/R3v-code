@@ -221,9 +221,7 @@ impl AnthropicProvider {
         // exactly like the runtime's own prefetch.
         crate::r3v_code_base::provider::persist_anthropic_model_catalog(&catalog);
         if !catalog.context_limits.is_empty() {
-            crate::r3v_code_base::provider::populate_context_limits(
-                catalog.context_limits.clone(),
-            );
+            crate::r3v_code_base::provider::populate_context_limits(catalog.context_limits.clone());
         }
         if !catalog.available_models.is_empty() {
             crate::r3v_code_base::provider::populate_anthropic_models(
@@ -474,9 +472,7 @@ impl AnthropicProvider {
         // `display.show_thinking` is a request to *see* the model's reasoning.
         // Anthropic only streams thinking summaries when a thinking request is
         // present, so opting into the display must also opt into generating it.
-        let show_thinking = crate::r3v_code_base::config::config()
-            .display
-            .show_thinking;
+        let show_thinking = crate::r3v_code_base::config::config().display.show_thinking;
         self.build_reasoning_request_parts_inner(model, is_oauth, show_thinking)
     }
 

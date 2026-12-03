@@ -3,6 +3,7 @@
 //! This module handles discovering, parsing, and converting Claude Code sessions
 //! so they can be resumed within r3v_code.
 
+use crate::message::{ContentBlock, Role};
 pub use crate::r3v_code_import_core::repo_ranking;
 use crate::r3v_code_import_core::{
     ClaudeCodeContent, ClaudeCodeContentBlock, ClaudeCodeEntry, ClaudeCodeSessionInfo,
@@ -19,7 +20,6 @@ pub use crate::r3v_code_import_core::{
     imported_claude_code_session_id, imported_codex_session_id, imported_cursor_session_id,
     imported_opencode_session_id, imported_pi_session_id, is_cursor_subagent_transcript,
 };
-use crate::message::{ContentBlock, Role};
 use crate::session::{Session, SessionStatus, StoredMessage};
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};

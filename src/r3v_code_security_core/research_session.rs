@@ -367,9 +367,7 @@ impl ResearchSession {
 
     /// Where this session's checkpoint lives inside a workspace root.
     pub fn checkpoint_path(root: &Path) -> PathBuf {
-        root.join(".r3v_code")
-            .join("research")
-            .join("session.json")
+        root.join(".r3v_code").join("research").join("session.json")
     }
 
     /// Where the human-readable findings ledger is exported.

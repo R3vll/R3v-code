@@ -287,8 +287,8 @@ pub fn register_external_provider_runtimes() {
     // runtime, direct OpenAI-compatible profiles, named config profiles)
     // through one concrete type, so it registers a parameterized factory.
     crate::provider::external::register_openrouter_factory(|spec| {
-        use crate::r3v_code_provider_openrouter_runtime::OpenRouterProvider;
         use crate::provider::external::OpenRouterRuntimeSpec;
+        use crate::r3v_code_provider_openrouter_runtime::OpenRouterProvider;
         let provider: std::sync::Arc<dyn crate::provider::Provider> = match spec {
             OpenRouterRuntimeSpec::Default => std::sync::Arc::new(OpenRouterProvider::new()?),
             OpenRouterRuntimeSpec::OpenRouterApiKey => {

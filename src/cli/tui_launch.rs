@@ -66,10 +66,7 @@ pub async fn run_tui_client(
         crate::r3v_code_base::process_title::set_client_generic_title(
             super::selfdev::client_selfdev_requested(),
         );
-        let _ = crossterm::execute!(
-            std::io::stdout(),
-            crossterm::terminal::SetTitle("r3v_code")
-        );
+        let _ = crossterm::execute!(std::io::stdout(), crossterm::terminal::SetTitle("r3v_code"));
     }
     startup_profile::mark("terminal_title");
 

@@ -115,8 +115,8 @@ fn windows_path_model_id_is_verbatim_json() {
 // malformed chunks tolerated. Exercised through the public stream parser.
 #[test]
 fn llamacpp_sse_streaming_shape_yields_text_then_done() {
-    use r3v_code::r3v_code_provider_openrouter::stream::OpenRouterStream;
     use futures::StreamExt;
+    use r3v_code::r3v_code_provider_openrouter::stream::OpenRouterStream;
 
     let payload = concat!(
         "data: {\"choices\":[{\"delta\":{\"content\":\"Hello\"}}]}\n\n",
