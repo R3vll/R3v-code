@@ -1,16 +1,16 @@
 @import "tailwindcss";
 
 /* ============================================================
-   R3v-code Design System — Graphite and gold
+   R3v-code Design System — Graphite and cyan
    ============================================================ */
 :root {
   color-scheme: dark;
 
   /* -- Brand Palette -- */
-  --ac-gold:            #F5C451;
-  --ac-gold-bright:     #FFD666;
-  --ac-gold-soft:       rgba(245, 196, 81, 0.16);
-  --ac-gold-text:       #1E1605;
+  --ac-gold:            #4CD7F6;
+  --ac-gold-bright:     #8FE9FF;
+  --ac-gold-soft:       rgba(76, 215, 246, 0.16);
+  --ac-gold-text:       #062A33;
 
   /* -- Backgrounds (dark graphite) -- */
   --ac-bg-window:       #16191F;
@@ -29,7 +29,7 @@
   /* -- Borders & Glows -- */
   --ac-border:          rgba(255, 255, 255, 0.10);
   --ac-border-subtle:   rgba(255, 255, 255, 0.06);
-  --ac-border-glow:     rgba(245, 196, 81, 0.34);
+  --ac-border-glow:     rgba(76, 215, 246, 0.34);
   --ac-surface-sheen:   none;
   --ac-composer-glow:   0 8px 22px rgba(8, 12, 24, 0.27);
 
@@ -58,9 +58,9 @@ html.light,
 body.light {
   color-scheme: light;
 
-  --ac-gold:            #845505;
-  --ac-gold-bright:     #9E6809;
-  --ac-gold-soft:       rgba(200, 138, 18, 0.14);
+  --ac-gold:            #0A6987;
+  --ac-gold-bright:     #0E7FA8;
+  --ac-gold-soft:       rgba(10, 105, 135, 0.14);
   --ac-gold-text:       #FFFFFF;
 
   --ac-bg-window:       #F1F2F6;
@@ -77,7 +77,7 @@ body.light {
 
   --ac-border:          rgba(15, 23, 42, 0.10);
   --ac-border-subtle:   rgba(15, 23, 42, 0.06);
-  --ac-border-glow:     rgba(200, 138, 18, 0.36);
+  --ac-border-glow:     rgba(10, 105, 135, 0.36);
   --ac-surface-sheen:   none;
   --ac-composer-glow:   0 6px 18px rgba(15, 23, 42, 0.09);
 
@@ -161,7 +161,7 @@ body.light {
   box-shadow: var(--ac-surface-sheen);
 }
 
-/* Gold focus glow ring */
+/* Cyan focus glow ring */
 .gold-focus:focus,
 .gold-focus:focus-within {
   outline: none;
@@ -187,7 +187,7 @@ body.light {
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin { animation: spin 0.8s linear infinite; }
 
-/* Code block gold copy button pulse */
+/* Code block cyan copy button pulse */
 @keyframes copyPulse {
   0%   { opacity: 1; }
   50%  { opacity: 0.35; }

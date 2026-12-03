@@ -155,7 +155,7 @@ export function QuickOpenModal({ isOpen, workingDir, onClose, onOpenFile }: Quic
                   className={cn(
                     'flex w-full text-start items-center justify-between px-3 py-2 rounded-xl text-xs font-mono cursor-pointer transition-all',
                     isSelected
-                      ? 'bg-[var(--ac-gold-soft)] text-[var(--ac-gold)] font-bold border border-[rgba(241,200,106,0.3)] shadow-sm'
+                      ? 'bg-[var(--ac-gold-soft)] text-[var(--ac-gold)] font-bold border border-[rgba(76,215,246,0.3)] shadow-sm'
                       : 'text-[var(--ac-text-muted)] hover:bg-white/5 hover:text-[var(--ac-text)] border border-transparent'
                   )}
                 >

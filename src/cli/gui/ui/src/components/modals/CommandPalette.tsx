@@ -115,7 +115,7 @@ export function CommandPalette({ onClose, onNewChat, onExecuteCommand, onQuickOp
         descAr: 'تشغيل مهمة برمجية ذاتية ومستمرة حتى اكتمال الهدف تماماً',
         slash: '/goal',
         category: 'Slash Commands',
-        icon: <Target size={15} className="text-[#FFD34D]" />,
+        icon: <Target size={15} className="text-[#8FE9FF]" />,
         requiresArg: true,
         action: (arg?: string) => {
           if (arg && arg.trim()) {
@@ -154,7 +154,7 @@ export function CommandPalette({ onClose, onNewChat, onExecuteCommand, onQuickOp
         descAr: 'نسخ سجل المحادثة الحالية بصيغة Markdown',
         slash: '/copy',
         category: 'Slash Commands',
-        icon: <FileDown size={15} className="text-[#F1C86A]" />,
+        icon: <FileDown size={15} className="text-[#4CD7F6]" />,
         action: async () => {
           try {
             const md = await bridge.copySession();
@@ -201,7 +201,7 @@ export function CommandPalette({ onClose, onNewChat, onExecuteCommand, onQuickOp
         descAr: 'حفظ المحادثة الحالية كإشارة مرجعية',
         slash: '/save',
         category: 'Slash Commands',
-        icon: <Bookmark size={15} className="text-[#F1C86A]" />,
+        icon: <Bookmark size={15} className="text-[#4CD7F6]" />,
         action: (arg?: string) => {
           const sessionId = bridge.getActiveSessionId();
           const title = arg || window.prompt(isAr ? 'أدخل اسم الإشارة المرجعية:' : 'Enter bookmark label:');
@@ -251,7 +251,7 @@ export function CommandPalette({ onClose, onNewChat, onExecuteCommand, onQuickOp
         descAr: 'تبديل نموذج الذكاء الاصطناعي النشط',
         slash: '/model',
         category: 'Slash Commands',
-        icon: <Cpu size={15} className="text-[#F1C86A]" />,
+        icon: <Cpu size={15} className="text-[#4CD7F6]" />,
         action: (arg?: string) => {
           if (arg && arg.trim()) {
             void bridge.switchModel(arg.trim()).catch(error => onError(String(error)));
@@ -283,7 +283,7 @@ export function CommandPalette({ onClose, onNewChat, onExecuteCommand, onQuickOp
         descAr: 'إدارة مفاتيح API وتسجيل الدخول وتبديل الحسابات',
         slash: '/auth',
         category: 'Slash Commands',
-        icon: <Key size={15} className="text-[#FFD34D]" />,
+        icon: <Key size={15} className="text-[#8FE9FF]" />,
         action: () => {
           openSettingsSection('providers');
           onClose();
@@ -447,7 +447,7 @@ export function CommandPalette({ onClose, onNewChat, onExecuteCommand, onQuickOp
         descEn: 'Search workspace files and open directly in Code Editor',
         descAr: 'البحث عن ملف وفتحه مباشرة في المحرر',
         category: 'Navigation',
-        icon: <FolderTree size={15} className="text-[#F1C86A]" />,
+        icon: <FolderTree size={15} className="text-[#4CD7F6]" />,
         shortcut: 'Ctrl+P',
         action: () => {
           onClose();
@@ -475,7 +475,7 @@ export function CommandPalette({ onClose, onNewChat, onExecuteCommand, onQuickOp
         descAr: 'فحص تعديلات الكود وتجهيز والالتزام بتغييرات Git',
         slash: '/diff',
         category: 'Navigation',
-        icon: <GitCompare size={15} className="text-[#F1C86A]" />,
+        icon: <GitCompare size={15} className="text-[#4CD7F6]" />,
         action: () => {
           setActiveTab('diff');
           onClose();
@@ -558,7 +558,7 @@ export function CommandPalette({ onClose, onNewChat, onExecuteCommand, onQuickOp
         descAr: 'فتح الدرج الجانبي لقائمة المهام وخطة التنفيذ',
         slash: '/todos',
         category: 'Navigation',
-        icon: <Workflow size={15} className="text-[#F1C86A]" />,
+        icon: <Workflow size={15} className="text-[#4CD7F6]" />,
         action: () => {
           setWorkflowOpen(!workflowOpen);
           onClose();
@@ -745,14 +745,14 @@ export function CommandPalette({ onClose, onNewChat, onExecuteCommand, onQuickOp
         style={{
           background: 'var(--ac-bg-elevated)',
           border: '1px solid var(--ac-border)',
-          boxShadow: '0 24px 64px rgba(0,0,0,0.6), 0 0 40px rgba(241, 200, 106, 0.08)',
+          boxShadow: '0 24px 64px rgba(0,0,0,0.6), 0 0 40px rgba(76, 215, 246, 0.08)',
         }}
       >
         <div
           className="flex items-center gap-3 px-4 py-3.5"
           style={{ borderBottom: '1px solid var(--ac-border)', background: 'var(--ac-bg-surface)' }}
         >
-          <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-[var(--ac-gold-soft)] border border-[rgba(241,200,106,0.25)]">
+          <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-[var(--ac-gold-soft)] border border-[rgba(76,215,246,0.25)]">
             <Command size={15} style={{ color: 'var(--ac-gold)' }} />
           </div>
           <input
@@ -788,7 +788,7 @@ export function CommandPalette({ onClose, onNewChat, onExecuteCommand, onQuickOp
               className={cn(
                 'px-2.5 py-1 rounded-lg font-medium transition-all text-xs shrink-0 cursor-pointer',
                 activeCategory === cat
-                  ? 'bg-[var(--ac-gold-soft)] text-[var(--ac-gold)] border border-[rgba(241,200,106,0.3)] shadow-sm'
+                  ? 'bg-[var(--ac-gold-soft)] text-[var(--ac-gold)] border border-[rgba(76,215,246,0.3)] shadow-sm'
                   : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5 border border-transparent',
               )}
             >
@@ -825,7 +825,7 @@ export function CommandPalette({ onClose, onNewChat, onExecuteCommand, onQuickOp
                   className={cn(
                     'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-start transition-all cursor-pointer',
                     isSelected
-                      ? 'bg-[var(--ac-gold-soft)] border border-[rgba(241,200,106,0.25)] text-[var(--ac-text)]'
+                      ? 'bg-[var(--ac-gold-soft)] border border-[rgba(76,215,246,0.25)] text-[var(--ac-text)]'
                       : 'border border-transparent text-zinc-300 hover:bg-white/5',
                   )}
                 >
