@@ -1083,10 +1083,7 @@ pub(crate) async fn run_acp_command(
     crate::r3v_code_core::env::set_var("R3V_CODE_NON_INTERACTIVE", "1");
     let acp_config = crate::config::config().acp.clone();
     if !explicit_tool_profile {
-        crate::r3v_code_core::env::set_var(
-            "R3V_CODE_TOOL_PROFILE",
-            acp_config.tool_profile.trim(),
-        );
+        crate::r3v_code_core::env::set_var("R3V_CODE_TOOL_PROFILE", acp_config.tool_profile.trim());
         crate::config::invalidate_config_cache();
     }
     let profile = AcpProfile::parse(&acp_config.profile);
