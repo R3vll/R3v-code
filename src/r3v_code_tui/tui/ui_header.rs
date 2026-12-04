@@ -845,9 +845,9 @@ fn gradient_text_spans(text: &str) -> Vec<Span<'static>> {
 ///
 /// This deliberately reads the **full** ladder, not a text-only subset. The
 /// cyan block art *is* the logo, and the header has always drawn it on
-/// terminals wide enough to hold it (73 cells). Routing the header through a
+/// terminals wide enough to hold it (56 cells). Routing the header through a
 /// compact-only selector silently downgraded every wide terminal to the
-/// one-row `A L P H A C O D E` mark, so the art stopped appearing anywhere it
+/// one-row `R 3 V C O D E` mark, so the art stopped appearing anywhere it
 /// was meant to be seen.
 ///
 /// Returns an empty vec when even the narrowest tier cannot fit, so the caller
@@ -2728,21 +2728,23 @@ mod tests {
             "wide banner should be the block-letter wordmark: {wide_text}"
         );
 
-        // Just past the block art's 73 cells the next tier down is the compact
+        // Just past the block art's 56 cells the next tier down is the compact
         // art, which is still multi-row.
-        let medium = build_alpha_banner(70);
+        let medium = build_alpha_banner(59);
         assert_eq!(
             medium.len(),
             crate::r3v_code_brand::WORDMARK_COMPACT.len() + 1,
-            "a 66-cell header should fall to the compact art"
+            "a 55-cell header should fall to the compact art"
         );
 
         // A very narrow terminal falls back to the minimal wordmark rather
-        // than rendering nothing.
-        let narrow = build_alpha_banner(20);
+        // than rendering nothing. At width 16 the 4-column headroom leaves 12
+        // cells, exactly the minimal wordmark's width (the 13-cell monospace
+        // tier no longer fits).
+        let narrow = build_alpha_banner(16);
         assert!(
             !narrow.is_empty(),
-            "minimal banner should still fit at width 20"
+            "minimal banner should still fit at width 16"
         );
         let narrow_text = flatten(&narrow);
         assert!(

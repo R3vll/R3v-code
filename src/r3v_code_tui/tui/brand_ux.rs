@@ -793,11 +793,11 @@ impl StatusBar {
 /// thresholds below are the art widths from [`crate::r3v_code_brand::WORDMARK_LADDER`]
 /// (`wordmark_art` reserves a 4-column inset, so the *terminal* widths are these
 /// plus four):
-/// - 73 cols: full block-letter art ([`crate::r3v_code_brand::WORDMARK_BLOCK`])
-/// - 53 cols: condensed block letters ([`crate::r3v_code_brand::WORDMARK_COMPACT`])
-/// - 35 cols: narrow block letters ([`crate::r3v_code_brand::WORDMARK_NARROW`])
-/// - 17 cols: monospace spaced letters ([`crate::r3v_code_brand::WORDMARK_MONOSPACE`])
-/// - 13 cols: minimal wordmark ([`crate::r3v_code_brand::WORDMARK_MINIMAL`])
+/// - 56 cols: full block-letter art ([`crate::r3v_code_brand::WORDMARK_BLOCK`])
+/// - 42 cols: condensed block letters ([`crate::r3v_code_brand::WORDMARK_COMPACT`])
+/// - 27 cols: narrow block letters ([`crate::r3v_code_brand::WORDMARK_NARROW`])
+/// - 13 cols: monospace spaced letters ([`crate::r3v_code_brand::WORDMARK_MONOSPACE`])
+/// - 12 cols: minimal wordmark ([`crate::r3v_code_brand::WORDMARK_MINIMAL`])
 ///
 /// Below 13 columns no tier fits and the splash renders nothing rather than
 /// wrapping the logo.

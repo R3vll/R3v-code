@@ -280,24 +280,31 @@ pub fn resolve_palette(id: &str) -> Option<Palette> {
 }
 
 /// R3v_code's default look: cool cyan accents on quiet charcoal surfaces.
+///
+/// The seed was renamed "Royal Cyan" when the gold accent was replaced by
+/// cyan #4cd7f6, but its slots still carried the old warm gold values: a
+/// brown-gold border (102, 83, 50) that painted the header divider and the
+/// session-box border orange, a gold "blue" (229, 193, 115) behind the model
+/// name and headings, and warm ivory/brown text and surfaces. Every slot is
+/// now cool cyan/blue so the default theme has no gold anywhere.
 pub const ROYAL_GOLD: ThemeSeed = ThemeSeed {
     id: "royal-gold",
     display_name: "Royal Cyan",
     description: "Cool cyan and ivory on charcoal",
     is_dark: true,
-    fg: (245, 239, 224),
-    fg_muted: (197, 184, 157),
-    fg_subtle: (156, 144, 121),
-    surface: (29, 26, 22),
-    surface_alt: (56, 46, 29),
-    border: (102, 83, 50),
+    fg: (237, 243, 249),
+    fg_muted: (175, 191, 208),
+    fg_subtle: (120, 140, 160),
+    surface: (22, 29, 38),
+    surface_alt: (32, 44, 57),
+    border: (52, 71, 90),
     red: (255, 130, 125),
-    orange: (245, 185, 105),
-    yellow: (245, 207, 111),
+    orange: (76, 215, 246),
+    yellow: (147, 197, 253),
     green: (135, 211, 165),
     cyan: (76, 215, 246),
-    blue: (229, 193, 115),
-    magenta: (218, 177, 94),
+    blue: (147, 197, 253),
+    magenta: (167, 139, 250),
     accent: (76, 215, 246),
 };
 
@@ -307,19 +314,19 @@ pub const ROYAL_GOLD_LIGHT: ThemeSeed = ThemeSeed {
     display_name: "Royal Cyan Light",
     description: "Deep cyan and ink on warm ivory",
     is_dark: false,
-    fg: (44, 38, 29),
-    fg_muted: (91, 76, 52),
-    fg_subtle: (108, 92, 68),
-    surface: (248, 244, 234),
-    surface_alt: (235, 222, 190),
-    border: (147, 122, 77),
+    fg: (30, 41, 59),
+    fg_muted: (71, 85, 105),
+    fg_subtle: (100, 116, 139),
+    surface: (248, 250, 252),
+    surface_alt: (226, 232, 240),
+    border: (148, 163, 184),
     red: (166, 45, 40),
-    orange: (138, 74, 18),
-    yellow: (126, 83, 14),
+    orange: (10, 105, 135),
+    yellow: (37, 99, 235),
     green: (35, 112, 65),
     cyan: (10, 105, 135),
-    blue: (123, 83, 19),
-    magenta: (129, 84, 20),
+    blue: (37, 99, 235),
+    magenta: (124, 58, 237),
     accent: (10, 105, 135),
 };
 

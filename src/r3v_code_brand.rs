@@ -57,9 +57,9 @@ pub const WORDMARK_MINIMAL: &str = "‹ R3v_code ›";
 /// Spaced-letter wordmark tier, one step wider than [`WORDMARK_MINIMAL`].
 /// Shared by the header and splash tier lists for the same reason: the two
 /// copies cannot drift if there is only one.
-pub const WORDMARK_MONOSPACE: &str = "A L P H A C O D E";
+pub const WORDMARK_MONOSPACE: &str = "R 3 V C O D E";
 
-/// Cyan block-letter wordmark with clean edges (6 rows, 73 cells).
+/// Cyan block-letter wordmark with clean edges (6 rows, 56 cells).
 ///
 /// This art previously lived in three hand-maintained copies: the CLI
 /// startup banner, the TUI header, and the TUI splash. They drifted. The CLI
@@ -77,57 +77,57 @@ pub const WORDMARK_MONOSPACE: &str = "A L P H A C O D E";
 /// text as literal cells -- painted the escape sequences instead of applying
 /// them. Keep this array free of `\u{1b}`.
 pub const WORDMARK_BLOCK: &[&str] = &[
-    " █████╗ ██╗     ██████╗ ██╗  ██╗ █████╗  ██████╗ ██████╗ ██████╗ ███████╗",
-    "██╔══██╗██║     ██╔══██╗██║  ██║██╔══██╗██╔════╝██╔═══██╗██╔══██╗██╔════╝",
-    "███████║██║     ██████╔╝███████║███████║██║     ██║   ██║██║  ██║█████╗  ",
-    "██╔══██║██║     ██╔═══╝ ██╔══██║██╔══██║██║     ██║   ██║██║  ██║██╔══╝  ",
-    "██║  ██║███████╗██║     ██║  ██║██║  ██║╚██████╗╚██████╔╝██████╔╝███████╗",
-    "╚═╝  ╚═╝╚══════╝╚═╝     ╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝ ╚═════╝ ╚═════╝ ╚══════╝",
+    "██████╗ ██████╗ ██╗  ██╗ ██████╗ ██████╗██████╗ ███████╗",
+    "██╔══██╗╚═██╔═╝ ██║  ██║██╔════╝██╔══██╗██╔══██╗██╔════╝",
+    "██████╔╝ █████╔╝██║  ██║██║     ██║  ██║██║  ██║█████╗  ",
+    "██╔══██╗╚═██╔═╝ ██║  ██║██║     ██║  ██║██║  ██║██╔══╝  ",
+    "██║  ██║██████╔╝╚█████╔╝╚██████╗╚██████╗██████╔╝███████╗",
+    "╚═╝  ╚═╝╚═════╝  ╚═══╝   ╚═════╝ ╚═════╝╚═════╝ ╚══════╝",
 ];
 
-/// Condensed block letters retain the same silhouette at 53 cells.
+/// Condensed block letters retain the same silhouette at 42 cells.
 pub const WORDMARK_COMPACT: &[&str] = &[
-    " ███╗ ██    ████╗ ██ ██  ███╗  ███╗  ███╗ ████╗ █████",
-    "██ ██ ██    ██ ██ ██ ██ ██ ██ ██    ██ ██ ██ ██ ██   ",
-    "█████ ██    ████╝ █████ █████ ██    ██ ██ ██ ██ ████ ",
-    "██ ██ ██    ██    ██ ██ ██ ██ ██    ██ ██ ██ ██ ██   ",
-    "██ ██ █████ ██    ██ ██ ██ ██  ███╝  ███╝ ████╝ █████",
-    "╚╝ ╚╝ ╚═══╝ ╚╝    ╚╝ ╚╝ ╚╝ ╚╝  ╚══╝  ╚══╝ ╚═══╝ ╚═══╝",
+    "████╗ █████ ██ ██  ███╗  ███╗ ████╗ █████ ",
+    "██ ██    ██ ██ ██ ██    ██ ██ ██ ██ ██    ",
+    "████╝  ████ ██ ██ ██    ██ ██ ██ ██ ████  ",
+    "██ ██    ██ ██ ██ ██ ██    ██ ██ ██ ██    ",
+    "██ █╗ █████  ███   ███╝  ███╝ ████╝ █████ ",
+    "╚╝ ╚╝ ╚═══╝   ██   ╚══╝  ╚══╝ ╚═══╝ ╚═══╝ ",
 ];
 
-/// Narrow block letters keep the same family at 35 cells.
+/// Narrow block letters keep the same family at 27 cells.
 pub const WORDMARK_NARROW: &[&str] = &[
-    "▄█▄ █   ██▄ █ █ ▄█▄ ▄██ ▄█▄ ██▄ ███",
-    "█ █ █   █ █ █ █ █ █ █   █ █ █ █ █  ",
-    "███ █   ██▀ ███ ███ █   █ █ █ █ ██ ",
-    "█ █ █   █   █ █ █ █ █   █ █ █ █ █  ",
-    "█ █ ███ █   █ █ █ █ ▀██ ▀█▀ ██▀ ███",
-    "▀ ▀ ▀▀▀ ▀   ▀ ▀ ▀ ▀  ▀▀  ▀  ▀▀  ▀▀▀",
+    "▄█▄ ███ █ █ ▄██ ▄█▄ ██▄ ███",
+    "█ █   █ █ █ █   █ █ █ █ █  ",
+    "███  ██ █ █ █   █ █ █ █ ██ ",
+    "█ █   █ █ █ █   █ █ █ █ █  ",
+    "█ ▀ ███ ▀█▀ ▀██ ▀█▀ ██▀ ███",
+    "▀ ▀ ▀▀▀  ▀   ▀▀  ▀▀ ▀▀▀ ▀▀▀",
 ];
 
-/// Big pure-ASCII block-letter wordmark, 7 rows tall and 53 cells wide.
+/// Big pure-ASCII block-letter wordmark, 7 rows tall and 41 cells wide.
 ///
 /// This is the tier the CLI/REPL banner falls back to on terminals that cannot
 /// render Unicode box-drawing characters (legacy Windows consoles, piped or
 /// dumb terminals, `TERM` without UTF-8). It keeps the banner big and modern
-/// instead of degrading to the tiny `A L P H A C O D E` monospace tier. Every
+/// instead of degrading to the tiny `R 3 V C O D E` monospace tier. Every
 /// row is plain ASCII with no embedded escapes, so the width-based tier
 /// selector measures it correctly and every terminal renders it identically.
 pub const WORDMARK_ASCII_BLOCK: &[&str] = &[
-    " ###  #     ####  #   #  ###   ###   ###  ####  #####",
-    "#   # #     #   # #   # #   # #   # #   # #   # #    ",
-    "#   # #     #   # #   # #   # #     #   # #   # #    ",
-    "##### #     ####  ##### ##### #     #   # #   # #### ",
-    "#   # #     #     #   # #   # #     #   # #   # #    ",
-    "#   # #     #     #   # #   # #   # #   # #   # #    ",
-    "#   # ##### #     #   # #   #  ###   ###  ####  #####",
+    "####  ##### #   #  ####  ###  ####  #####",
+    "#   #     # #   # #     #   # #   # #    ",
+    "#   #     # #   # #     #   # #   # #    ",
+    "####   #### #   # #     #   # #   # #### ",
+    "# #       # #   # #     #   # #   # #    ",
+    "#  #      #  # #  #     #   # #   # #    ",
+    "#   # #####   #    ####  ###  ####  #####",
 ];
 
 /// Width of each row of [`WORDMARK_ASCII_BLOCK`] in terminal cells.
 ///
 /// All rows share one width (asserted by tests), so a single measurement is
 /// enough for the banner's tier-selection math.
-pub const WORDMARK_ASCII_BLOCK_WIDTH: usize = 53;
+pub const WORDMARK_ASCII_BLOCK_WIDTH: usize = 41;
 
 /// One-row tiers, materialized as slices so they can sit in
 /// [`WORDMARK_LADDER`] alongside the multi-row art.
@@ -176,7 +176,7 @@ pub fn wordmark_for(width: usize) -> Option<&'static [&'static str]> {
 /// This exists for callers with a hard one-row budget, **not** as the general
 /// "persistent chrome" selector. The startup header is persistent too, and it
 /// deliberately uses [`wordmark_for`] instead so the real logo is drawn: routing
-/// it here collapsed a six-row wordmark into the `A L P H A C O D E` text tier,
+/// it here collapsed a six-row wordmark into the `R 3 V C O D E` text tier,
 /// which made the art look like it had disappeared.
 pub fn compact_wordmark_for(width: usize) -> Option<&'static [&'static str]> {
     [WORDMARK_MONOSPACE_ROWS, WORDMARK_MINIMAL_ROWS]
@@ -361,28 +361,34 @@ mod tests {
         // compares against terminal width, and the TUI subtracts a frame inset.
         assert_eq!(
             unicode_width::UnicodeWidthStr::width(WORDMARK_BLOCK[0]),
-            73,
-            "block art must stay 73 cells so width-based tier selection is stable"
+            56,
+            "block art must stay 56 cells so width-based tier selection is stable"
         );
         assert_eq!(
             unicode_width::UnicodeWidthStr::width(WORDMARK_COMPACT[0]),
-            53,
-            "compact art must stay 53 cells"
+            42,
+            "compact art must stay 42 cells"
+        );
+        assert_eq!(
+            unicode_width::UnicodeWidthStr::width(WORDMARK_NARROW[0]),
+            27,
+            "narrow art must stay 27 cells"
         );
     }
 
     #[test]
     fn wordmark_for_picks_the_widest_fitting_tier() {
         assert_eq!(wordmark_for(200), Some(WORDMARK_BLOCK));
-        assert_eq!(wordmark_for(73), Some(WORDMARK_BLOCK));
+        assert_eq!(wordmark_for(56), Some(WORDMARK_BLOCK));
         // One column short of the block art falls to the compact tier.
-        assert_eq!(wordmark_for(72), Some(WORDMARK_COMPACT));
+        assert_eq!(wordmark_for(55), Some(WORDMARK_COMPACT));
         assert_eq!(wordmark_for(17), Some(WORDMARK_MONOSPACE_ROWS));
-        // `‹ R3v_code ›` is 13 cells.
-        assert_eq!(wordmark_for(13), Some(WORDMARK_MINIMAL_ROWS));
+        // `R 3 V C O D E` is 13 cells, `‹ R3v_code ›` is 12.
+        assert_eq!(wordmark_for(13), Some(WORDMARK_MONOSPACE_ROWS));
+        assert_eq!(wordmark_for(12), Some(WORDMARK_MINIMAL_ROWS));
         // Narrower than the minimal mark: no art at all, so callers can
         // degrade to a text label instead of wrapping.
-        assert_eq!(wordmark_for(12), None);
+        assert_eq!(wordmark_for(11), None);
         assert_eq!(wordmark_for(0), None);
     }
 
@@ -515,14 +521,15 @@ mod tests {
                 "persistent chrome must not use splash art at width {width}"
             );
         }
-        // `A L P H A C O D E` is 17 cells, `‹ R3v_code ›` is 13.
+        // `R 3 V C O D E` is 13 cells, `‹ R3v_code ›` is 12.
         assert_eq!(compact_wordmark_for(17), Some(WORDMARK_MONOSPACE_ROWS));
-        assert_eq!(compact_wordmark_for(16), Some(WORDMARK_MINIMAL_ROWS));
-        assert_eq!(compact_wordmark_for(12), None);
+        assert_eq!(compact_wordmark_for(13), Some(WORDMARK_MONOSPACE_ROWS));
+        assert_eq!(compact_wordmark_for(12), Some(WORDMARK_MINIMAL_ROWS));
+        assert_eq!(compact_wordmark_for(11), None);
     }
 
     /// The ASCII block wordmark must be well-formed: every row plain ASCII, all
-    /// rows one uniform width, and the letter run spelling `R3V_CODE`.
+    /// rows one uniform width, and the letter run spelling `R3VCODE`.
     #[test]
     fn ascii_block_wordmark_is_uniform_and_spells_r3v_code() {
         assert_eq!(
@@ -541,11 +548,11 @@ mod tests {
                 "ascii block rows must share one width: {row:?}"
             );
         }
-        // Nine letters each occupying its own 5-cell column block, spaced by one
-        // column. The first row reads letter-by-letter: A's top is " ### " then
-        // L's is "#    " ... down to E's "#####".
+        // Seven letters each occupying its own 5-cell column block, spaced by one
+        // column. The first row reads letter-by-letter: R's top is "#### " then
+        // 3's is "#####" ... down to E's "#####".
         let top = WORDMARK_ASCII_BLOCK[0];
-        assert_eq!(top, " ###  #     ####  #   #  ###   ###   ###  ####  #####");
+        assert_eq!(top, "####  ##### #   #  ####  ###  ####  #####");
     }
 
     /// The CLI/REPL banner keeps the big ASCII block art on non-Unicode terminals
@@ -576,7 +583,7 @@ mod tests {
         // Narrower than the block art falls to the monospace tier or below.
         let narrow = crate::r3v_code_core::output_style::startup_banner_with_unicode(40, false);
         assert!(
-            narrow.contains("A L P H A C O D E"),
+            narrow.contains("R 3 V C O D E"),
             "narrow terminal degrades: {narrow:?}"
         );
     }
