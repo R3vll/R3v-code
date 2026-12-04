@@ -207,9 +207,9 @@ fn parse_account_command(trimmed: &str) -> Option<Result<AccountCommand, String>
             "login" => AccountCommand::Login {
                 provider_id: provider.id.to_string(),
             },
-            "status" if provider.id == "r3v_code" => AccountCommand::R3v_codeStatus,
-            "manage" if provider.id == "r3v_code" => AccountCommand::R3v_codeManage,
-            "logout" if provider.id == "r3v_code" => AccountCommand::R3v_codeLogout,
+            "status" if provider.id == "r3v_code" => AccountCommand::R3vCodeStatus,
+            "manage" if provider.id == "r3v_code" => AccountCommand::R3vCodeManage,
+            "logout" if provider.id == "r3v_code" => AccountCommand::R3vCodeLogout,
             "add" => AccountCommand::Add {
                 provider_id: provider.id.to_string(),
                 label: (!value.is_empty()).then(|| value.to_string()),
@@ -389,9 +389,9 @@ pub(crate) fn execute_account_command_local(app: &mut App, command: AccountComma
                 ))),
             }
         }
-        AccountCommand::R3v_codeStatus => app.show_r3v_code_subscription_status(),
-        AccountCommand::R3v_codeManage => app.open_r3v_code_account_management(),
-        AccountCommand::R3v_codeLogout => app.start_r3v_code_account_logout(),
+        AccountCommand::R3vCodeStatus => app.show_r3v_code_subscription_status(),
+        AccountCommand::R3vCodeManage => app.open_r3v_code_account_management(),
+        AccountCommand::R3vCodeLogout => app.start_r3v_code_account_logout(),
         AccountCommand::Add { provider_id, label } => {
             execute_account_add_local(app, &provider_id, label.as_deref())
         }
@@ -507,8 +507,7 @@ pub(crate) async fn execute_account_command_remote(
                 .any(|account| account.label == label);
             match (has_anthropic, has_openai) {
                 (true, false) => {
-                    if let Err(e) = crate::r3v_code_base::auth::claude::set_active_account(&label)
-                    {
+                    if let Err(e) = crate::r3v_code_base::auth::claude::set_active_account(&label) {
                         app.push_display_message(DisplayMessage::error(format!(
                             "Failed to switch account: {}",
                             e
@@ -1203,15 +1202,15 @@ mod tests {
         ));
         assert!(matches!(
             parse_account_command("/account r3v_code status"),
-            Some(Ok(AccountCommand::R3v_codeStatus))
+            Some(Ok(AccountCommand::R3vCodeStatus))
         ));
         assert!(matches!(
             parse_account_command("/account r3v_code manage"),
-            Some(Ok(AccountCommand::R3v_codeManage))
+            Some(Ok(AccountCommand::R3vCodeManage))
         ));
         assert!(matches!(
             parse_account_command("/account r3v_code logout"),
-            Some(Ok(AccountCommand::R3v_codeLogout))
+            Some(Ok(AccountCommand::R3vCodeLogout))
         ));
     }
 

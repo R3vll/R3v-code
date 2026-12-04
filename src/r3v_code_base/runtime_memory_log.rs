@@ -561,10 +561,9 @@ pub fn client_logging_enabled() -> bool {
 }
 
 pub fn client_logging_config() -> RuntimeMemoryLogConfig {
-    let process_interval_secs =
-        env_u64("R3V_CODE_CLIENT_RUNTIME_MEMORY_LOG_PROCESS_INTERVAL_SECS")
-            .filter(|value| *value >= MIN_PROCESS_INTERVAL_SECS)
-            .unwrap_or(DEFAULT_CLIENT_PROCESS_INTERVAL_SECS);
+    let process_interval_secs = env_u64("R3V_CODE_CLIENT_RUNTIME_MEMORY_LOG_PROCESS_INTERVAL_SECS")
+        .filter(|value| *value >= MIN_PROCESS_INTERVAL_SECS)
+        .unwrap_or(DEFAULT_CLIENT_PROCESS_INTERVAL_SECS);
     let attribution_interval_secs =
         env_u64("R3V_CODE_CLIENT_RUNTIME_MEMORY_LOG_ATTRIBUTION_INTERVAL_SECS")
             .filter(|value| *value >= MIN_ATTRIBUTION_INTERVAL_SECS)

@@ -630,8 +630,7 @@ impl Agent {
 
         for stored in &self.session.messages[start..] {
             for block in &stored.content {
-                if let crate::r3v_code_app_core::message::ContentBlock::ToolUse { name, .. } =
-                    block
+                if let crate::r3v_code_app_core::message::ContentBlock::ToolUse { name, .. } = block
                 {
                     last_tool_calls.push(name.clone());
                 }

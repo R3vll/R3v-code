@@ -360,10 +360,7 @@ mod tests {
         let dir = task_dir();
         // On macOS, temp_dir() and runtime_dir() can both return the
         // OS-provided per-user TMPDIR. The Unix mode is tested below.
-        assert_eq!(
-            dir,
-            crate::storage::runtime_dir().join("r3v_code-bg-tasks")
-        );
+        assert_eq!(dir, crate::storage::runtime_dir().join("r3v_code-bg-tasks"));
     }
 
     #[cfg(unix)]

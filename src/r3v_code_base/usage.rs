@@ -2,8 +2,8 @@
 //!
 //! Fetches usage information from Anthropic's OAuth usage endpoint and OpenAI's ChatGPT wham/usage endpoint.
 
-use crate::r3v_code_provider_core::request_audit::AuditedSend as _;
 use crate::auth;
+use crate::r3v_code_provider_core::request_audit::AuditedSend as _;
 mod accessors;
 mod api_keys;
 mod cache;

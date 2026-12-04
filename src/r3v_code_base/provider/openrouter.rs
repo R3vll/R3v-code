@@ -13,15 +13,15 @@
 //! - re-exports of the pure catalog/cache types from
 //!   `r3v_code-provider-openrouter`.
 
-pub use crate::r3v_code_provider_openrouter::{
-    EndpointInfo, ModelInfo, ModelPricing, ModelTimestampIndex, ProviderRouting,
-    all_model_timestamps, load_endpoints_disk_cache_public, load_model_pricing_disk_cache_public,
-    load_model_timestamp_index, model_created_timestamp, model_created_timestamp_from_index,
-};
 use crate::provider_catalog::{
     OPENAI_COMPAT_PROFILE, is_safe_env_file_name, is_safe_env_key_name,
     load_api_key_from_env_or_config, normalize_api_base, openai_compatible_profiles,
     resolve_openai_compatible_profile,
+};
+pub use crate::r3v_code_provider_openrouter::{
+    EndpointInfo, ModelInfo, ModelPricing, ModelTimestampIndex, ProviderRouting,
+    all_model_timestamps, load_endpoints_disk_cache_public, load_model_pricing_disk_cache_public,
+    load_model_timestamp_index, model_created_timestamp, model_created_timestamp_from_index,
 };
 
 /// Whether the standard OpenRouter public catalog (disk cache) lists a model.
@@ -235,7 +235,7 @@ pub enum OpenRouterTransportState {
     OpenRouterApiKey,
     /// R3v_code subscription access currently reuses the OpenRouter HTTP slot, but is
     /// not user BYOK/OpenRouter billing.
-    R3v_codeSubscription,
+    R3vCodeSubscription,
     /// A direct OpenAI-compatible endpoint that needs a user key, Azure credential,
     /// or provider-profile secret while reusing the OpenRouter-compatible transport.
     DirectApiKey,
@@ -254,7 +254,7 @@ impl OpenRouterTransportState {
             .filter(|value| !value.is_empty());
 
         if matches!(runtime_provider.as_deref(), Some("r3v_code")) {
-            return Self::R3v_codeSubscription;
+            return Self::R3vCodeSubscription;
         }
 
         if matches!(runtime_provider.as_deref(), Some("openrouter")) {
@@ -291,7 +291,7 @@ impl OpenRouterTransportState {
                 Some(Self::OpenRouterApiKey)
             }
             "r3v_code" | "r3v_code-subscription" | "subscription" => {
-                Some(Self::R3v_codeSubscription)
+                Some(Self::R3vCodeSubscription)
             }
             "direct" | "direct-api-key" | "openai-compatible" | "compatible-api-key" => {
                 Some(Self::DirectApiKey)

@@ -1650,8 +1650,8 @@ fn render_swarm_message_expanded_shows_body_and_collapse_badge() {
         "fixed the flaky test",
         "The flaky test was caused by a race in the setup helper.",
     );
-    let expanded = crate::r3v_code_tui_messages::toggle_collapsible_swarm_content(&collapsed)
-        .expect("toggle");
+    let expanded =
+        crate::r3v_code_tui_messages::toggle_collapsible_swarm_content(&collapsed).expect("toggle");
     let msg = DisplayMessage::swarm("DM from sheep", expanded);
 
     let lines = render_swarm_message(&msg, 100, crate::config::DiffDisplayMode::Off);
@@ -3019,8 +3019,7 @@ fn render_swarm_message_preserves_inline_image_placeholder_lines() {
     // line-preservation path directly through render_swarm_message with a body
     // the markdown renderer maps to placeholder lines is not deterministic in
     // tests. Instead assert the parser round-trips the marker we emit.
-    let parsed =
-        crate::r3v_code_tui::tui::mermaid::parse_inline_image_placeholder(&placeholder[0]);
+    let parsed = crate::r3v_code_tui::tui::mermaid::parse_inline_image_placeholder(&placeholder[0]);
     assert_eq!(parsed, Some((0xabcd1234, 4, 20)));
     assert!(
         marker_text.starts_with('\u{0}'),

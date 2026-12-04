@@ -158,10 +158,7 @@ mod tests {
     #[test]
     fn socket_names_are_stable() {
         assert_eq!(
-            runtime_dir()
-                .join("r3v_code-api.sock")
-                .file_name()
-                .unwrap(),
+            runtime_dir().join("r3v_code-api.sock").file_name().unwrap(),
             "r3v_code-api.sock"
         );
     }

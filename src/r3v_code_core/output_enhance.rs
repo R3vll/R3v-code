@@ -25,8 +25,8 @@
 //! gracefully to ASCII when needed. They never panic, never block,
 //! and never print to a TTY without first detecting capability.
 
-use crate::r3v_code_core::console;
 use crate::output_style::{emoji_enabled, terminal_text};
+use crate::r3v_code_core::console;
 
 /// Brand color tokens. The values are 24-bit RGB. They are tuned
 /// for a dark default terminal and a light default terminal — the

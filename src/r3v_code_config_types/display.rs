@@ -124,7 +124,7 @@ pub struct DisplayConfig {
     /// Built-in theme preset, e.g. `tokyo-night`. Supplies a complete, coherent
     /// base palette so a full theme does not have to be hand-written as 39
     /// `colors` entries. Individual `colors` overrides still win over the
-    /// preset. Empty selects the default Royal Gold palette. Run
+    /// preset. Empty selects the default Royal Cyan palette. Run
     /// `/theme` to list the available presets.
     #[serde(default)]
     pub preset: String,
@@ -201,7 +201,7 @@ impl Default for DisplayConfig {
             native_scrollbars: NativeScrollbarConfig::default(),
             keybinding_hints: true,
             theme: String::new(),
-            // New installations use Royal Gold. Explicitly saved presets and
+            // New installations use Royal Cyan. Explicitly saved presets and
             // individual color overrides continue to take precedence.
             preset: String::from("royal-gold"),
             colors: std::collections::BTreeMap::new(),

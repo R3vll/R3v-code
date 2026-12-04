@@ -818,14 +818,13 @@ mod tests {
         // export each var both natively (overriding the spawned process's
         // inherited/stale value) and under a `R3V_CODE_CLIENT_*` alias so hooks can
         // distinguish the client's terminal from the server's.
-        let command =
-            TerminalCommand::new("/usr/local/bin/r3v_code", vec!["--resume".to_string()])
-                .kind("swarm-agent")
-                .session_id("ses_405")
-                .client_terminal_env(vec![
-                    ("ZELLIJ_SESSION_NAME".to_string(), "sessionB".to_string()),
-                    ("DISPLAY".to_string(), ":1".to_string()),
-                ]);
+        let command = TerminalCommand::new("/usr/local/bin/r3v_code", vec!["--resume".to_string()])
+            .kind("swarm-agent")
+            .session_id("ses_405")
+            .client_terminal_env(vec![
+                ("ZELLIJ_SESSION_NAME".to_string(), "sessionB".to_string()),
+                ("DISPLAY".to_string(), ":1".to_string()),
+            ]);
         let env = spawn_metadata_env(&command, Path::new("/tmp/work"));
 
         let lookup = |key: &str| {
@@ -851,10 +850,9 @@ mod tests {
 
     #[test]
     fn spawn_metadata_env_without_client_env_has_no_client_keys() {
-        let command =
-            TerminalCommand::new("/usr/local/bin/r3v_code", vec!["--resume".to_string()])
-                .kind("resume")
-                .session_id("ses_plain");
+        let command = TerminalCommand::new("/usr/local/bin/r3v_code", vec!["--resume".to_string()])
+            .kind("resume")
+            .session_id("ses_plain");
         let env = spawn_metadata_env(&command, Path::new("/tmp/work"));
         assert!(
             !env.iter().any(|(k, _)| k.starts_with("R3V_CODE_CLIENT_")),
@@ -1114,10 +1112,7 @@ mod tests {
         // The title must be quoted: `start` treats the first quoted token as
         // the window title. Unquoted, `start r3v_code cmd.exe /K ...` tries
         // to run a program named `r3v_code` instead of cmd.exe.
-        assert_eq!(
-            &args[..5],
-            ["/C", "start", "\"r3v_code\"", "cmd.exe", "/K"]
-        );
+        assert_eq!(&args[..5], ["/C", "start", "\"r3v_code\"", "cmd.exe", "/K"]);
         assert!(args[5].contains(r#""C:\Program Files\r3v_code\r3v_code.exe""#));
         assert!(args[5].contains("self-dev"));
     }

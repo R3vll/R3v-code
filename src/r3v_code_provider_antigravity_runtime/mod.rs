@@ -737,8 +737,7 @@ impl Provider for AntigravityProvider {
                             .id
                             .clone()
                             .unwrap_or_else(|| Uuid::new_v4().to_string());
-                        let call_id =
-                            crate::r3v_code_message_types::sanitize_tool_id(&raw_call_id);
+                        let call_id = crate::r3v_code_message_types::sanitize_tool_id(&raw_call_id);
                         let _ = tx
                             .send(Ok(StreamEvent::ToolUseStart {
                                 id: call_id,

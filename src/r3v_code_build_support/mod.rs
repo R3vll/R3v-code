@@ -330,9 +330,9 @@ fn sync_desktop_host(source_binary: &Path, destination_binary: &Path) -> Result<
     let Some(destination_dir) = destination_binary.parent() else {
         return Ok(());
     };
-    let source = source_dir.join("R3v_code.Desktop.exe");
+    let source = source_dir.join("R3v-code.Desktop.exe");
     if source.is_file() {
-        let destination = destination_dir.join("R3v_code.Desktop.exe");
+        let destination = destination_dir.join("R3v-code.Desktop.exe");
         replace_file_with(&source, &destination)?;
     }
     Ok(())

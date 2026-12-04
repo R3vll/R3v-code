@@ -341,7 +341,7 @@ export function TerminalPane({
       <div className="flex items-center justify-between px-4 py-2.5 bg-[var(--ac-bg-code)] border-b border-[var(--ac-border)] shrink-0 select-none">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ac-text)] min-w-0">
-            <Terminal size={14} className="text-[#F1C86A] shrink-0" />
+            <Terminal size={14} className="text-[#4CD7F6] shrink-0" />
             <span>{isAr ? 'طرفية مساحة العمل الحية' : 'Workspace Terminal'}</span>
             <span className="text-[11px] font-mono text-[var(--ac-text-dim)] truncate">
               ({workingDir || 'workspace'})
@@ -393,7 +393,7 @@ export function TerminalPane({
             key={qc.cmd}
             disabled={isRunning}
             onClick={() => execute(qc.cmd)}
-            className="px-2.5 py-0.5 rounded-full bg-white/5 hover:bg-[var(--ac-gold-soft)] hover:text-[var(--ac-gold)] hover:border-[rgba(241,200,106,0.3)] text-[var(--ac-text-muted)] text-xs font-mono transition-all border border-transparent whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-2.5 py-0.5 rounded-full bg-white/5 hover:bg-[var(--ac-gold-soft)] hover:text-[var(--ac-gold)] hover:border-[rgba(76,215,246,0.3)] text-[var(--ac-text-muted)] text-xs font-mono transition-all border border-transparent whitespace-nowrap shrink-0 cursor-pointer"
             title={qc.desc}
           >
             {qc.label}
@@ -437,7 +437,7 @@ export function TerminalPane({
           onClick={() => execute(inputVal)}
           disabled={isRunning || !inputVal.trim()}
           aria-label={isAr ? 'تنفيذ الأمر' : 'Run command'}
-          className="p-1.5 rounded-lg bg-[var(--ac-gold)] text-[#211909] font-bold disabled:opacity-40 hover:brightness-110 transition-all cursor-pointer"
+          className="p-1.5 rounded-lg bg-[var(--ac-gold)] text-[var(--ac-gold-text)] font-bold disabled:opacity-40 hover:brightness-110 transition-all cursor-pointer"
         >
           {isRunning ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} className="fill-current" />}
         </button>
@@ -451,7 +451,7 @@ const TerminalOutput = memo(function TerminalOutput({ item, isAr }: { item: Comm
     <div className="ac-terminal-output space-y-1">
       <div className="flex items-center gap-2 text-[var(--ac-text-muted)]">
       <span className="text-emerald-400 font-bold select-none">➜</span>
-      <span className="text-[#F1C86A] font-semibold select-none">r3v_code:</span>
+      <span className="text-[#4CD7F6] font-semibold select-none">r3v_code:</span>
       <span className="min-w-0 break-all text-[var(--ac-text)] font-semibold">{item.command}</span>
       <div className="ml-auto shrink-0 flex items-center gap-2 text-[10px] select-none">
         {item.exitCode >= 0 && (
@@ -470,7 +470,7 @@ const TerminalOutput = memo(function TerminalOutput({ item, isAr }: { item: Comm
 
     {item.exitCode === -1 ? (
       <div className="flex items-center gap-2 text-[var(--ac-text-dim)] py-1 pl-4">
-        <Loader2 size={13} className="animate-spin text-[#F1C86A]" />
+        <Loader2 size={13} className="animate-spin text-[#4CD7F6]" />
         <span>{isAr ? 'جاري التنفيذ…' : 'Running…'} {item.workingDir}</span>
       </div>
     ) : (

@@ -359,7 +359,7 @@ export function ConversationView({
                 size={15}
                 className={cn(
                   'transition-all',
-                  isBookmarked && 'fill-current scale-110 drop-shadow-[0_0_6px_rgba(245,196,81,0.45)]'
+                  isBookmarked && 'fill-current scale-110 drop-shadow-[0_0_6px_rgba(76,215,246,0.45)]'
                 )}
               />
             </button>
@@ -621,7 +621,7 @@ export function ConversationView({
                   style={{
                     background: 'var(--ac-gold-soft)',
                     border: '1px solid var(--ac-border-glow)',
-                    boxShadow: '0 8px 28px rgba(245, 196, 81, 0.16)',
+                    boxShadow: '0 8px 28px rgba(76, 215, 246, 0.16)',
                   }}
                 >
                   <Loader2 size={26} className="animate-spin" style={{ color: 'var(--ac-gold)' }} />
@@ -643,7 +643,7 @@ export function ConversationView({
                     className="w-[58%] rounded-2xl p-4 space-y-2 border"
                     style={{
                       background: 'var(--ac-bg-user-msg)',
-                      borderColor: 'rgba(245, 196, 81, 0.18)',
+                      borderColor: 'rgba(76, 215, 246, 0.18)',
                     }}
                   >
                     <div className="h-3 w-3/4 rounded bg-white/10" />
@@ -679,7 +679,7 @@ export function ConversationView({
                     className="w-[44%] rounded-2xl p-3.5 space-y-2 border"
                     style={{
                       background: 'var(--ac-bg-user-msg)',
-                      borderColor: 'rgba(245, 196, 81, 0.14)',
+                      borderColor: 'rgba(76, 215, 246, 0.14)',
                     }}
                   >
                     <div className="h-3 w-4/5 rounded bg-white/10" />
@@ -1175,7 +1175,7 @@ const MessageBubble = React.memo(function MessageBubble({
       className={cn(
         'ac-message-slot group/msg flex gap-3 rounded-xl p-1 select-text',
         isUser ? 'flex-row-reverse' : 'flex-row',
-        isActiveMatch && 'ring-2 ring-[var(--ac-gold)] bg-[rgba(245,196,81,0.08)] shadow-lg'
+        isActiveMatch && 'ring-2 ring-[var(--ac-gold)] bg-[rgba(76,215,246,0.08)] shadow-lg'
       )}
     >
       {/* Avatar */}
@@ -1253,7 +1253,7 @@ const MessageBubble = React.memo(function MessageBubble({
                 isUser
                   ? {
                       background: 'var(--ac-bg-user-msg)',
-                      border: '1px solid rgba(245, 196, 81, 0.24)',
+                      border: '1px solid rgba(76, 215, 246, 0.24)',
                       boxShadow: 'var(--ac-surface-sheen)',
                       color: 'var(--ac-text)',
                       borderTopRightRadius: '4px',
@@ -1515,7 +1515,7 @@ function highlightText(content: string, query?: string): React.ReactNode {
         key={idx}
         className="rounded px-1 py-0.5 mx-0.5"
         style={{
-          background: 'rgba(245, 196, 81, 0.36)',
+          background: 'rgba(76, 215, 246, 0.36)',
           color: 'var(--ac-gold-bright)',
           borderBottom: '2px solid var(--ac-gold)',
           fontWeight: 600,

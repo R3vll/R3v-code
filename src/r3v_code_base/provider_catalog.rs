@@ -1219,10 +1219,7 @@ pub fn apply_named_provider_profile_env_from_config(
 
             match profile.auth {
                 crate::config::NamedProviderAuth::Bearer => {
-                    crate::r3v_code_core::env::set_var(
-                        "R3V_CODE_OPENROUTER_AUTH_HEADER",
-                        "bearer",
-                    );
+                    crate::r3v_code_core::env::set_var("R3V_CODE_OPENROUTER_AUTH_HEADER", "bearer");
                 }
                 crate::config::NamedProviderAuth::Header => {
                     crate::r3v_code_core::env::set_var(

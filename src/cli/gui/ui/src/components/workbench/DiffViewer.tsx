@@ -326,7 +326,7 @@ export function DiffViewer({
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-[var(--ac-bg-code)] border-b border-[var(--ac-border)]">
         <div className="flex items-center gap-2.5">
-          <div className="p-1.5 rounded-lg bg-[#F1C86A]/10 border border-[#F1C86A]/20 text-[#F1C86A]">
+          <div className="p-1.5 rounded-lg bg-[#4CD7F6]/10 border border-[#4CD7F6]/20 text-[#4CD7F6]">
             <GitPullRequest className="w-4 h-4" />
           </div>
           <div>
@@ -335,7 +335,7 @@ export function DiffViewer({
               <span className="text-xs font-mono font-normal text-[var(--ac-text-muted)]">
                 ({files.length} {files.length === 1 ? (isAr ? 'ملف' : 'file') : (isAr ? 'ملفات' : 'files')})
               </span>
-              {isLoading && <Loader2 size={13} className="animate-spin text-[#F1C86A]" />}
+              {isLoading && <Loader2 size={13} className="animate-spin text-[#4CD7F6]" />}
             </h3>
             <div className="flex items-center gap-2 text-xs font-mono mt-0.5">
               <span className="text-emerald-400 font-medium">+{totalAdditions}</span>
@@ -356,7 +356,7 @@ export function DiffViewer({
             className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--ac-bg-surface)] hover:bg-[var(--ac-bg-elevated)] text-[var(--ac-text)] border border-white/5 transition-colors cursor-pointer"
             title={isAr ? 'تحديث الفروقات من Git' : 'Refresh Working Tree Diffs'}
           >
-            <RefreshCw size={13} className={cn(isLoading && 'animate-spin text-[#F1C86A]')} />
+            <RefreshCw size={13} className={cn(isLoading && 'animate-spin text-[#4CD7F6]')} />
             <span className="hidden sm:inline">{isAr ? 'تحديث' : 'Refresh'}</span>
           </button>
 
@@ -366,7 +366,7 @@ export function DiffViewer({
               className={cn(
                 'flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer',
                 viewMode === 'unified'
-                  ? 'bg-[var(--ac-bg-elevated)] text-[#F1C86A] shadow-sm'
+                  ? 'bg-[var(--ac-bg-elevated)] text-[#4CD7F6] shadow-sm'
                   : 'text-[var(--ac-text-muted)] hover:text-[var(--ac-text)]',
               )}
             >
@@ -378,7 +378,7 @@ export function DiffViewer({
               className={cn(
                 'flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer',
                 viewMode === 'split'
-                  ? 'bg-[var(--ac-bg-elevated)] text-[#F1C86A] shadow-sm'
+                  ? 'bg-[var(--ac-bg-elevated)] text-[#4CD7F6] shadow-sm'
                   : 'text-[var(--ac-text-muted)] hover:text-[var(--ac-text)]',
               )}
             >
@@ -413,7 +413,7 @@ export function DiffViewer({
       {/* Commit Bar */}
       {files.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 px-4 py-2 bg-[#0E131D] border-b border-white/5">
-          <GitCommit className="w-4 h-4 text-[#F1C86A] shrink-0" />
+          <GitCommit className="w-4 h-4 text-[#4CD7F6] shrink-0" />
           <input
             type="text"
             value={commitMessage}
@@ -424,12 +424,12 @@ export function DiffViewer({
               }
             }}
             placeholder={isAr ? 'رسالة الالتزام (Commit message)…' : 'Commit message for staged changes…'}
-            className="flex-1 min-w-[200px] bg-[#161B28] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-zinc-500 outline-none focus:border-[#F1C86A]"
+            className="flex-1 min-w-[200px] bg-[#161B28] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-zinc-500 outline-none focus:border-[#4CD7F6]"
           />
           <button
             onClick={() => commitMessage.trim() && runGitAction('commit', undefined, commitMessage.trim())}
             disabled={gitBusy || !commitMessage.trim() || stagedCount === 0}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#F1C86A] hover:bg-[#FFD34D] text-[#211909] disabled:opacity-40 cursor-pointer transition-all"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#4CD7F6] hover:bg-[#8FE9FF] text-[var(--ac-gold-text)] disabled:opacity-40 cursor-pointer transition-all"
             title={stagedCount === 0 ? (isAr ? 'جهّز ملفاً واحداً على الأقل أولاً' : 'Stage at least one file first') : undefined}
           >
             {gitBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
@@ -486,7 +486,7 @@ export function DiffViewer({
           <div className="mt-4 flex items-center gap-2">
             <button
               onClick={refreshDiffs}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--ac-gold-soft)] text-[var(--ac-gold)] border border-[rgba(241,200,106,0.3)] hover:brightness-110 transition-all cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--ac-gold-soft)] text-[var(--ac-gold)] border border-[rgba(76,215,246,0.3)] hover:brightness-110 transition-all cursor-pointer"
             >
               <RefreshCw size={14} />
               <span>{isAr ? 'إعادة الفحص الآن' : 'Check Git Status Again'}</span>
@@ -522,7 +522,7 @@ export function DiffViewer({
                           ? 'text-emerald-400'
                           : file.status === 'deleted'
                             ? 'text-rose-400'
-                            : 'text-[#F1C86A]',
+                            : 'text-[#4CD7F6]',
                       )}
                     />
                     <span className="truncate max-w-[160px]">{fileName}</span>
@@ -563,7 +563,7 @@ export function DiffViewer({
                 {activeFile.oldPath !== activeFile.newPath && (
                   <>
                     <ArrowRight className="w-3 h-3 text-zinc-600 shrink-0" />
-                    <span className="text-[#F1C86A] font-semibold truncate">{activeFile.newPath}</span>
+                    <span className="text-[#4CD7F6] font-semibold truncate">{activeFile.newPath}</span>
                   </>
                 )}
               </div>

@@ -90,17 +90,16 @@ pub(crate) fn note_provider_error_auto_recovered() {
 pub(crate) fn provider_errors_auto_recovered() -> u64 {
     PROVIDER_ERRORS_AUTO_RECOVERED.load(std::sync::atomic::Ordering::Relaxed)
 }
-static R3V_CODE_REPO_SOURCE_STATE: LazyLock<(Option<String>, Option<bool>)> =
-    LazyLock::new(|| {
-        crate::build::get_repo_dir()
-            .map(|repo_dir| {
-                (
-                    build::current_git_hash(&repo_dir).ok(),
-                    build::is_working_tree_dirty(&repo_dir).ok(),
-                )
-            })
-            .unwrap_or((None, None))
-    });
+static R3V_CODE_REPO_SOURCE_STATE: LazyLock<(Option<String>, Option<bool>)> = LazyLock::new(|| {
+    crate::build::get_repo_dir()
+        .map(|repo_dir| {
+            (
+                build::current_git_hash(&repo_dir).ok(),
+                build::is_working_tree_dirty(&repo_dir).ok(),
+            )
+        })
+        .unwrap_or((None, None))
+});
 static WORKING_GIT_STATE_CACHE: LazyLock<StdMutex<HashMap<PathBuf, Option<GitState>>>> =
     LazyLock::new(|| StdMutex::new(HashMap::new()));
 const STREAM_KEEPALIVE_PONG_ID: u64 = 0;
@@ -382,8 +381,7 @@ impl Agent {
         if mode == crate::r3v_code_config_types::DecisionPlaneMode::Off {
             return None;
         }
-        let decision_cfg =
-            crate::r3v_code_decision_core::DecisionConfig::from_config_types(dp_cfg);
+        let decision_cfg = crate::r3v_code_decision_core::DecisionConfig::from_config_types(dp_cfg);
         let engine = Arc::new(crate::r3v_code_decision_core::DecisionEngine::heuristic(
             decision_cfg,
         ));

@@ -643,11 +643,11 @@ fn render_theme_preview(msg: &DisplayMessage, width: u16) -> Vec<Line<'static>> 
     lines.push(Line::from(""));
     match payload.active.as_deref() {
         Some(id) => lines.push(Line::from(Span::styled(
-            format!("Active: {id}. `/theme off` restores Royal Gold."),
+            format!("Active: {id}. `/theme off` restores Royal Cyan."),
             Style::default().fg(system_message_color()),
         ))),
         None => lines.push(Line::from(Span::styled(
-            "Active: Royal Gold. Per-role tweaks live in `/colors`.",
+            "Active: Royal Cyan. Per-role tweaks live in `/colors`.",
             Style::default().fg(system_message_color()),
         ))),
     }

@@ -290,8 +290,7 @@ impl OpenRouterStream {
                     // object across two events, so a whole chunk of deltas was
                     // being discarded here (#609). Try to recover the individual
                     // objects before giving up.
-                    if let Some(split) = crate::r3v_code_core::util::split_concatenated_json(data)
-                    {
+                    if let Some(split) = crate::r3v_code_core::util::split_concatenated_json(data) {
                         let mut requeued = String::new();
                         for object in &split.objects {
                             requeued.push_str("data: ");

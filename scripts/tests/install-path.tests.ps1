@@ -86,7 +86,7 @@ function Get-InstallerDefinitions {
 $installerFunctions = Get-InstallerDefinitions -Path $Installer
 . $installerFunctions.Definition
 
-# install.ps1 assigns $script:R3v-codeIsHosted at the top level. That is a
+# install.ps1 assigns $script:R3v_codeIsHosted at the top level. That is a
 # statement, not a function, so the AST extraction above does not carry it --
 # and Test-R3v-codeHost returns it, meaning the helper answers $null rather
 # than a boolean until the assignment is supplied here. Without this line the
@@ -96,7 +96,7 @@ $installerFunctions = Get-InstallerDefinitions -Path $Installer
 # The value mirrors the installer's own: a function created by
 # [scriptblock]::Create() has no file origin, so $PSCommandPath is empty
 # inside it and "hosted" is the correct answer for this harness.
-$script:R3v-codeIsHosted = $true
+$script:R3v_codeIsHosted = $true
 
 # Verify the functions are actually callable, not merely present in the AST.
 # A name-only check passed while every test failed with "not recognized",
@@ -230,7 +230,7 @@ It 'treats a trailing separator as the same directory' {
 }
 
 It 'matches case-insensitively' {
-    $plan = Get-R3v-codePathPlan -UserPath 'c:\TOOLS\R3v-code\BIN' -BinDir 'C:\tools\r3v_code\bin'
+    $plan = Get-R3v-codePathPlan -UserPath 'c:\TOOLS\R3v_code\BIN' -BinDir 'C:\tools\r3v_code\bin'
     Assert-True $plan.AlreadyPresent -Because 'PATH comparison must be case-insensitive'
 }
 
@@ -456,11 +456,11 @@ It 'Test-R3v-codeHost keys off $PSCommandPath, not $MyInvocation' {
     # $PSCommandPath itself, so the read has moved to that flag's definition --
     # assert it there, or this would pass while the flag was assigned from
     # anything at all.
-    Assert-True ($installerCode -match 'R3v-codeIsHosted\s*=\s*\[string\]::IsNullOrEmpty\(\$PSCommandPath\)') `
+    Assert-True ($installerCode -match 'R3v_codeIsHosted\s*=\s*\[string\]::IsNullOrEmpty\(\$PSCommandPath\)') `
         -Because 'the hosted flag must be derived from $PSCommandPath, which is populated for a -File run'
-    Assert-True ($installerCode -match 'function\s+Test-R3v-codeHost[\s\S]{0,300}?R3v-codeIsHosted') `
+    Assert-True ($installerCode -match 'function\s+Test-R3v-codeHost[\s\S]{0,300}?R3v_codeIsHosted') `
         -Because 'Test-R3v-codeHost must answer from that flag, not re-derive it'
-    Assert-True ($installerCode -notmatch 'R3v-codeIsHosted\s*=\s*\[string\]::IsNullOrEmpty\(\$MyInvocation') `
+    Assert-True ($installerCode -notmatch 'R3v_codeIsHosted\s*=\s*\[string\]::IsNullOrEmpty\(\$MyInvocation') `
         -Because '$MyInvocation.ScriptName is empty at the top level of a -File script, so using it would suppress the exit code CI relies on'
 }
 

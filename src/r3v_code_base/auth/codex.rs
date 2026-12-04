@@ -68,7 +68,7 @@ fn redact_token(token: &str) -> String {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct R3v_codeOpenAiAuthFile {
+pub struct R3vCodeOpenAiAuthFile {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub openai_accounts: Vec<OpenAiAccount>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -133,7 +133,7 @@ pub fn login_target_label(requested: Option<&str>) -> Result<String> {
     )
 }
 
-fn relabel_accounts(auth: &mut R3v_codeOpenAiAuthFile) -> bool {
+fn relabel_accounts(auth: &mut R3vCodeOpenAiAuthFile) -> bool {
     let outcome = crate::r3v_code_base::auth::account_store::relabel_accounts(
         ACCOUNT_LABEL_PREFIX,
         &mut auth.openai_accounts,
@@ -200,14 +200,14 @@ pub fn has_unconsented_legacy_credentials() -> bool {
     legacy_auth_source_exists() && !legacy_auth_allowed()
 }
 
-pub fn load_auth_file() -> Result<R3v_codeOpenAiAuthFile> {
+pub fn load_auth_file() -> Result<R3vCodeOpenAiAuthFile> {
     let path = r3v_code_auth_path()?;
     let mut auth = if path.exists() {
         crate::storage::harden_secret_file_permissions(&path);
         crate::storage::read_json(&path)
             .with_context(|| format!("Could not read OpenAI credentials from {:?}", path))?
     } else {
-        R3v_codeOpenAiAuthFile::default()
+        R3vCodeOpenAiAuthFile::default()
     };
 
     if relabel_accounts(&mut auth) {
@@ -220,9 +220,9 @@ pub fn load_auth_file() -> Result<R3v_codeOpenAiAuthFile> {
     Ok(auth)
 }
 
-pub fn save_auth_file(auth: &R3v_codeOpenAiAuthFile) -> Result<()> {
+pub fn save_auth_file(auth: &R3vCodeOpenAiAuthFile) -> Result<()> {
     let auth_path = r3v_code_auth_path()?;
-    let clean = R3v_codeOpenAiAuthFile {
+    let clean = R3vCodeOpenAiAuthFile {
         openai_accounts: auth.openai_accounts.clone(),
         active_openai_account: auth.active_openai_account.clone(),
     };

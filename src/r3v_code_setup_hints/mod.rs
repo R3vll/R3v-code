@@ -643,8 +643,7 @@ fn macos_terminal_notice(
     let message = "The built-in macOS Terminal.app renders r3v_code poorly (slow, limited colors, no inline images). Consider a modern terminal such as Ghostty, iTerm2, or Alacritty for a much better experience.".to_string();
 
     Some(StartupHints::with_status_and_display(
-        "Tip: Terminal.app renders r3v_code poorly. Try Ghostty, iTerm2, or Alacritty."
-            .to_string(),
+        "Tip: Terminal.app renders r3v_code poorly. Try Ghostty, iTerm2, or Alacritty.".to_string(),
         "Terminal",
         message,
     ))
@@ -1553,8 +1552,9 @@ fn linux_hotkeys_installed(comp: linux_env::LinuxCompositor) -> bool {
     use linux_env::LinuxCompositor;
     match comp {
         LinuxCompositor::Gnome => gnome_keybinding_list().contains("/r3v_code-launch-"),
-        LinuxCompositor::Cinnamon => dconf_read("/org/cinnamon/desktop/keybindings/custom-list")
-            .contains("r3v_code-launch-"),
+        LinuxCompositor::Cinnamon => {
+            dconf_read("/org/cinnamon/desktop/keybindings/custom-list").contains("r3v_code-launch-")
+        }
         LinuxCompositor::Mate => {
             dconf_list("/org/mate/desktop/keybindings/").contains("r3v_code-launch-")
         }
@@ -2622,9 +2622,9 @@ pub fn reinstall_launch_hotkeys_after_config_change() {
                 "Reinstalled launch hotkeys after config change for {}",
                 terminal.label()
             )),
-            Err(err) => crate::r3v_code_logging::warn(&format!(
-                "failed to reinstall launch hotkeys: {err}"
-            )),
+            Err(err) => {
+                crate::r3v_code_logging::warn(&format!("failed to reinstall launch hotkeys: {err}"))
+            }
         }
     }
 

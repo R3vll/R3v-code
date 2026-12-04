@@ -2761,7 +2761,7 @@ impl App {
             let current_session_id = super::commands::active_session_id(self);
             let mut names = Vec::with_capacity(targets.len());
             for target in targets {
-                let ResumeTarget::R3v_codeSession { session_id } = target else {
+                let ResumeTarget::R3vCodeSession { session_id } = target else {
                     continue;
                 };
                 let queue_position = catchup_queue_position(&current_session_id, session_id);
@@ -2814,7 +2814,7 @@ impl App {
             }
 
             let name = match target {
-                ResumeTarget::R3v_codeSession { session_id } => {
+                ResumeTarget::R3vCodeSession { session_id } => {
                     crate::id::extract_session_name(session_id)
                         .map(|s| s.to_string())
                         .unwrap_or_else(|| session_id.to_string())
@@ -2868,7 +2868,7 @@ impl App {
                     // instead of dead-ending with a manual command (issue #203).
                     if targets.len() == 1
                         && spawned == 0
-                        && matches!(resolved_target, ResumeTarget::R3v_codeSession { .. })
+                        && matches!(resolved_target, ResumeTarget::R3vCodeSession { .. })
                     {
                         self.handle_session_picker_current_terminal_selection(
                             std::slice::from_ref(target),
@@ -2928,7 +2928,7 @@ impl App {
         };
 
         let name = match target {
-            ResumeTarget::R3v_codeSession { session_id } => {
+            ResumeTarget::R3vCodeSession { session_id } => {
                 crate::id::extract_session_name(session_id)
                     .map(|s| s.to_string())
                     .unwrap_or_else(|| session_id.to_string())
@@ -2975,7 +2975,7 @@ impl App {
             }
         };
 
-        let ResumeTarget::R3v_codeSession { session_id } = resolved_target else {
+        let ResumeTarget::R3vCodeSession { session_id } = resolved_target else {
             self.push_display_message(DisplayMessage::error(format!(
                 "Cannot resume {} in the current terminal.",
                 name
@@ -3025,7 +3025,7 @@ impl App {
                 return false;
             }
         };
-        let ResumeTarget::R3v_codeSession { session_id } = resolved else {
+        let ResumeTarget::R3vCodeSession { session_id } = resolved else {
             self.push_display_message(DisplayMessage::error(
                 "Claude takeover did not produce a R3v_code session.",
             ));
@@ -3093,7 +3093,7 @@ impl App {
         // in the current terminal instead of forcing a manual command (#203).
         if spawned == 0 && recovered.len() == 1 && failed.len() == 1 {
             self.handle_session_picker_current_terminal_selection(&[
-                ResumeTarget::R3v_codeSession {
+                ResumeTarget::R3vCodeSession {
                     session_id: recovered[0].clone(),
                 },
             ]);
@@ -4273,10 +4273,7 @@ mod tests {
     #[test]
     fn model_picker_current_route_allows_provider_aliases() {
         assert!(
-            crate::r3v_code_provider_core::model_route_provider_labels_match(
-                "Anthropic",
-                "Claude"
-            )
+            crate::r3v_code_provider_core::model_route_provider_labels_match("Anthropic", "Claude")
         );
         assert!(
             crate::r3v_code_provider_core::model_route_provider_labels_match("auto", "OpenRouter")

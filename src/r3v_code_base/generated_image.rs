@@ -87,13 +87,17 @@ impl GeneratedImagePanelInfo {
     fn summary_parts(&self) -> Vec<String> {
         let mut parts = Vec::new();
         if let Some((width, height)) = self.dimensions {
-            parts.push(crate::r3v_code_terminal_image::metadata::format_dimensions(width, height));
+            parts.push(crate::r3v_code_terminal_image::metadata::format_dimensions(
+                width, height,
+            ));
         }
         parts.push(
             crate::r3v_code_terminal_image::metadata::compact_image_format(&self.output_format),
         );
         if let Some(byte_count) = self.byte_count {
-            parts.push(crate::r3v_code_terminal_image::metadata::format_byte_count(byte_count));
+            parts.push(crate::r3v_code_terminal_image::metadata::format_byte_count(
+                byte_count,
+            ));
         }
         if let Some(source) = self.source_summary() {
             parts.push(source);

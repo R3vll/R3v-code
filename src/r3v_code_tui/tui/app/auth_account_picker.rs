@@ -359,8 +359,7 @@ impl App {
                 "Create the next numbered Claude account",
                 AccountPickerCommand::SubmitInput("/account claude add".to_string()),
             ));
-            for account in crate::r3v_code_base::auth::claude::list_accounts().unwrap_or_default()
-            {
+            for account in crate::r3v_code_base::auth::claude::list_accounts().unwrap_or_default() {
                 let label = account.label.clone();
                 items.push(AccountPickerItem::action(
                     "claude",

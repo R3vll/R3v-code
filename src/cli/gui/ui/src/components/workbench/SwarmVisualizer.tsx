@@ -111,7 +111,7 @@ function renderBoardText(text: string) {
           return (
             <span
               key={i}
-              className="inline-block px-1.5 py-0.2 rounded bg-[#F1C86A]/20 text-[#F1C86A] font-semibold font-mono text-[11px] mx-0.5 border border-[#F1C86A]/30"
+              className="inline-block px-1.5 py-0.2 rounded bg-[#4CD7F6]/20 text-[#4CD7F6] font-semibold font-mono text-[11px] mx-0.5 border border-[#4CD7F6]/30"
             >
               {p.text}
             </span>
@@ -239,7 +239,7 @@ export function SwarmVisualizer({
       {/* Top Banner */}
       <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-[var(--ac-bg-surface)] border-b border-[var(--ac-border)] shrink-0">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-gradient-to-br from-[#F1C86A]/20 to-[#393124] border border-[#F1C86A]/30 text-[#F1C86A]">
+          <div className="p-2 rounded-xl bg-gradient-to-br from-[#4CD7F6]/20 to-[#0F2E3B] border border-[#4CD7F6]/30 text-[#4CD7F6]">
             <Users className="w-5 h-5" />
           </div>
           <div>
@@ -270,7 +270,7 @@ export function SwarmVisualizer({
         {/* Swarm Quick Stats */}
         <div className="flex items-center gap-2 text-xs font-mono">
           <span className="px-2.5 py-1 rounded-lg bg-[var(--ac-bg-elevated)] border border-[var(--ac-border)] text-[var(--ac-text)] flex items-center gap-1.5">
-            <Cpu className="w-3.5 h-3.5 text-[#F1C86A]" />
+            <Cpu className="w-3.5 h-3.5 text-[#4CD7F6]" />
             <span>{isAr ? 'النشطون:' : 'Active:'} {agents.filter(a => a.state === 'working').length}</span>
           </span>
           <span className="px-2.5 py-1 rounded-lg bg-[var(--ac-bg-elevated)] border border-[var(--ac-border)] text-[var(--ac-text)] flex items-center gap-1.5">
@@ -283,8 +283,8 @@ export function SwarmVisualizer({
       {!hasAnySwarmState ? (
         /* Clean Empty State when no swarm is active */
         <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-[#F1C86A]/10 border border-[#F1C86A]/25 flex items-center justify-center mb-4">
-            <Users className="w-8 h-8 text-[#F1C86A]" />
+          <div className="w-16 h-16 rounded-2xl bg-[#4CD7F6]/10 border border-[#4CD7F6]/25 flex items-center justify-center mb-4">
+            <Users className="w-8 h-8 text-[#4CD7F6]" />
           </div>
           <h3 className="text-base font-bold text-white mb-1">
             {unavailable
@@ -305,12 +305,12 @@ export function SwarmVisualizer({
               onChange={e => setSwarmTaskInput(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleStartSwarm()}
               placeholder={isAr ? 'مثال: راجع الأمان وأصلح الاختبارات عبر السرب…' : 'e.g. Audit security and fix failing tests across modules…'}
-              className="flex-1 bg-[var(--ac-bg-elevated)] border border-[var(--ac-border)] rounded-xl px-3.5 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#F1C86A]"
+              className="flex-1 bg-[var(--ac-bg-elevated)] border border-[var(--ac-border)] rounded-xl px-3.5 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#4CD7F6]"
             />
             <button
               onClick={handleStartSwarm}
               disabled={!swarmTaskInput.trim()}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#F1C86A] hover:bg-[#FFD34D] text-[#211909] shadow-md disabled:opacity-40 cursor-pointer transition-all"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#4CD7F6] hover:bg-[#8FE9FF] text-[var(--ac-gold-text)] shadow-md disabled:opacity-40 cursor-pointer transition-all"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               <span>{isAr ? 'بدء /swarm' : 'Start /swarm'}</span>
@@ -324,13 +324,13 @@ export function SwarmVisualizer({
             <div className="p-4 bg-[var(--ac-bg-surface)] border-b border-[var(--ac-border)] shrink-0">
               <div className="flex items-center justify-between mb-2.5">
                 <h3 className="text-xs font-bold text-[var(--ac-text)] uppercase tracking-wider flex items-center gap-1.5">
-                  <Bot className="w-3.5 h-3.5 text-[#F1C86A]" />
+                  <Bot className="w-3.5 h-3.5 text-[#4CD7F6]" />
                   {isAr ? 'الوكلاء النشطون' : 'Active Swarm Roster'}
                 </h3>
                 {activeFilterAgent && (
                   <button
                     onClick={() => setActiveFilterAgent(null)}
-                    className="text-[11px] text-[#F1C86A] hover:underline"
+                    className="text-[11px] text-[#4CD7F6] hover:underline"
                   >
                     {isAr ? `إلغاء التصفية (@${activeFilterAgent})` : `Clear filter (@${activeFilterAgent})`}
                   </button>
@@ -347,7 +347,7 @@ export function SwarmVisualizer({
                       className={cn(
                         'p-3 rounded-xl border transition-all cursor-pointer flex flex-col justify-between group relative overflow-hidden',
                         isSelected
-                          ? 'bg-[var(--ac-control-hover)] border-[#F1C86A] shadow-lg shadow-[#F1C86A]/10'
+                          ? 'bg-[var(--ac-control-hover)] border-[#4CD7F6] shadow-lg shadow-[#4CD7F6]/10'
                           : 'bg-[var(--ac-bg-code)] border-[var(--ac-border-subtle)] hover:border-white/15 hover:bg-[var(--ac-control-hover)]',
                       )}
                     >
@@ -401,7 +401,7 @@ export function SwarmVisualizer({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-4 bg-[var(--ac-bg-surface)] border-b border-[var(--ac-border)] shrink-0 max-h-48 overflow-y-auto">
               {planText && (
                 <div className="p-3 rounded-xl bg-[var(--ac-bg-code)] border border-[var(--ac-border-subtle)] space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#F1C86A]">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#4CD7F6]">
                     <Compass className="w-3.5 h-3.5" />
                     <span>{isAr ? 'خطة التنفيذ الحالية' : 'Active Workflow Plan'}</span>
                   </div>
@@ -444,7 +444,7 @@ export function SwarmVisualizer({
           <div className="flex-1 flex flex-col min-h-[200px] bg-[var(--ac-bg-canvas)] overflow-hidden">
             <div className="flex items-center justify-between px-4 py-2 bg-[var(--ac-bg-surface)] border-b border-[var(--ac-border-subtle)] text-xs text-[var(--ac-text-muted)] shrink-0">
               <div className="flex items-center gap-2">
-                <Hash className="w-3.5 h-3.5 text-[#F1C86A]" />
+                <Hash className="w-3.5 h-3.5 text-[#4CD7F6]" />
                 <span className="font-semibold text-[var(--ac-text)]">
                   {isAr ? 'سجل رسائل السرب' : 'Swarm Activity & Messages'}
                 </span>
@@ -520,12 +520,12 @@ export function SwarmVisualizer({
                     ? "أرسل توجيهاً أو أمراً للجلسة/السرب (مثال: '/swarm status' أو '@agent ...')"
                     : 'Send a message to the selected chat'
                 }
-                className="flex-1 bg-[var(--ac-bg-elevated)] border border-[var(--ac-border)] rounded-lg px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#F1C86A]"
+                className="flex-1 bg-[var(--ac-bg-elevated)] border border-[var(--ac-border)] rounded-lg px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#4CD7F6]"
               />
               <button
                 onClick={handleSend}
                 disabled={!boardInput.trim()}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F1C86A] hover:bg-[#FFD34D] text-[#211909] shadow-md shadow-[#F1C86A]/20 active:scale-95 transition-all disabled:opacity-40 cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#4CD7F6] hover:bg-[#8FE9FF] text-[var(--ac-gold-text)] shadow-md shadow-[#4CD7F6]/20 active:scale-95 transition-all disabled:opacity-40 cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>{isAr ? 'إرسال' : 'Send'}</span>

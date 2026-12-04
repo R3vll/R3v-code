@@ -80,8 +80,8 @@ export function HeaderBar({
       label: t('connecting'),
       color: 'var(--ac-warning)',
       dotBg: 'var(--ac-warning)',
-      borderColor: 'rgba(245, 196, 81, 0.35)',
-      pillBg: 'rgba(245, 196, 81, 0.10)',
+      borderColor: 'rgba(76, 215, 246, 0.35)',
+      pillBg: 'rgba(76, 215, 246, 0.10)',
       Icon: Loader2,
     },
     disconnected: {

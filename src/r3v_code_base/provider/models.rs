@@ -1145,15 +1145,11 @@ pub fn provider_for_model_with_hint(
     }
     if model.contains('@') {
         Some("openrouter")
-    } else if crate::r3v_code_provider_core::model_id::matches_known_model(
-        model,
-        ALL_CLAUDE_MODELS,
-    ) {
+    } else if crate::r3v_code_provider_core::model_id::matches_known_model(model, ALL_CLAUDE_MODELS)
+    {
         Some("claude")
-    } else if crate::r3v_code_provider_core::model_id::matches_known_model(
-        model,
-        ALL_OPENAI_MODELS,
-    ) {
+    } else if crate::r3v_code_provider_core::model_id::matches_known_model(model, ALL_OPENAI_MODELS)
+    {
         Some("openai")
     } else if crate::provider::bedrock::BedrockProvider::is_bedrock_model_id(model) {
         Some("bedrock")

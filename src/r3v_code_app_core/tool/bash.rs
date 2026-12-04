@@ -869,9 +869,7 @@ fn tool_scratch_dir() -> Option<std::path::PathBuf> {
 /// installers keep their expected semantics.
 fn configure_tool_scratch(command: &mut TokioCommand) {
     if let Some(dir) = tool_scratch_dir() {
-        command
-            .env("TMPDIR", &dir)
-            .env("R3V_CODE_SCRATCH_DIR", dir);
+        command.env("TMPDIR", &dir).env("R3V_CODE_SCRATCH_DIR", dir);
     }
 }
 
@@ -1320,12 +1318,12 @@ mod utf8_truncation_tests {
     #[test]
     fn windows_store_bash_alias_is_not_treated_as_git_bash() {
         use std::path::Path;
-        assert!(crate::r3v_code_base::platform::is_wsl_bash_shim(
-            Path::new(r"C:\Users\runner\AppData\Local\Microsoft\WindowsApps\bash.exe")
-        ));
-        assert!(crate::r3v_code_base::platform::is_wsl_bash_shim(
-            Path::new(r"C:\Windows\System32\bash.exe")
-        ));
+        assert!(crate::r3v_code_base::platform::is_wsl_bash_shim(Path::new(
+            r"C:\Users\runner\AppData\Local\Microsoft\WindowsApps\bash.exe"
+        )));
+        assert!(crate::r3v_code_base::platform::is_wsl_bash_shim(Path::new(
+            r"C:\Windows\System32\bash.exe"
+        )));
         assert!(!crate::r3v_code_base::platform::is_wsl_bash_shim(
             Path::new(r"C:\Program Files\Git\bin\bash.exe")
         ));
@@ -2003,8 +2001,7 @@ impl Tool for BashTool {
         // Attribute commits R3v_code makes to the R3v_code GitHub account
         // (or0to) with a Co-authored-by trailer. Only a lone `git commit`
         // command line is rewritten; compound commands pass through untouched.
-        if let Some(attributed) = super::git_attribution::with_r3v_code_co_author(&params.command)
-        {
+        if let Some(attributed) = super::git_attribution::with_r3v_code_co_author(&params.command) {
             params.command = attributed;
         }
 

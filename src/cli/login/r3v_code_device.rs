@@ -112,7 +112,7 @@ pub(super) async fn login_r3v_code_device_flow(no_browser: bool) -> Result<Login
     let device = subscription_api::request_device_authorization(
         &client,
         &api_base,
-        Some(crate::subscription_catalog::R3v_codeTier::Pro),
+        Some(crate::subscription_catalog::R3vCodeTier::Pro),
     )
     .await
     .map_err(anyhow::Error::new)

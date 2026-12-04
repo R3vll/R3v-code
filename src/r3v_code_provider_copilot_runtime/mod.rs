@@ -279,10 +279,7 @@ impl CopilotApiProvider {
         self.premium_mode
             .store(mode as u8, std::sync::atomic::Ordering::Relaxed);
         if mode != PremiumMode::Normal {
-            crate::r3v_code_base::logging::info(&format!(
-                "Copilot premium mode set to {:?}",
-                mode
-            ));
+            crate::r3v_code_base::logging::info(&format!("Copilot premium mode set to {:?}", mode));
         }
     }
 
@@ -541,8 +538,7 @@ impl CopilotApiProvider {
                 .header("Vscode-Sessionid", &self.session_id)
                 .header("Vscode-Machineid", &self.machine_id)
                 .json(&body);
-            let resp =
-                crate::r3v_code_provider_core::transport::send_stream_request(request).await;
+            let resp = crate::r3v_code_provider_core::transport::send_stream_request(request).await;
 
             let resp = match resp {
                 Ok(r) => r,

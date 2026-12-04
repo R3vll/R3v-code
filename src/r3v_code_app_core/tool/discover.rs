@@ -1994,8 +1994,7 @@ mod tests {
             "{request}"
         );
         assert!(
-            lower
-                .contains("x-r3v_code-discovery-request-id: aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"),
+            lower.contains("x-r3v_code-discovery-request-id: aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"),
             "{request}"
         );
         assert!(

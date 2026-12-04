@@ -4545,8 +4545,7 @@ awaitAll(items)
     /// "uploadFile requires file or files".
     #[tokio::test]
     async fn upload_sends_inline_base64_files() {
-        let dir =
-            std::env::temp_dir().join(format!("r3v_code-upload-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("r3v_code-upload-test-{}", std::process::id()));
         tokio::fs::create_dir_all(&dir).await.expect("temp dir");
         let path = dir.join("payload.json");
         tokio::fs::write(&path, br#"{"a":1}"#)

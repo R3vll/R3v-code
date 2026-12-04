@@ -1304,8 +1304,10 @@ impl PickerKind {
                 // Include the pretty name so a query like "opus 4.8" matches
                 // the row even though the underlying id is `claude-opus-4-8`.
                 let pretty =
-                    crate::r3v_code_tui::tui::app::helpers::model_names::pretty_known_model_family(&entry.name)
-                        .unwrap_or_default();
+                    crate::r3v_code_tui::tui::app::helpers::model_names::pretty_known_model_family(
+                        &entry.name,
+                    )
+                    .unwrap_or_default();
                 format!(
                     "{} {} {} {} {}",
                     entry.name, pretty, provider, method, detail

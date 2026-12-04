@@ -789,9 +789,7 @@ pub(in crate::r3v_code_tui::tui::app) async fn connect_with_retry(
     }
 }
 
-pub(in crate::r3v_code_tui::tui::app) async fn handle_post_connect<
-    B: ratatui::backend::Backend,
->(
+pub(in crate::r3v_code_tui::tui::app) async fn handle_post_connect<B: ratatui::backend::Backend>(
     app: &mut App,
     terminal: &mut ratatui::Terminal<B>,
     remote: &mut RemoteConnection,

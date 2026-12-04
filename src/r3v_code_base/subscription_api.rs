@@ -3,7 +3,7 @@
 //! All bearer credentials are sent in authorization headers or JSON response
 //! bodies. They are never placed in URLs, redirects, or diagnostic messages.
 
-use crate::subscription_catalog::{self, R3v_codeTier};
+use crate::subscription_catalog::{self, R3vCodeTier};
 use anyhow::{Context, Result};
 use reqwest::{StatusCode, header::RETRY_AFTER};
 use serde::{Deserialize, Serialize};
@@ -41,8 +41,8 @@ pub struct SubscriptionMe {
 }
 
 impl SubscriptionMe {
-    pub fn parsed_tier(&self) -> Option<R3v_codeTier> {
-        R3v_codeTier::parse(&self.tier)
+    pub fn parsed_tier(&self) -> Option<R3vCodeTier> {
+        R3vCodeTier::parse(&self.tier)
     }
 
     pub fn has_active_paid_plan(&self) -> bool {
@@ -227,7 +227,7 @@ fn error_code(body: &str) -> Option<String> {
 pub async fn request_device_authorization(
     client: &reqwest::Client,
     api_base: &str,
-    requested_tier: Option<R3v_codeTier>,
+    requested_tier: Option<R3vCodeTier>,
 ) -> std::result::Result<DeviceAuthorization, AccountApiError> {
     let url = endpoint_url(api_base, "auth/device");
     let mut payload = serde_json::json!({ "client_name": "r3v_code-cli" });
@@ -546,7 +546,7 @@ mod tests {
             "manage_url": "https://r3v_code.sh/account"
         }"#;
         let me: SubscriptionMe = serde_json::from_str(json).expect("parse");
-        assert_eq!(me.parsed_tier(), Some(R3v_codeTier::Flagship));
+        assert_eq!(me.parsed_tier(), Some(R3vCodeTier::Flagship));
         assert!(me.has_active_paid_plan());
         assert_eq!(
             me.manage_url.as_deref(),
@@ -577,7 +577,7 @@ mod tests {
             vec![],
             r#"{"device_code":"secret","flow_id":"public-flow","verification_uri":"https://r3v_code.sh/account","verification_uri_complete":"https://r3v_code.sh/account?flow=public-flow","verify_url":"https://r3v_code.sh/account?flow=public-flow","expires_in":600,"interval":3}"#.to_string(),
         )]);
-        let result = request_device_authorization(&client(), &base, Some(R3v_codeTier::Pro))
+        let result = request_device_authorization(&client(), &base, Some(R3vCodeTier::Pro))
             .await
             .expect("device auth");
         assert_eq!(result.device_code, "secret");
@@ -592,7 +592,7 @@ mod tests {
             vec![],
             r#"{"device_code":"do-not-echo","verify_url":"https://old.example/login"}"#.to_string(),
         )]);
-        let error = request_device_authorization(&client(), &base, Some(R3v_codeTier::Pro))
+        let error = request_device_authorization(&client(), &base, Some(R3vCodeTier::Pro))
             .await
             .expect_err("legacy response rejected");
         assert_eq!(error, AccountApiError::LegacyBackend);

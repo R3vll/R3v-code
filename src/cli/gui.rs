@@ -12,10 +12,10 @@ use std::time::{Duration, Instant};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{Notify, OnceCell, mpsc, oneshot, watch};
 
+use crate::protocol::{Request, ServerEvent};
 use crate::r3v_code_app_core::server::{connect_socket, socket_path};
 use crate::r3v_code_app_core::transport::{ReadHalf, WriteHalf};
 use crate::r3v_code_provider_core::{EventStream, Provider};
-use crate::protocol::{Request, ServerEvent};
 use crate::server::Client;
 
 #[path = "../r3v_code_app_core/server/debug_sessions_index.rs"]
@@ -2419,7 +2419,10 @@ impl Bridge {
         // arrives as that label rather than as a routable model id. Translate it
         // back before the request leaves the bridge; otherwise the gateway is
         // asked for a model named after our own UI copy and the switch fails.
-        let model = crate::r3v_code_app_core::agent::free_pool_rotation::resolve_free_pool_model_selection(model)
+        let model =
+            crate::r3v_code_app_core::agent::free_pool_rotation::resolve_free_pool_model_selection(
+                model,
+            )
             .unwrap_or(model);
         let target = if self.is_owned_selected(selected) {
             Some(OWN_CHAT)
@@ -6952,7 +6955,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn desktop_host_filename_matches_build_and_installer() {
-        const DESKTOP_HOST_FILENAME: &str = "R3v_code.Desktop.exe";
+        const DESKTOP_HOST_FILENAME: &str = "R3v-code.Desktop.exe";
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let build_rs = std::fs::read_to_string(root.join("build.rs"))
             .expect("build.rs is part of the source tree");
@@ -6983,7 +6986,7 @@ mod tests {
 
     /// The GUI host is its own PE, so it needs its own structural checks.
     ///
-    /// The 1.1.21 host (`R3v_code.Desktop.exe`, sha256 `f61b747a…`) was
+    /// The 1.1.21 host (`R3v-code.Desktop.exe`, sha256 `f61b747a…`) was
     /// reported malicious by 11 engines and tagged `overlay`: `build.rs`
     /// appended a compiled VERSIONINFO `.res` after the last section, which left
     /// a PE overlay *and* made Windows read ProductName/CompanyName/
@@ -6994,7 +6997,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn release_guards_cover_the_gui_host_too() {
-        const DESKTOP_HOST_FILENAME: &str = "R3v_code.Desktop.exe";
+        const DESKTOP_HOST_FILENAME: &str = "R3v-code.Desktop.exe";
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         assert!(
             root.join("scripts").join("verify-pe-metadata.py").is_file(),
@@ -7010,7 +7013,7 @@ mod tests {
                 .unwrap_or_else(|_| panic!("{} is part of the source tree", entry.display()));
 
             // `release.yml` names the host file literally; `release-build.sh`
-            // assigns it to a shell variable (HOST=.../R3v_code.Desktop.exe)
+            // assigns it to a shell variable (HOST=.../R3v-code.Desktop.exe)
             // and passes "$HOST". Both are valid as long as the variable really
             // resolves to the host, so collect the variable names whose
             // assignment mentions the filename and accept either form.

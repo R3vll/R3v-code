@@ -172,9 +172,9 @@ pub(super) async fn await_reload_signal(
             "Server: graceful shutdown completed for reload request={} after {}ms state={}",
             signal.request_id,
             reload_started.elapsed().as_millis(),
-            crate::r3v_code_app_core::server::reload_state_summary(
-                std::time::Duration::from_secs(60)
-            )
+            crate::r3v_code_app_core::server::reload_state_summary(std::time::Duration::from_secs(
+                60
+            ))
         ));
         super::reload_trace::record_value(
             &signal.request_id,

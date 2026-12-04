@@ -333,9 +333,7 @@ pub fn is_enabled() -> bool {
 /// across shells so the onboarding "Telemetry settings" screen can honor the
 /// choice without asking the user to edit their environment.
 fn opt_out_marker_path() -> Option<std::path::PathBuf> {
-    storage::r3v_code_dir()
-        .ok()
-        .map(|d| d.join("no_telemetry"))
+    storage::r3v_code_dir().ok().map(|d| d.join("no_telemetry"))
 }
 
 /// Whether telemetry is disabled by an environment variable rather than by the

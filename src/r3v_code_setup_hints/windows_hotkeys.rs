@@ -410,12 +410,7 @@ mod tests {
     #[test]
     fn listener_script_registers_each_entry_and_dispatches_dirs() {
         let entries = vec![
-            hk(
-                "win+shift+f23",
-                "C:\\Users\\u\\r3v_code",
-                "r3v_code",
-                false,
-            ),
+            hk("win+shift+f23", "C:\\Users\\u\\r3v_code", "r3v_code", false),
             hk("cmd+'", "$HOME", "home", false),
             hk("cmd+shift+'", "$LAST_REPO", "self-dev", true),
         ];

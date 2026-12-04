@@ -79,13 +79,12 @@ pub fn resolve_dual_credential_auth(
     // A single canonical parser decides whether `runtime_provider` explicitly
     // pins OAuth or API key for *this* provider. This replaces the per-provider
     // hand-written alias matches that used to drift apart.
-    let forced =
-        crate::r3v_code_provider_core::pinned_mode_for(dual, runtime_provider).map(|mode| {
-            match mode {
-                crate::r3v_code_provider_core::AuthMode::Oauth => ActiveCredential::OAuth,
-                crate::r3v_code_provider_core::AuthMode::ApiKey => ActiveCredential::ApiKey,
-            }
-        });
+    let forced = crate::r3v_code_provider_core::pinned_mode_for(dual, runtime_provider).map(
+        |mode| match mode {
+            crate::r3v_code_provider_core::AuthMode::Oauth => ActiveCredential::OAuth,
+            crate::r3v_code_provider_core::AuthMode::ApiKey => ActiveCredential::ApiKey,
+        },
+    );
 
     let (has_oauth, has_api_key) = match dual {
         crate::r3v_code_provider_core::DualAuthProvider::Anthropic => {

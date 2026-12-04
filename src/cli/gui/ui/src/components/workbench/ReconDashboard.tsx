@@ -390,7 +390,7 @@ export function ReconDashboard({
       {/* Top Banner / Target Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-[var(--ac-bg-surface)] border-b border-[var(--ac-border)] shrink-0">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-gradient-to-br from-[#F1C86A]/20 to-[#393124] border border-[#F1C86A]/30 text-[#F1C86A]">
+          <div className="p-2 rounded-xl bg-gradient-to-br from-[#4CD7F6]/20 to-[#0F2E3B] border border-[#4CD7F6]/30 text-[#4CD7F6]">
             <Shield className="w-5 h-5" />
           </div>
           <div>
@@ -423,7 +423,7 @@ export function ReconDashboard({
               setScanError(null);
             }}
             aria-label={isAr ? 'أداة الاستطلاع' : 'Recon tool'}
-            className="bg-[var(--ac-bg-elevated)] border border-[var(--ac-border)] rounded-lg px-2.5 py-1.5 text-xs font-mono text-[#F1C86A] outline-none focus:border-[#F1C86A]"
+            className="bg-[var(--ac-bg-elevated)] border border-[var(--ac-border)] rounded-lg px-2.5 py-1.5 text-xs font-mono text-[#4CD7F6] outline-none focus:border-[#4CD7F6]"
           >
             {RECON_TOOLS.map(tool => {
               const info = binaries.find(b => b.binary === tool);
@@ -448,7 +448,7 @@ export function ReconDashboard({
               aria-invalid={Boolean(scanError)}
               onKeyDown={e => e.key === 'Enter' && !e.nativeEvent.isComposing && handleStartScan()}
               placeholder={selectedTool === 'subfinder' ? 'example.com' : (isAr ? 'الهدف المصرح به' : 'Authorized target')}
-              className="w-full bg-[var(--ac-bg-elevated)] border border-[var(--ac-border)] rounded-lg pl-9 pr-3 py-1.5 text-xs font-mono text-[var(--ac-text)] placeholder:text-[var(--ac-text-dim)] focus:outline-none focus:border-[#F1C86A]"
+              className="w-full bg-[var(--ac-bg-elevated)] border border-[var(--ac-border)] rounded-lg pl-9 pr-3 py-1.5 text-xs font-mono text-[var(--ac-text)] placeholder:text-[var(--ac-text-dim)] focus:outline-none focus:border-[#4CD7F6]"
             />
           </div>
 
@@ -458,7 +458,7 @@ export function ReconDashboard({
             onChange={e => setExtraArgs(e.target.value)}
             aria-label={isAr ? 'وسائط اختيارية' : 'Optional arguments'}
             placeholder={isAr ? 'وسائط JSON أو نصية' : 'Optional JSON/args...'}
-            className="w-36 bg-[var(--ac-bg-elevated)] border border-[var(--ac-border)] rounded-lg px-2.5 py-1.5 text-xs font-mono text-[var(--ac-text)] placeholder:text-[var(--ac-text-dim)] focus:outline-none focus:border-[#F1C86A]"
+            className="w-36 bg-[var(--ac-bg-elevated)] border border-[var(--ac-border)] rounded-lg px-2.5 py-1.5 text-xs font-mono text-[var(--ac-text)] placeholder:text-[var(--ac-text-dim)] focus:outline-none focus:border-[#4CD7F6]"
           />
 
           <button
@@ -466,7 +466,7 @@ export function ReconDashboard({
             disabled={!target.trim() || isScanning || connection !== 'connected' || selectedBinInfo?.present === false}
             className={cn(
               'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all shadow-md active:scale-95 shrink-0 cursor-pointer disabled:opacity-40',
-              isScanning ? 'bg-rose-500 text-white' : 'bg-[#F1C86A] hover:bg-[#FFD34D] text-[#211909] shadow-[#F1C86A]/20',
+              isScanning ? 'bg-rose-500 text-white' : 'bg-[#4CD7F6] hover:bg-[#8FE9FF] text-[var(--ac-gold-text)] shadow-[#4CD7F6]/20',
             )}
           >
             {isScanning ? (
@@ -489,7 +489,7 @@ export function ReconDashboard({
             title={isAr ? 'تحديث حالة الأدوات' : 'Refresh tool availability'}
             className="p-1.5 rounded-lg bg-[var(--ac-bg-elevated)] hover:bg-[var(--ac-control-hover)] text-[var(--ac-text)] border border-[var(--ac-border-subtle)] transition-colors cursor-pointer"
           >
-            <RefreshCw className={cn('w-4 h-4', loadingDoctor && 'animate-spin text-[#F1C86A]')} />
+            <RefreshCw className={cn('w-4 h-4', loadingDoctor && 'animate-spin text-[#4CD7F6]')} />
           </button>
 
           {hasAnyResults && (
@@ -520,7 +520,7 @@ export function ReconDashboard({
             aria-pressed={selectedTool === bin.binary}
             className={cn(
               'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono border transition-all cursor-pointer',
-              selectedTool === bin.binary && 'ring-1 ring-[#F1C86A]',
+              selectedTool === bin.binary && 'ring-1 ring-[#4CD7F6]',
               bin.present
                 ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
                 : 'bg-zinc-900/80 text-[var(--ac-text-dim)] border-[var(--ac-border-subtle)]',
@@ -563,7 +563,7 @@ export function ReconDashboard({
           onClick={() => setActiveTab('subdomains')}
           className={cn(
             'p-3 rounded-xl border transition-all cursor-pointer',
-            activeTab === 'subdomains' ? 'bg-[var(--ac-bg-elevated)] border-[#F1C86A]/50 shadow-md' : 'bg-[var(--ac-bg-surface)] border-[var(--ac-border-subtle)] hover:border-[var(--ac-border)]',
+            activeTab === 'subdomains' ? 'bg-[var(--ac-bg-elevated)] border-[#4CD7F6]/50 shadow-md' : 'bg-[var(--ac-bg-surface)] border-[var(--ac-border-subtle)] hover:border-[var(--ac-border)]',
           )}
         >
           <div className="flex items-center justify-between text-[var(--ac-text-muted)] text-xs mb-1">
@@ -579,7 +579,7 @@ export function ReconDashboard({
           onClick={() => setActiveTab('ports')}
           className={cn(
             'p-3 rounded-xl border transition-all cursor-pointer',
-            activeTab === 'ports' ? 'bg-[var(--ac-bg-elevated)] border-[#F1C86A]/50 shadow-md' : 'bg-[var(--ac-bg-surface)] border-[var(--ac-border-subtle)] hover:border-[var(--ac-border)]',
+            activeTab === 'ports' ? 'bg-[var(--ac-bg-elevated)] border-[#4CD7F6]/50 shadow-md' : 'bg-[var(--ac-bg-surface)] border-[var(--ac-border-subtle)] hover:border-[var(--ac-border)]',
           )}
         >
           <div className="flex items-center justify-between text-[var(--ac-text-muted)] text-xs mb-1">
@@ -595,7 +595,7 @@ export function ReconDashboard({
           onClick={() => setActiveTab('http')}
           className={cn(
             'p-3 rounded-xl border transition-all cursor-pointer',
-            activeTab === 'http' ? 'bg-[var(--ac-bg-elevated)] border-[#F1C86A]/50 shadow-md' : 'bg-[var(--ac-bg-surface)] border-[var(--ac-border-subtle)] hover:border-[var(--ac-border)]',
+            activeTab === 'http' ? 'bg-[var(--ac-bg-elevated)] border-[#4CD7F6]/50 shadow-md' : 'bg-[var(--ac-bg-surface)] border-[var(--ac-border-subtle)] hover:border-[var(--ac-border)]',
           )}
         >
           <div className="flex items-center justify-between text-[var(--ac-text-muted)] text-xs mb-1">
@@ -611,7 +611,7 @@ export function ReconDashboard({
           onClick={() => setActiveTab('vulns')}
           className={cn(
             'p-3 rounded-xl border transition-all cursor-pointer',
-            activeTab === 'vulns' ? 'bg-[var(--ac-bg-elevated)] border-[#F1C86A]/50 shadow-md' : 'bg-[var(--ac-bg-surface)] border-[var(--ac-border-subtle)] hover:border-[var(--ac-border)]',
+            activeTab === 'vulns' ? 'bg-[var(--ac-bg-elevated)] border-[#4CD7F6]/50 shadow-md' : 'bg-[var(--ac-bg-surface)] border-[var(--ac-border-subtle)] hover:border-[var(--ac-border)]',
           )}
         >
           <div className="flex items-center justify-between text-[var(--ac-text-muted)] text-xs mb-1">
@@ -634,10 +634,10 @@ export function ReconDashboard({
             onClick={() => setActiveTab('raw')}
             className={cn(
               'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer',
-              activeTab === 'raw' ? 'bg-[var(--ac-control-hover)] text-[#F1C86A] shadow-sm border border-[var(--ac-border)]' : 'text-[var(--ac-text-muted)] hover:text-[var(--ac-text)]',
+              activeTab === 'raw' ? 'bg-[var(--ac-control-hover)] text-[#4CD7F6] shadow-sm border border-[var(--ac-border)]' : 'text-[var(--ac-text-muted)] hover:text-[var(--ac-text)]',
             )}
           >
-            <Terminal className="w-3.5 h-3.5 text-[#F1C86A]" />
+            <Terminal className="w-3.5 h-3.5 text-[#4CD7F6]" />
             <span>{isAr ? 'المخرجات' : 'Output'} ({rawOutputs.length})</span>
           </button>
 
@@ -645,7 +645,7 @@ export function ReconDashboard({
             onClick={() => setActiveTab('subdomains')}
             className={cn(
               'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer',
-              activeTab === 'subdomains' ? 'bg-[var(--ac-control-hover)] text-[#F1C86A] shadow-sm border border-[var(--ac-border)]' : 'text-[var(--ac-text-muted)] hover:text-[var(--ac-text)]',
+              activeTab === 'subdomains' ? 'bg-[var(--ac-control-hover)] text-[#4CD7F6] shadow-sm border border-[var(--ac-border)]' : 'text-[var(--ac-text-muted)] hover:text-[var(--ac-text)]',
             )}
           >
             <Globe className="w-3.5 h-3.5 text-sky-400" />
@@ -656,7 +656,7 @@ export function ReconDashboard({
             onClick={() => setActiveTab('http')}
             className={cn(
               'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer',
-              activeTab === 'http' ? 'bg-[var(--ac-control-hover)] text-[#F1C86A] shadow-sm border border-[var(--ac-border)]' : 'text-[var(--ac-text-muted)] hover:text-[var(--ac-text)]',
+              activeTab === 'http' ? 'bg-[var(--ac-control-hover)] text-[#4CD7F6] shadow-sm border border-[var(--ac-border)]' : 'text-[var(--ac-text-muted)] hover:text-[var(--ac-text)]',
             )}
           >
             <Server className="w-3.5 h-3.5 text-emerald-400" />
@@ -667,7 +667,7 @@ export function ReconDashboard({
             onClick={() => setActiveTab('ports')}
             className={cn(
               'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer',
-              activeTab === 'ports' ? 'bg-[var(--ac-control-hover)] text-[#F1C86A] shadow-sm border border-[var(--ac-border)]' : 'text-[var(--ac-text-muted)] hover:text-[var(--ac-text)]',
+              activeTab === 'ports' ? 'bg-[var(--ac-control-hover)] text-[#4CD7F6] shadow-sm border border-[var(--ac-border)]' : 'text-[var(--ac-text-muted)] hover:text-[var(--ac-text)]',
             )}
           >
             <Radio className="w-3.5 h-3.5 text-amber-400" />
@@ -678,7 +678,7 @@ export function ReconDashboard({
             onClick={() => setActiveTab('vulns')}
             className={cn(
               'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer',
-              activeTab === 'vulns' ? 'bg-[var(--ac-control-hover)] text-[#F1C86A] shadow-sm border border-[var(--ac-border)]' : 'text-[var(--ac-text-muted)] hover:text-[var(--ac-text)]',
+              activeTab === 'vulns' ? 'bg-[var(--ac-control-hover)] text-[#4CD7F6] shadow-sm border border-[var(--ac-border)]' : 'text-[var(--ac-text-muted)] hover:text-[var(--ac-text)]',
             )}
           >
             <AlertOctagon className="w-3.5 h-3.5 text-rose-400" />
@@ -719,8 +719,8 @@ export function ReconDashboard({
       <div className="flex-1 overflow-auto p-4 min-h-0">
         {!hasAnyResults ? (
           <div className="flex flex-col items-center justify-center h-full py-10 text-center">
-            <div className="w-14 h-14 rounded-2xl bg-[#F1C86A]/10 border border-[#F1C86A]/20 flex items-center justify-center mb-3">
-              <Shield className="w-7 h-7 text-[#F1C86A]" />
+            <div className="w-14 h-14 rounded-2xl bg-[#4CD7F6]/10 border border-[#4CD7F6]/20 flex items-center justify-center mb-3">
+              <Shield className="w-7 h-7 text-[#4CD7F6]" />
             </div>
             <h3 className="text-sm font-bold text-[var(--ac-text)] mb-1">
               {isAr ? 'لا توجد نتائج استطلاع بعد' : 'No Reconnaissance Results Yet'}
@@ -737,7 +737,7 @@ export function ReconDashboard({
               <div key={idx} className="rounded-xl border border-[var(--ac-border)] bg-[var(--ac-bg-canvas)] overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-[var(--ac-bg-code)] border-b border-[var(--ac-border-subtle)] text-xs">
                   <div className="flex flex-wrap items-center gap-2 min-w-0 font-mono break-all">
-                    <span className="text-[#F1C86A] font-bold">{run.tool}</span>
+                    <span className="text-[#4CD7F6] font-bold">{run.tool}</span>
                     <span className="text-[var(--ac-text-muted)]">→</span>
                     <span className="text-[var(--ac-text)]">{run.target}</span>
                     {run.title && <span className="text-[var(--ac-text-dim)]">({run.title})</span>}
@@ -823,7 +823,7 @@ ${body}`);
                 <tbody className="divide-y divide-white/[0.03]">
                   {subdomains.map(sub => (
                     <tr key={sub.id} className="hover:bg-white/[0.02]">
-                      <td className="py-2 px-3 text-[#F1C86A] font-semibold">{sub.subdomain}</td>
+                      <td className="py-2 px-3 text-[#4CD7F6] font-semibold">{sub.subdomain}</td>
                       <td className="py-2 px-3 text-[var(--ac-text)]">{sub.ip}</td>
                       <td className="py-2 px-3">{getStatusBadge(sub.statusCode)}</td>
                       <td className="py-2 px-3 text-[var(--ac-text-muted)]">{sub.source}</td>

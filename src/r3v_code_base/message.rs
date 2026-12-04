@@ -1,7 +1,7 @@
+use crate::logging;
 use crate::r3v_code_background_types::{
     BackgroundTaskCompleted, BackgroundTaskProgressEvent, BackgroundTaskStatus,
 };
-use crate::logging;
 use base64::Engine as _;
 use regex::Regex;
 use std::collections::HashSet;

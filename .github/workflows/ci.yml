@@ -178,6 +178,24 @@ jobs:
         shell: powershell
         run: ./scripts/tests/gui-launcher.tests.ps1 -Launcher "target/${{ matrix.target }}/release/R3v-code.Desktop.exe"
 
+      # Keep the Windows release binaries as a downloadable artifact so the
+      # exe can be fetched from a PR run even though the ci build job does
+      # not publish a release. Windows only: the other matrix legs build
+      # different targets and must not upload under this name.
+      # `if: always()` so the binaries are still kept when an earlier
+      # Windows-only guard step fails; it does not mask the job result —
+      # a failed step still fails the job, and `if-no-files-found: error`
+      # fails this step too when the build itself produced nothing.
+      - name: Upload Windows build artifact
+        if: ${{ always() && runner.os == 'Windows' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: r3v_code-windows-x86_64
+          path: |
+            target/${{ matrix.target }}/release/r3v_code.exe
+            target/${{ matrix.target }}/release/R3v-code.Desktop.exe
+          if-no-files-found: error
+
   test:
     name: test (${{ matrix.os }})
     env:

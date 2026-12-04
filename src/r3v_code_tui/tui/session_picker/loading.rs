@@ -500,7 +500,7 @@ fn classify_session_source(
         return SessionSource::Cursor;
     }
 
-    SessionSource::R3v_code
+    SessionSource::R3vCode
 }
 
 fn collect_files_recursive(root: &Path, extension: &str) -> Vec<PathBuf> {
@@ -1455,7 +1455,7 @@ fn parse_r3v_code_session_info(
         server_name: None,
         server_icon: None,
         source,
-        resume_target: ResumeTarget::R3v_codeSession {
+        resume_target: ResumeTarget::R3vCodeSession {
             session_id: stem.to_string(),
         },
         external_path: None,

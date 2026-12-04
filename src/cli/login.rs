@@ -11,9 +11,9 @@ use crate::r3v_code_base::provider_catalog::{
 
 use super::provider_init::{ProviderChoice, login_provider_for_choice, save_named_api_key};
 
-mod r3v_code_device;
 mod existing_key_notice;
 mod next_step;
+mod r3v_code_device;
 mod scriptable;
 use scriptable::*;
 
@@ -280,7 +280,7 @@ pub async fn run_login_provider(
                 eprintln!("Imported {} existing auth source(s).", imported);
                 Ok(LoginFlowOutcome::Completed)
             }
-            LoginProviderTarget::R3v_code => login_r3v_code_flow(options.no_browser)
+            LoginProviderTarget::R3vCode => login_r3v_code_flow(options.no_browser)
                 .await
                 .map(|_| LoginFlowOutcome::Completed),
             LoginProviderTarget::Claude => login_claude_flow(account_label, options.no_browser)

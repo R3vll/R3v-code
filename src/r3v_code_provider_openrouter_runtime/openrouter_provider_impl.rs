@@ -1,8 +1,6 @@
 use super::openrouter_sse_stream::run_stream_with_retries;
 use super::*;
-use crate::r3v_code_base::provider::{
-    ModelCatalogRefreshSummary, summarize_model_catalog_refresh,
-};
+use crate::r3v_code_base::provider::{ModelCatalogRefreshSummary, summarize_model_catalog_refresh};
 
 #[async_trait]
 impl Provider for OpenRouterProvider {
@@ -1047,9 +1045,7 @@ impl OpenRouterProvider {
     ) -> Option<crate::r3v_code_provider_openrouter::DiskCache> {
         match self.foreground_cache_namespace() {
             Some(namespace) => {
-                crate::r3v_code_provider_openrouter::load_disk_cache_entry_for_namespace(
-                    &namespace,
-                )
+                crate::r3v_code_provider_openrouter::load_disk_cache_entry_for_namespace(&namespace)
             }
             None => crate::r3v_code_provider_openrouter::load_disk_cache_entry(),
         }

@@ -2857,9 +2857,9 @@ pub(super) fn handle_visible_copy_shortcut(
 }
 
 fn visible_copy_shortcut_key(code: KeyCode, modifiers: KeyModifiers) -> Option<char> {
-    if let Some(key) = crate::r3v_code_tui::tui::keybind::shortcut_char_for_macos_option_shift_key(
-        code, modifiers,
-    ) {
+    if let Some(key) =
+        crate::r3v_code_tui::tui::keybind::shortcut_char_for_macos_option_shift_key(code, modifiers)
+    {
         return Some(key);
     }
 

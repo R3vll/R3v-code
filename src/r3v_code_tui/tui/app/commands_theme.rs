@@ -10,9 +10,7 @@
 //! two commands are separate: `/theme` picks the base, `/colors` retunes it.
 
 use super::{App, DisplayMessage};
-use crate::r3v_code_tui_style::presets::{
-    MOODS, PRESETS, ThemeSeed, mood_preset_id, preset_by_id,
-};
+use crate::r3v_code_tui_style::presets::{MOODS, PRESETS, ThemeSeed, mood_preset_id, preset_by_id};
 use serde::Serialize;
 
 /// Title attached to the `/theme` listing message so the message renderer can
@@ -48,7 +46,7 @@ fn swatch_for(preset: &ThemeSeed) -> [(u8, u8, u8); 8] {
 const USAGE: &str = "Usage:\n  \
     /theme                  List looks, moods, and themes\n  \
     /theme <name>           Apply a mood or theme (saved to config, applied immediately)\n  \
-    /theme off              Restore the Royal Gold default\n\n\
+    /theme off              Restore the Royal Cyan default\n\n\
     moods: calm · vibrant · cozy · focus · paper · night";
 
 /// What the user asked for. Split out from [`handle_theme_command`] so the
@@ -216,7 +214,7 @@ fn mood_display_name(id: &str) -> String {
 fn clear_theme(app: &mut App) {
     match persist("") {
         Ok(()) => app.push_display_message(DisplayMessage::system(
-            "Theme cleared. Royal Gold is active.".to_string(),
+            "Theme cleared. Royal Cyan is active.".to_string(),
         )),
         Err(error) => app.push_display_message(DisplayMessage::error(format!(
             "Failed to clear the theme: {error}"

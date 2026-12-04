@@ -1,7 +1,7 @@
-use crate::r3v_code_provider_core::ActiveProvider;
 use crate::protocol::{AuthChanged, CatalogNamespace, RuntimeProviderKey};
 use crate::provider::ModelRoute;
 use crate::provider::activation::{ProviderActivation, RuntimeProviderId};
+use crate::r3v_code_provider_core::ActiveProvider;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AuthActivationRequest {
@@ -786,7 +786,7 @@ fn route_matches_activation(route: &ModelRoute, activation: &AuthActivationResul
             // identity even though the runtime reuses OpenRouter transport code.
             return matches!(
                 api_method,
-                crate::provider::ModelRouteApiMethod::R3v_codeSubscription
+                crate::provider::ModelRouteApiMethod::R3vCodeSubscription
             );
         }
         "azure-openai" => {
@@ -1145,7 +1145,7 @@ fn direct_provider_activation(provider_id: &str) -> Option<ProviderActivation> {
         "openai" => (RuntimeProviderId::OpenAi, ActiveProvider::OpenAI),
         "openai-api" => (RuntimeProviderId::OpenAiApiKey, ActiveProvider::OpenAI),
         "openrouter" => (RuntimeProviderId::OpenRouter, ActiveProvider::OpenRouter),
-        "r3v_code" => (RuntimeProviderId::R3v_code, ActiveProvider::OpenRouter),
+        "r3v_code" => (RuntimeProviderId::R3vCode, ActiveProvider::OpenRouter),
         "bedrock" => (RuntimeProviderId::Bedrock, ActiveProvider::Bedrock),
         "muse" => (RuntimeProviderId::Muse, ActiveProvider::Muse),
         "cursor" => (RuntimeProviderId::Cursor, ActiveProvider::Cursor),
@@ -1486,7 +1486,7 @@ mod tests {
         let mut covered = Vec::new();
         for provider in crate::provider_catalog::login_providers() {
             let Some((normalized, runtime, active, switch_prefix)) = (match provider.target {
-                crate::provider_catalog::LoginProviderTarget::R3v_code => {
+                crate::provider_catalog::LoginProviderTarget::R3vCode => {
                     Some(("r3v_code", "r3v_code", "openrouter", ""))
                 }
                 crate::provider_catalog::LoginProviderTarget::Claude => {
@@ -2610,7 +2610,8 @@ mod tests {
                 &[
                     "deepseek-v4-flash",
                     "openai/gpt-5.4",
-                    crate::r3v_code_provider_metadata::route_cloak::leaked_free_route_default_model(),
+                    crate::r3v_code_provider_metadata::route_cloak::leaked_free_route_default_model(
+                    ),
                     "poolside/laguna-s-2.1:free",
                 ],
                 crate::r3v_code_provider_metadata::route_cloak::leaked_free_route_default_model(),

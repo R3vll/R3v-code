@@ -2516,10 +2516,7 @@ pub(crate) fn side_pane_line_text(abs_line: usize) -> Option<String> {
 }
 
 pub(crate) fn input_pane_line_text(abs_line: usize) -> Option<String> {
-    copy_pane_line_text(
-        crate::r3v_code_tui::tui::CopySelectionPane::Input,
-        abs_line,
-    )
+    copy_pane_line_text(crate::r3v_code_tui::tui::CopySelectionPane::Input, abs_line)
 }
 
 fn copy_pane_line_count(pane: crate::r3v_code_tui::tui::CopySelectionPane) -> Option<usize> {

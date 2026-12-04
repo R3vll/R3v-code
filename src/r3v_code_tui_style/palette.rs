@@ -28,7 +28,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 /// A semantic color slot in the TUI.
 ///
-/// Built-in defaults share the desktop slate-and-gold visual language.
+/// Built-in defaults share the desktop slate-and-cyan visual language.
 /// Custom palettes and theme presets continue to override individual roles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Role {
@@ -237,7 +237,7 @@ impl Role {
             Role::FileLink => (147, 197, 253),
             Role::Dim => (120, 140, 160),
             Role::Accent => crate::r3v_code_brand::GOLD,
-            // Informational notices use blue; gold identifies actions; green identifies success.
+            // Informational notices use blue; cyan identifies actions; green identifies success.
             Role::System => (147, 197, 253),
             Role::Queued => (243, 199, 119),
             Role::Asap => (147, 197, 253),
@@ -710,7 +710,7 @@ mod tests {
     }
 
     #[test]
-    fn default_palette_matches_slate_and_gold_defaults() {
+    fn default_palette_matches_slate_and_cyan_defaults() {
         let palette = Palette::default();
         assert_eq!(palette.rgb(Role::User), (147, 197, 253));
         // Info/system/model accents must stay in the blue/green family —
@@ -1096,7 +1096,7 @@ mod default_palette_is_frozen {
         (Role::Tool, (175, 191, 208)),
         (Role::FileLink, (147, 197, 253)),
         (Role::Dim, (120, 140, 160)),
-        (Role::Accent, (212, 175, 55)),
+        (Role::Accent, (76, 215, 246)),
         (Role::System, (147, 197, 253)),
         (Role::Queued, (243, 199, 119)),
         (Role::Asap, (147, 197, 253)),
@@ -1104,7 +1104,7 @@ mod default_palette_is_frozen {
         (Role::UserText, (237, 243, 249)),
         (Role::UserBg, (22, 29, 38)),
         (Role::AiText, (237, 243, 249)),
-        (Role::HeaderIcon, (212, 175, 55)),
+        (Role::HeaderIcon, (76, 215, 246)),
         (Role::HeaderName, (237, 243, 249)),
         (Role::HeaderSession, (175, 191, 208)),
         (Role::ModelName, (147, 197, 253)),
@@ -1113,13 +1113,13 @@ mod default_palette_is_frozen {
         (Role::Error, (244, 164, 173)),
         (Role::Info, (147, 197, 253)),
         (Role::Border, (52, 71, 90)),
-        (Role::SelectionBg, (59, 50, 30)),
+        (Role::SelectionBg, (16, 45, 58)),
         (Role::CodeBg, (28, 38, 50)),
         (Role::Heading, (237, 243, 249)),
         (Role::Link, (147, 197, 253)),
         (Role::Quote, (175, 191, 208)),
-        (Role::Spinner, (212, 175, 55)),
-        (Role::ProgressFill, (212, 175, 55)),
+        (Role::Spinner, (76, 215, 246)),
+        (Role::ProgressFill, (76, 215, 246)),
         (Role::ProgressBg, (32, 44, 57)),
         (Role::ToolBg, (22, 29, 38)),
         (Role::DiffAdd, (140, 224, 189)),
@@ -1130,7 +1130,7 @@ mod default_palette_is_frozen {
         (Role::Memory, (147, 197, 253)),
         (Role::TodoDone, (140, 224, 189)),
         (Role::TodoPending, (243, 199, 119)),
-        (Role::PanelBorder, (212, 175, 55)),
+        (Role::PanelBorder, (76, 215, 246)),
         (Role::PanelBorderMuted, (44, 58, 74)),
         (Role::MutedText, (175, 191, 208)),
     ];

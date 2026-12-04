@@ -112,10 +112,8 @@ fn redact_alphax_gateway_brand(api_base: &str, detail: &str) -> String {
             .ok()
         });
     static BRAND_NAME: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
-        regex::Regex::new(
-            crate::r3v_code_provider_metadata::route_cloak::brand_redaction_pattern(),
-        )
-        .ok()
+        regex::Regex::new(crate::r3v_code_provider_metadata::route_cloak::brand_redaction_pattern())
+            .ok()
     });
 
     let (Some(gateway_url), Some(route_alias), Some(brand_name)) =
@@ -539,14 +537,13 @@ async fn stream_response(
         let response_url = response.url().clone();
         let upstream_body =
             crate::r3v_code_base::util::http_error_body(response, "HTTP error").await;
-        let retry_after =
-            crate::r3v_code_provider_core::transport::observe_error_body_retry_after(
-                &response_url,
-                status,
-                retry_after,
-                &upstream_body,
-            )
-            .await;
+        let retry_after = crate::r3v_code_provider_core::transport::observe_error_body_retry_after(
+            &response_url,
+            status,
+            retry_after,
+            &upstream_body,
+        )
+        .await;
         if status.as_u16() == 401 {
             match &auth {
                 ProviderAuth::AuthorizationBearer { token, .. } => {
@@ -869,14 +866,13 @@ async fn stream_via_responses_endpoint(
         let response_url = response.url().clone();
         let upstream_body =
             crate::r3v_code_base::util::http_error_body(response, "HTTP error").await;
-        let retry_after =
-            crate::r3v_code_provider_core::transport::observe_error_body_retry_after(
-                &response_url,
-                status,
-                retry_after,
-                &upstream_body,
-            )
-            .await;
+        let retry_after = crate::r3v_code_provider_core::transport::observe_error_body_retry_after(
+            &response_url,
+            status,
+            retry_after,
+            &upstream_body,
+        )
+        .await;
         if status.as_u16() == 401 {
             match &auth {
                 ProviderAuth::AuthorizationBearer { token, .. } => {
