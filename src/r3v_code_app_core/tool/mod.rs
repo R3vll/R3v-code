@@ -95,6 +95,7 @@ mod side_panel;
 mod skill;
 mod sqlmap;
 mod subfinder;
+mod summarize;
 mod todo;
 pub mod tool_help;
 mod unfurl;
@@ -1312,6 +1313,12 @@ impl Registry {
             Self::insert_tool_timed(&mut m, &mut timings, "install_uninstall", || {
                 install_uninstall::InstallUninstallTool
             });
+            Self::insert_tool_timed(
+                &mut m,
+                &mut timings,
+                "summarize",
+                summarize::SummarizeTool::new,
+            );
             let nonzero: Vec<String> = timings
                 .iter()
                 .filter(|(_, ms)| *ms > 0)
