@@ -444,6 +444,36 @@ function safeParseJson(raw: string): Record<string, unknown> {
   }
 }
 
+export interface AppUpdateStatus {
+  ok: boolean;
+  action: string;
+  /** True only when an update is actually available. */
+  available: boolean;
+  /** False when the check itself could not run — button stays hidden. */
+  checked: boolean;
+  kind: 'commits' | 'release' | 'both' | 'none';
+  behind_commits?: number | null;
+  ahead_commits?: number | null;
+  branch?: string | null;
+  current_version?: string;
+  current_sha?: string;
+  latest_release?: string | null;
+  /** Short reason the check failed; never shown to the user. */
+  error?: string | null;
+}
+
+export interface AppUpdateApplyResult {
+  ok: boolean;
+  action: string;
+  updated: boolean;
+  from_sha?: string | null;
+  to_sha?: string | null;
+  label?: string;
+  /** True when HEAD moved: restart R3v-code to use the new version. */
+  needs_restart: boolean;
+  error?: string | null;
+}
+
 class BridgeService {
   private ws: WebSocket | null = null;
   private status: ConnectionStatus = 'disconnected';
@@ -1726,6 +1756,70 @@ class BridgeService {
     if (result.cancelled) return null;
     if (result.path) return result.path;
     throw new Error('The folder picker did not return a path.');
+  }
+
+  /**
+   * GUI Update button visibility check. Silent by design: a failed check
+   * resolves to `{ available: false, checked: false }` and the button
+   * stays hidden — callers must not surface the error. Timeout 120 s:
+   * the check runs `git fetch` plus one GitHub API call on the bridge.
+   */
+  async checkAppUpdate(): Promise<AppUpdateStatus> {
+    try {
+      const result = await this.request<Record<string, unknown>>(
+        { action: 'app_update_check' },
+        120000,
+      );
+      return {
+        ok: result.ok === true,
+        action: 'app_update_check',
+        available: result.available === true,
+        checked: result.checked === true,
+        kind: (result.source as AppUpdateStatus['kind']) || 'none',
+        behind_commits:
+          typeof result.behind_commits === 'number' ? result.behind_commits : null,
+        ahead_commits:
+          typeof result.ahead_commits === 'number' ? result.ahead_commits : null,
+        branch: typeof result.branch === 'string' ? result.branch : null,
+        current_version:
+          typeof result.current_version === 'string' ? result.current_version : undefined,
+        current_sha: typeof result.current_sha === 'string' ? result.current_sha : undefined,
+        latest_release:
+          typeof result.latest_release === 'string' ? result.latest_release : null,
+        error: typeof result.error === 'string' ? result.error : null,
+      };
+    } catch {
+      // Offline / bridge down / timed out: hide the button, say nothing.
+      return {
+        ok: false,
+        action: 'app_update_check',
+        available: false,
+        checked: false,
+        kind: 'none',
+      };
+    }
+  }
+
+  /**
+   * Pressing Update: safe `git pull --ff-only` of the R3v-code checkout.
+   * Timeout 300 s: a pull over a slow link can take a while. The result
+   * tells the caller whether HEAD moved (`needs_restart`).
+   */
+  async applyAppUpdate(): Promise<AppUpdateApplyResult> {
+    const result = await this.request<Record<string, unknown>>(
+      { action: 'app_update_apply' },
+      300000,
+    );
+    return {
+      ok: result.ok === true,
+      action: 'app_update_apply',
+      updated: result.updated === true,
+      from_sha: typeof result.from_sha === 'string' ? result.from_sha : null,
+      to_sha: typeof result.to_sha === 'string' ? result.to_sha : null,
+      label: typeof result.label === 'string' ? result.label : undefined,
+      needs_restart: result.needs_restart === true,
+      error: typeof result.error === 'string' ? result.error : null,
+    };
   }
 
   async previewMedia(path: string, workingDir: string): Promise<Blob> {

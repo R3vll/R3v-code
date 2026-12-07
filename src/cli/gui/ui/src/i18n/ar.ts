@@ -13,6 +13,15 @@ export const ar = {
   themeToggle: 'تبديل المظهر',
   langToggle: 'English',
 
+  // App update (header Update button — only shown when an update exists)
+  appUpdateTo: 'تحديث إلى {version}',
+  appUpdateCommits: 'تحديث — {count} التزامات جديدة',
+  appUpdateToCommits: 'تحديث إلى {version} ({count} التزامات جديدة)',
+  appUpdateApplying: 'جارٍ التحديث…',
+  appUpdateRestart: 'تم التحديث. أعد تشغيل R3v-code لاستخدام النسخة الجديدة.',
+  appUpdateFailed: 'فشل التحديث — حاول مجددًا',
+  appUpdateFailedFallback: 'فشل التحديث',
+
   // Sidebar
   newChat: 'محادثة جديدة',
   liveChats: 'مباشر',

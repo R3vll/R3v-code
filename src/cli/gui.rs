@@ -673,6 +673,13 @@ struct Bridge {
     runtime_available: bool,
     last_runtime_probe: Option<(Instant, u64)>,
     git_branch_cache: Option<(PathBuf, Instant, String)>,
+    /// Last GUI update check, with when it ran. The frontend re-checks on
+    /// startup and every 30 minutes; the backend serves the cached result
+    /// inside `APP_UPDATE_CHECK_INTERVAL` instead of fetching again.
+    app_update_cache: Option<(
+        Instant,
+        crate::r3v_code_app_core::gui_update::AppUpdateCheck,
+    )>,
     last_reconnect_attempt: Option<Instant>,
     workflow_requested: bool,
     gui_state: GuiPersistentState,
@@ -3581,6 +3588,82 @@ impl Bridge {
         })
         .await
         .unwrap_or_else(|err| json!({"ok": false, "action": "doctor", "error": format!("{err}")}))
+    }
+
+    /// GUI Update button visibility check.
+    ///
+    /// Cheap, background, and failure-silent by design: the check runs in
+    /// `spawn_blocking` (git + one HTTP call), a failed check returns
+    /// `checked: false` with the reason only in the log, and the frontend
+    /// hides the button. Results are cached for
+    /// `APP_UPDATE_CHECK_INTERVAL` (30 min) so the frontend's startup +
+    /// periodic polling never hammers `git fetch` or the GitHub API.
+    async fn app_update_check(&mut self) -> Value {
+        if let Some((at, cached)) = &self.app_update_cache
+            && at.elapsed() < crate::r3v_code_app_core::gui_update::APP_UPDATE_CHECK_INTERVAL
+        {
+            let mut value = serde_json::to_value(cached)
+                .unwrap_or_else(|_| json!({"available": false, "checked": false}));
+            value["ok"] = json!(true);
+            value["action"] = json!("app_update_check");
+            return value;
+        }
+        let check = tokio::task::spawn_blocking(
+            crate::r3v_code_app_core::gui_update::check_app_update_blocking,
+        )
+        .await
+        .unwrap_or_else(|error| {
+            crate::logging::warn(&format!("app update check task failed: {error}"));
+            crate::r3v_code_app_core::gui_update::AppUpdateCheck {
+                checked: false,
+                error: Some(format!("{error}")),
+                ..Default::default()
+            }
+        });
+        if !check.checked {
+            if let Some(error) = &check.error {
+                // Log only: a failed check must never pop an error at the
+                // user. The button simply stays hidden.
+                crate::logging::warn(&format!("app update check failed: {error}"));
+            }
+        }
+        self.app_update_cache = Some((Instant::now(), check.clone()));
+        let mut value = serde_json::to_value(&check)
+            .unwrap_or_else(|_| json!({"available": false, "checked": false}));
+        value["ok"] = json!(true);
+        value["action"] = json!("app_update_check");
+        value
+    }
+
+    /// GUI Update button press: safe `git pull --ff-only` of the R3v-code
+    /// checkout. Stops (with the reason) on a dirty tree or divergence;
+    /// never resets. The result carries `needs_restart` when HEAD moved —
+    /// the GUI has no restart mechanism, so the frontend only tells the
+    /// user to restart.
+    async fn app_update_apply(&mut self) -> Value {
+        let applied = tokio::task::spawn_blocking(
+            crate::r3v_code_app_core::gui_update::apply_app_update_blocking,
+        )
+        .await
+        .unwrap_or_else(
+            |error| crate::r3v_code_app_core::gui_update::AppUpdateApply {
+                ok: false,
+                updated: false,
+                from_sha: None,
+                to_sha: None,
+                label: format!("Update failed: {error}"),
+                needs_restart: false,
+                error: Some(format!("{error}")),
+            },
+        );
+        // A pull may have changed what is available; drop the cache so the
+        // next check re-runs instead of serving the pre-pull result.
+        self.app_update_cache = None;
+        let mut value = serde_json::to_value(&applied)
+            .unwrap_or_else(|_| json!({"ok": false, "updated": false}));
+        value["ok"] = json!(applied.ok);
+        value["action"] = json!("app_update_apply");
+        value
     }
 
     async fn usage(&self) -> Value {
@@ -6713,6 +6796,8 @@ impl Bridge {
             "slash_commands" => self.slash_commands_list(),
             "slash_command" => self.execute_slash_command(&request).await,
             "doctor" => self.doctor().await,
+            "app_update_check" => self.app_update_check().await,
+            "app_update_apply" => self.app_update_apply().await,
             "usage" => self.usage().await,
             "memory" => self.memory(&request).await,
             "config_get" => self.config_get().await,

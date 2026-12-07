@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
 import { bridge } from '../services/bridge';
+import type { AppUpdateStatus } from '../services/bridge';
 
 export type Theme = 'dark' | 'light';
 export type MainViewTab = 'chat' | 'terminal' | 'diff' | 'explorer' | 'recon' | 'swarm';
@@ -30,6 +31,16 @@ interface AppCtx {
   openSettingsSection: (s: SettingsSection) => void;
   toolsCatalogOpen: boolean;
   setToolsCatalogOpen: (v: boolean) => void;
+
+  /** Update availability, or `null` when up to date / check unavailable.
+      The Update button renders only when this is non-null. */
+  appUpdate: AppUpdateStatus | null;
+  setAppUpdate: (v: AppUpdateStatus | null) => void;
+
+  /** Restart notice shown after a successful pull, or `null`. Dismissible. */
+  appUpdateNotice: string | null;
+  setAppUpdateNotice: (v: string | null) => void;
+
   activeTab: MainViewTab;
   setActiveTab: (tab: MainViewTab) => void;
   fontSize: number;
@@ -82,6 +93,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('providers');
   const [toolsCatalogOpen, setToolsCatalogOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<MainViewTab>('chat');
+
+  const [appUpdate, setAppUpdate] = useState<AppUpdateStatus | null>(null);
+  const [appUpdateNotice, setAppUpdateNotice] = useState<string | null>(null);
+
+  // Update availability check: on mount, then every 30 minutes (the
+  // backend serves a cached result inside that window, so this never
+  // hammers `git fetch` or the GitHub API). Silent: a failed check just
+  // leaves the button hidden — nothing is shown to the user.
+  useEffect(() => {
+    let cancelled = false;
+    const runCheck = () => {
+      bridge
+        .checkAppUpdate()
+        .then(status => {
+          if (cancelled) return;
+          setAppUpdate(status.available ? status : null);
+        })
+        .catch(() => {
+          if (!cancelled) setAppUpdate(null);
+        });
+    };
+    runCheck();
+    const timer = setInterval(runCheck, 30 * 60 * 1000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, []);
   const [fontSize, setFontSizeState] = useState(() => {
     try {
       const n = Number(localStorage.getItem(STORAGE_KEYS.fontSize));
@@ -167,6 +206,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         openSettingsSection,
         toolsCatalogOpen,
         setToolsCatalogOpen,
+
+        appUpdate,
+        setAppUpdate,
+
+        appUpdateNotice,
+        setAppUpdateNotice,
+
         activeTab,
         setActiveTab,
         fontSize,

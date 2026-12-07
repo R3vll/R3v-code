@@ -20,13 +20,16 @@ import {
   Minus,
   Square,
   X,
+  Download,
 } from 'lucide-react';
 import { BrandMark } from './BrandMark';
 import type { CSSProperties } from 'react';
+import { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useTranslation } from '../../i18n/useTranslation';
 import { cn } from '../../utils/helpers';
 import type { ConnectionStatus, ProviderDescriptor } from '../../services/bridge';
+import { bridge } from '../../services/bridge';
 
 // Extend React CSSProperties to include Electron/Tauri-specific drag region
 interface ExtCSS extends CSSProperties {
@@ -63,7 +66,47 @@ export function HeaderBar({
     setToolsCatalogOpen,
     workflowOpen,
     setWorkflowOpen,
+    appUpdate,
+    setAppUpdate,
+    setAppUpdateNotice,
   } = useApp();
+
+  const [updateApplying, setUpdateApplying] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+
+  const updateLabel =
+    appUpdate?.kind === 'release'
+      ? t('appUpdateTo', { version: appUpdate.latest_release ?? '' })
+      : appUpdate?.kind === 'both'
+        ? t('appUpdateToCommits', {
+            version: appUpdate.latest_release ?? '',
+            count: appUpdate.behind_commits ?? 0,
+          })
+        : t('appUpdateCommits', { count: appUpdate?.behind_commits ?? 0 });
+
+  const handleUpdate = async () => {
+    if (updateApplying || !appUpdate) return;
+    setUpdateApplying(true);
+    setUpdateError(null);
+    try {
+      const result = await bridge.applyAppUpdate();
+      if (result.ok && result.updated) {
+        setAppUpdate(null);
+        // No restart mechanism exists in the GUI, so this is a notice
+        // only — R3v-code is never restarted automatically.
+        setAppUpdateNotice(t('appUpdateRestart'));
+      } else if (result.ok) {
+        // Race: already up to date by the time the pull ran.
+        setAppUpdate(null);
+      } else {
+        setUpdateError(result.error || t('appUpdateFailedFallback'));
+      }
+    } catch (error) {
+      setUpdateError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setUpdateApplying(false);
+    }
+  };
   const { t, lang, toggleLang } = useTranslation();
   const isAr = lang === 'ar';
 
@@ -215,6 +258,38 @@ export function HeaderBar({
       </nav>
 
       <div className="ac-header-actions flex items-center justify-end gap-1 min-w-0">
+        {/* Update — renders ONLY when the background check found an
+            update (new commits behind upstream, or a newer release).
+            Hidden when up to date or when the check could not run. */}
+        {appUpdate && (
+          <button
+            onClick={handleUpdate}
+            disabled={updateApplying}
+            style={{
+              ...(noDrag as CSSProperties),
+              background: 'var(--ac-gold-soft)',
+              borderColor: 'var(--ac-border-glow)',
+              color: 'var(--ac-gold)',
+            }}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold transition-all border shrink-0 cursor-pointer hover:brightness-110 shadow-sm disabled:opacity-60 disabled:cursor-wait"
+            title={updateError ?? updateLabel}
+            aria-label={updateLabel}
+          >
+            {updateApplying ? (
+              <Loader2 size={13} className="spin" style={{ color: 'var(--ac-gold)' }} />
+            ) : (
+              <Download size={13} style={{ color: 'var(--ac-gold)' }} />
+            )}
+            <span className="hidden lg:inline">
+              {updateApplying
+                ? t('appUpdateApplying')
+                : updateError
+                  ? t('appUpdateFailed')
+                  : updateLabel}
+            </span>
+          </button>
+        )}
+
         {/* Tools Catalog Trigger */}
         <button
           onClick={() => setToolsCatalogOpen(true)}
