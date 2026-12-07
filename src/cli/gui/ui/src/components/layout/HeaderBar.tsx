@@ -71,6 +71,9 @@ export function HeaderBar({
     setAppUpdateNotice,
   } = useApp();
 
+  const { t, lang, toggleLang } = useTranslation();
+  const isAr = lang === 'ar';
+
   const [updateApplying, setUpdateApplying] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
 
@@ -107,8 +110,6 @@ export function HeaderBar({
       setUpdateApplying(false);
     }
   };
-  const { t, lang, toggleLang } = useTranslation();
-  const isAr = lang === 'ar';
 
   const statusConfig = {
     connected: {
