@@ -1816,6 +1816,9 @@ pub struct App {
     consecutive_credential_failures: u32,
     // Last turn-level stream error (used by /fix to choose recovery actions)
     last_stream_error: Option<String>,
+    // Armed one-key resume for a terminally failed local turn (Ctrl+Y).
+    // Set by `handle_turn_error`; consumed by `resume_failed_turn`.
+    failed_turn_resume: Option<super::turn_resume::FailedTurnResume>,
     // Raw text of the most recent user prompt that started a turn. Restored to the
     // input box if the turn fails (e.g. "token refresh needed") so the user does not
     // lose what they typed and can resend after recovering.

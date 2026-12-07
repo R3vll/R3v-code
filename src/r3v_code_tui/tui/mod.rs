@@ -64,6 +64,8 @@ pub mod terminal_setup;
 pub mod test_harness;
 pub mod theme_detect;
 pub(crate) mod transcript_search;
+mod turn_recovery;
+mod turn_resume;
 mod ui;
 mod ui_diff;
 pub mod ui_error_toast;

@@ -312,6 +312,11 @@ pub(crate) enum Command {
         json: bool,
     },
 
+    /// Print the guided first-run quickstart (platform, connection check,
+    /// 60-second read-only example task, beginner commands) and mark it
+    /// completed so the first-launch TUI pointer does not repeat it.
+    Quickstart,
+
     /// Show build/version information in human or JSON form
     Version {
         /// Emit JSON instead of plain text

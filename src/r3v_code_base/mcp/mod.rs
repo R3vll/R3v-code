@@ -9,6 +9,7 @@ mod manager;
 pub mod pool;
 mod protocol;
 pub mod schema_cache;
+pub mod status_store;
 mod tool;
 
 pub use client::{McpClient, McpHandle};

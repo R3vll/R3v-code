@@ -294,6 +294,12 @@ impl App {
             "server-reload" if self.is_remote => {
                 "/server-reload\nForce server binary reload in remote mode."
             }
+            "gui" => {
+                "/gui\\nOpen the desktop GUI workbench in a native window.\\n\\n/gui --web\\nOpen the workbench in the browser instead.\\n\\n/gui --legacy\\nOpen the legacy Windows GUI host."
+            }
+            "mcp" => {
+                "/mcp\\nManage MCP (Model Context Protocol) servers: list configured servers and their status.\\n\\nMCP servers are configured in ~/.r3v_code/mcp.json. Project .mcp.json files are discovered and listed but never auto-spawned; install trusted servers in ~/.r3v_code/mcp.json yourself."
+            }
             "continue" | "resumeall" | "resume-all" if self.is_remote => {
                 "/continue\nContinue every interrupted live session that would auto-resume on a reload.\n\nThe server walks all currently-live sessions and, for each idle one that still owes the model a reply (a turn that errored or was interrupted mid-generation), injects the standard \"continue where you left off\" reminder so it picks back up. Sessions that are busy, fresh, or already complete are left untouched.\n\nAlias: /resumeall."
             }

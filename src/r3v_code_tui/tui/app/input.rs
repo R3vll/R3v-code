@@ -3504,6 +3504,13 @@ impl App {
             }
         }
 
+        // Resume an armed failed turn first: Ctrl+Y resumes the interrupted
+        // turn in place. Only if nothing is armed does the key fall through
+        // to the fallback-switch offer below.
+        if self.fallback_switch_key_matches(code, modifiers) && self.resume_failed_turn() {
+            return Ok(());
+        }
+
         // Accept an armed post-error fallback offer: switch to the next best
         // model/auth-method and resend the failed turn.
         if self.pending_fallback_offer.is_some()
@@ -4565,6 +4572,7 @@ impl App {
             {
                 Ok(()) => {
                     self.last_stream_error = None;
+                    self.failed_turn_resume = None;
                     self.last_submitted_input = None;
                     self.last_submitted_pastes.clear();
                 }

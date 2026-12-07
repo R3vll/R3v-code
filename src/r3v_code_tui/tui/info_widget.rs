@@ -1134,9 +1134,20 @@ pub(crate) fn note_widget_pass_skipped() {
 /// Width of the column `info_widget_position = "pinned"` reserves on the right
 /// of the transcript: the widget itself plus a one-cell gutter on its left.
 pub const PINNED_COLUMN_WIDTH: u16 = 40;
+/// Widest the pinned column may grow on wide terminals. Past the standard
+/// width every extra column comes out of genuinely spare room (see
+/// [`PINNED_WIDE_CHAT_WIDTH`]), so the chat never drops below a comfortable
+/// reading width to feed the panel.
+pub const PINNED_COLUMN_MAX_WIDTH: u16 = 64;
+/// Chat width that must survive before the pinned column grows past
+/// [`PINNED_COLUMN_WIDTH`]. Below this the panel keeps its standard width and
+/// long titles/todo rows truncate exactly as they always have; above it the
+/// panel widens instead of cutting content the terminal has room to show.
+const PINNED_WIDE_CHAT_WIDTH: u16 = 80;
 /// Narrowest transcript the pinned column will squeeze down to. Below this the
 /// panel falls back to flowing in the margin rather than crushing the chat.
-const PINNED_MIN_CHAT_WIDTH: u16 = 60;
+const PINNED_MIN_CHAT_WIDTH: u16 = 45;
+const PINNED_MIN_COLUMN_WIDTH: u16 = 24;
 
 /// Width to reserve for the pinned info column in a chat area `area_width`
 /// wide, or `None` when the panel should flow in the margin instead (flow
@@ -1152,9 +1163,24 @@ fn pinned_column_width_for(
     position: crate::config::InfoWidgetPosition,
     area_width: u16,
 ) -> Option<u16> {
-    (position == crate::config::InfoWidgetPosition::Pinned
-        && area_width >= PINNED_COLUMN_WIDTH + PINNED_MIN_CHAT_WIDTH)
-        .then_some(PINNED_COLUMN_WIDTH)
+    if position != crate::config::InfoWidgetPosition::Pinned {
+        return None;
+    }
+    let width = area_width
+        .saturating_sub(PINNED_MIN_CHAT_WIDTH)
+        .min(PINNED_COLUMN_WIDTH);
+    if width < PINNED_MIN_COLUMN_WIDTH {
+        return None;
+    }
+    // Grow past the standard width only out of room left after keeping a
+    // wide, comfortable chat area. At the widths terminals used to be tested
+    // at this changes nothing; on a wide monitor the Session card stops
+    // truncating the session title and every todo row to ~35 columns while
+    // the transcript beside it sits mostly empty.
+    let wide = area_width
+        .saturating_sub(PINNED_WIDE_CHAT_WIDTH)
+        .min(PINNED_COLUMN_MAX_WIDTH);
+    Some(width.max(wide))
 }
 
 /// Placements for `info_widget_position = "pinned"`: widgets stacked top-down
@@ -2779,16 +2805,35 @@ mod pinned_tests {
 
     #[test]
     fn pinned_column_needs_pinned_mode_and_room_for_the_chat() {
-        let enough = PINNED_COLUMN_WIDTH + PINNED_MIN_CHAT_WIDTH;
+        // Narrowest area that still gets a column: the column keeps its
+        // 24-cell minimum and the chat keeps its 45-cell minimum.
         assert_eq!(
-            pinned_column_width_for(InfoWidgetPosition::Pinned, enough),
-            Some(PINNED_COLUMN_WIDTH)
+            pinned_column_width_for(InfoWidgetPosition::Pinned, 69),
+            Some(24)
         );
         assert_eq!(
-            pinned_column_width_for(InfoWidgetPosition::Pinned, enough - 1),
+            pinned_column_width_for(InfoWidgetPosition::Pinned, 68),
             None
         );
         assert_eq!(pinned_column_width_for(InfoWidgetPosition::Flow, 300), None);
+    }
+
+    #[test]
+    fn pinned_column_grows_on_wide_terminals() {
+        // Standard width while the chat keeps at least 80 columns.
+        assert_eq!(
+            pinned_column_width_for(InfoWidgetPosition::Pinned, 120),
+            Some(PINNED_COLUMN_WIDTH)
+        );
+        // Past that, the panel grows out of spare room, up to 64 columns.
+        assert_eq!(
+            pinned_column_width_for(InfoWidgetPosition::Pinned, 121),
+            Some(41)
+        );
+        assert_eq!(
+            pinned_column_width_for(InfoWidgetPosition::Pinned, 200),
+            Some(PINNED_COLUMN_MAX_WIDTH)
+        );
     }
 
     #[test]

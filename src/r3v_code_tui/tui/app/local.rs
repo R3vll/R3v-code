@@ -31,6 +31,7 @@ pub(super) async fn process_turn_with_input(
     {
         Ok(()) => {
             app.last_stream_error = None;
+            app.failed_turn_resume = None;
             app.last_submitted_input = None;
             app.last_submitted_pastes.clear();
         }

@@ -141,6 +141,10 @@ pub const OVERVIEW: &[KeymapSection] = &[
             KeymapRow::new("/model", "Open the model picker"),
             KeymapRow::new("Shift+Tab", "Cycle favorited models"),
             KeymapRow::new("Ctrl+Y", "Accept fallback model after an error"),
+            KeymapRow::new(
+                "Ctrl+Y",
+                "Resume interrupted turn (when armed after an error)",
+            ),
             KeymapRow::new("Ctrl+C", "Interrupt the current turn (session preserved)"),
             KeymapRow::new("Esc", "Back / cancel current dialog"),
             KeymapRow::new("Ctrl+Shift+Tab", "Switch to the previous model"),

@@ -34,6 +34,9 @@ mod turn_state;
 mod transcript_text;
 use transcript_text::{append_bounded, display_text, display_text_tail};
 
+#[path = "gui/workspace_files.rs"]
+mod workspace_files;
+
 #[path = "gui/web.rs"]
 pub mod web;
 
@@ -226,6 +229,15 @@ struct BridgeRequest {
     /// Tool name for `run_tool` / `run_recon`.
     #[serde(default)]
     tool: Option<String>,
+    /// MCP server name for `connectors_probe` / `connectors_save`.
+    #[serde(default)]
+    server_name: Option<String>,
+    /// MCP server command for `connectors_probe` / `connectors_save`.
+    #[serde(default)]
+    server_command: Option<String>,
+    /// MCP server argv for `connectors_probe` / `connectors_save`.
+    #[serde(default)]
+    server_args: Vec<String>,
     /// Tool arguments for `run_tool` / `run_recon`.
     #[serde(default)]
     args: Option<Value>,
@@ -6709,8 +6721,201 @@ impl Bridge {
             "run_tool" => self.run_tool(&request, false).await,
             "run_recon" => self.run_tool(&request, true).await,
             "schedule" => self.schedule_action(&request).await,
+            "pick_folder" => workspace_files::pick_folder().await,
+            "connectors_list" => self.connectors_list().await,
+            "connectors_probe" => self.connectors_probe(&request).await,
+            "connectors_save" => self.connectors_save(&request).await,
             _ => json!({"ok": false, "error": "Unknown or unsupported bridge action"}),
         }
+    }
+
+    /// User MCP config path: `~/.r3v_code/mcp.json` (or `$R3V_CODE_HOME`
+    /// when set). Note the underscore: the base config dir is
+    /// `~/.r3v_code`, not `~/.r3v-code`.
+    fn mcp_user_config_path() -> anyhow::Result<std::path::PathBuf> {
+        Ok(crate::storage::r3v_code_dir()?.join("mcp.json"))
+    }
+
+    /// List user MCP servers with their last probe status from the
+    /// status store (`mcp-status.json` beside `mcp.json`). Project
+    /// `.mcp.json` files are never listed here: they are discovered
+    /// separately and never auto-spawned (see the MCP security fix,
+    /// GHSA-w6gj-x54x-7vhg).
+    async fn connectors_list(&self) -> Value {
+        let Ok(config_path) = Self::mcp_user_config_path() else {
+            return json!({"ok": false, "action": "connectors_list", "error": "Could not resolve the MCP config directory"});
+        };
+        let config = crate::mcp::McpConfig::load_from_file(&config_path).unwrap_or_default();
+        let store_path = crate::mcp::status_store::McpStatusStore::default_path(
+            config_path.parent().unwrap_or(std::path::Path::new(".")),
+        );
+        let store = crate::mcp::status_store::McpStatusStore::load(&store_path).unwrap_or_default();
+        let mut servers: Vec<Value> = config
+            .servers
+            .iter()
+            .map(|(name, server)| {
+                let record = store.servers.get(name);
+                json!({
+                    "name": name,
+                    "command": server.command,
+                    "args": server.args,
+                    "status": record.map(|record| serde_json::to_value(record.status).unwrap_or(Value::String("unknown".to_string()))).unwrap_or(Value::String("unknown".to_string())),
+                    "last_probe_ms": record.and_then(|record| record.last_probe_ms),
+                    "last_error": record.and_then(|record| record.last_error.clone()),
+                })
+            })
+            .collect();
+        servers.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+        json!({"ok": true, "action": "connectors_list", "servers": servers})
+    }
+
+    /// Probe one MCP server (single `initialize` handshake, 10 s bound)
+    /// and record the outcome in the status store. The child is always
+    /// killed; a probe never leaves a server process behind and never
+    /// writes the MCP config.
+    async fn connectors_probe(&self, request: &BridgeRequest) -> Value {
+        let Some(name) = request
+            .server_name
+            .clone()
+            .filter(|name| !name.trim().is_empty())
+        else {
+            return json!({"ok": false, "action": "connectors_probe", "error": "server_name is required"});
+        };
+        let Some(command) = request
+            .server_command
+            .clone()
+            .filter(|command| !command.trim().is_empty())
+        else {
+            return json!({"ok": false, "action": "connectors_probe", "error": "server_command is required"});
+        };
+        let outcome = crate::mcp::status_store::probe_mcp_server(
+            &command,
+            &request.server_args,
+            Duration::from_secs(10),
+        )
+        .await;
+        Self::record_probe_outcome(&name, &command, &request.server_args, &outcome);
+        match outcome {
+            crate::mcp::status_store::ProbeOutcome::Ok { latency_ms } => {
+                json!({"ok": true, "action": "connectors_probe", "name": name, "status": "ok", "latency_ms": latency_ms})
+            }
+            crate::mcp::status_store::ProbeOutcome::Failed { reason } => {
+                json!({"ok": false, "action": "connectors_probe", "name": name, "status": "failed", "error": reason})
+            }
+        }
+    }
+
+    /// Save an MCP server into the user config — but only after a probe
+    /// succeeds. The probe runs first inside this handler, so a failed
+    /// probe never writes the config. Unknown keys elsewhere in
+    /// `mcp.json` are preserved: the file is edited as JSON, not
+    /// re-rendered through the config struct.
+    async fn connectors_save(&self, request: &BridgeRequest) -> Value {
+        let Some(name) = request
+            .server_name
+            .clone()
+            .filter(|name| !name.trim().is_empty())
+        else {
+            return json!({"ok": false, "action": "connectors_save", "error": "server_name is required"});
+        };
+        let Some(command) = request
+            .server_command
+            .clone()
+            .filter(|command| !command.trim().is_empty())
+        else {
+            return json!({"ok": false, "action": "connectors_save", "error": "server_command is required"});
+        };
+        let outcome = crate::mcp::status_store::probe_mcp_server(
+            &command,
+            &request.server_args,
+            Duration::from_secs(10),
+        )
+        .await;
+        let crate::mcp::status_store::ProbeOutcome::Ok { latency_ms } = outcome else {
+            let reason = match outcome {
+                crate::mcp::status_store::ProbeOutcome::Failed { reason } => reason,
+                crate::mcp::status_store::ProbeOutcome::Ok { .. } => unreachable!(),
+            };
+            Self::record_probe_outcome(
+                &name,
+                &command,
+                &request.server_args,
+                &crate::mcp::status_store::ProbeOutcome::Failed {
+                    reason: reason.clone(),
+                },
+            );
+            return json!({"ok": false, "action": "connectors_save", "name": name, "status": "failed", "error": format!("Probe failed; config not written: {reason}")});
+        };
+        Self::record_probe_outcome(
+            &name,
+            &command,
+            &request.server_args,
+            &crate::mcp::status_store::ProbeOutcome::Ok { latency_ms },
+        );
+        let Ok(config_path) = Self::mcp_user_config_path() else {
+            return json!({"ok": false, "action": "connectors_save", "error": "Could not resolve the MCP config directory"});
+        };
+        let mut doc: Value = std::fs::read_to_string(&config_path)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_else(|| json!({}));
+        if !doc.is_object() {
+            doc = json!({});
+        }
+        let key = if doc.get("mcpServers").is_some() {
+            "mcpServers"
+        } else if doc.get("servers").is_some() {
+            "servers"
+        } else {
+            "mcpServers"
+        };
+        doc[key][&name] = json!({"command": command, "args": request.server_args});
+        let text = match serde_json::to_string_pretty(&doc) {
+            Ok(text) => text,
+            Err(error) => {
+                return json!({"ok": false, "action": "connectors_save", "error": format!("Could not serialize MCP config: {error}")});
+            }
+        };
+        if let Some(parent) = config_path.parent() {
+            if let Err(error) = std::fs::create_dir_all(parent) {
+                return json!({"ok": false, "action": "connectors_save", "error": format!("Could not create MCP config directory: {error}")});
+            }
+        }
+        if let Err(error) = std::fs::write(&config_path, format!("{text}\n")) {
+            return json!({"ok": false, "action": "connectors_save", "error": format!("Could not write MCP config: {error}")});
+        }
+        json!({"ok": true, "action": "connectors_save", "name": name, "status": "ok", "latency_ms": latency_ms})
+    }
+
+    /// Record a probe outcome in the status store (best effort: a store
+    /// write failure never fails the probe itself).
+    fn record_probe_outcome(
+        name: &str,
+        command: &str,
+        args: &[String],
+        outcome: &crate::mcp::status_store::ProbeOutcome,
+    ) {
+        use crate::mcp::status_store::{McpServerRecord, McpServerStatus, McpStatusStore};
+        let Ok(dir) = crate::storage::r3v_code_dir() else {
+            return;
+        };
+        let path = McpStatusStore::default_path(&dir);
+        let mut store = McpStatusStore::load(&path).unwrap_or_default();
+        let mut record = McpServerRecord::new(name.to_string(), command.to_string(), args.to_vec());
+        match outcome {
+            crate::mcp::status_store::ProbeOutcome::Ok { latency_ms } => {
+                record.status = McpServerStatus::Ok;
+                record.last_probe_ms = Some(*latency_ms);
+                record.last_error = None;
+            }
+            crate::mcp::status_store::ProbeOutcome::Failed { reason } => {
+                record.status = McpServerStatus::Failed;
+                record.last_probe_ms = None;
+                record.last_error = Some(reason.clone());
+            }
+        }
+        store.upsert(record);
+        let _ = store.save(&path);
     }
 }
 
