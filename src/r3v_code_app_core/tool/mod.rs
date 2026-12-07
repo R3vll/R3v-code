@@ -60,6 +60,7 @@ mod httpflow;
 mod httprobe;
 mod httpx;
 mod hunt_reasoning;
+mod install_uninstall;
 mod invalid;
 mod investigation;
 mod jwt;
@@ -92,7 +93,6 @@ mod session_search;
 pub(crate) mod session_search_index;
 mod side_panel;
 mod skill;
-mod software;
 mod sqlmap;
 mod subfinder;
 mod todo;
@@ -1309,7 +1309,9 @@ impl Registry {
             });
             Self::insert_tool_timed(&mut m, &mut timings, "doctor", || doctor::DoctorTool);
             Self::insert_tool_timed(&mut m, &mut timings, "desktop", desktop::DesktopTool::new);
-            Self::insert_tool_timed(&mut m, &mut timings, "software", || software::SoftwareTool);
+            Self::insert_tool_timed(&mut m, &mut timings, "install_uninstall", || {
+                install_uninstall::InstallUninstallTool
+            });
             let nonzero: Vec<String> = timings
                 .iter()
                 .filter(|(_, ms)| *ms > 0)
