@@ -1592,6 +1592,9 @@ async fn execute_workflow(
                         // phase had already banked. This save captures
                         // all waves completed before the current one.
                         let _ = save_state(orchestrator, dir).await;
+                        if let Err(error) = write_run_ledger(orchestrator, dir).await {
+                            tracing::warn!("findings ledger write failed: {error}");
+                        }
                     }
                     result
                 }
@@ -1644,6 +1647,9 @@ async fn execute_workflow(
     }
 
     write_report(orchestrator, dir, &outcomes).await?;
+    if let Err(error) = write_run_ledger(orchestrator, dir).await {
+        tracing::warn!("findings ledger write failed: {error}");
+    }
     if let Some(state) = crate::engagement_runtime::read(&session_id)? {
         atomic_write(
             &dir.join("engagement.json"),
@@ -1693,6 +1699,84 @@ async fn write_workflow_receipt(
         "pending_tasks": pending_tasks,
     });
     atomic_write(&path, &serde_json::to_vec_pretty(&receipt)?)
+}
+
+/// Redact one export's serialized text through the secret-management
+/// engine (R-10), in the same SessionExport scope the report uses.
+/// The standalone JSON exports are shared artifacts exactly like
+/// report.md; before this they were written raw while only the
+/// markdown report was redacted.
+fn redact_export(text: String) -> String {
+    // Local adaptation: upstream calls the crate-global redaction engine,
+    // which this tree does not re-export (secret_management::redaction is
+    // private). A fresh engine in the same SessionExport scope is the
+    // reachable equivalent; the report export uses the same scope.
+    crate::r3v_code_app_core::secret_management::RedactionEngine::new(
+        crate::r3v_code_app_core::secret_management::RedactionScope::SessionExport,
+    )
+    .redact(
+        &text,
+        crate::r3v_code_app_core::secret_management::RedactionContext {
+            scope: crate::r3v_code_app_core::secret_management::RedactionScope::SessionExport,
+            ..Default::default()
+        },
+    )
+    .redacted
+}
+
+/// Persist the run's findings ledger (`findings.jsonl`) and run journal
+/// (`run.json`) next to the workflow state.
+///
+/// Findings previously existed only inside `state.json` and the final
+/// report: a run killed mid-flight left neither a readable findings
+/// record nor a statement of what it had been doing. The ledger is
+/// rewritten atomically at every checkpoint from the orchestrator's
+/// current verified/candidate sets, so any exit — including a kill
+/// between checkpoints — leaves the last checkpoint's findings on disk,
+/// and the state `--resume` continues from is the same state the ledger
+/// was written from. Ledger content passes through the same redaction
+/// the report export uses: a proof exchange can carry credentials a
+/// tool echoed.
+pub async fn write_run_ledger(orchestrator: &BugBountyOrchestrator, dir: &Path) -> Result<()> {
+    let verified = orchestrator.verified_findings.read().await;
+    let candidates = orchestrator.vulnerabilities.read().await;
+    let mut lines: Vec<String> = Vec::new();
+    let mut verified_sorted: Vec<_> = verified.values().collect();
+    verified_sorted.sort_by(|a, b| a.id.cmp(&b.id));
+    for finding in verified_sorted {
+        lines.push(serde_json::to_string(&serde_json::json!({
+            "kind": "verified",
+            "id": finding.id,
+            "observations": finding.observations,
+            "proof": finding.proof,
+        }))?);
+    }
+    let mut candidate_sorted: Vec<_> = candidates.iter().collect();
+    candidate_sorted.sort_by(|a, b| a.0.cmp(b.0));
+    for (id, detail) in candidate_sorted {
+        lines.push(serde_json::to_string(&serde_json::json!({
+            "kind": "candidate",
+            "id": id,
+            "detail": detail,
+        }))?);
+    }
+    drop(verified);
+    drop(candidates);
+    let ledger_text = redact_export(lines.join("\n"));
+    atomic_write(&dir.join("findings.jsonl"), ledger_text.as_bytes())?;
+    let summary = orchestrator.get_summary().await;
+    let journal = serde_json::json!({
+        "target": orchestrator.target,
+        "updated_at": chrono::Utc::now().to_rfc3339(),
+        "tasks_completed": summary.completed_tasks,
+        "tasks_total": summary.total_tasks,
+        "verified_findings": summary.verified_findings_found,
+        "candidates": summary.vulnerabilities_found,
+        "urls": summary.urls_found,
+        "subdomains": summary.subdomains_found,
+    });
+    atomic_write(&dir.join("run.json"), &serde_json::to_vec_pretty(&journal)?)?;
+    Ok(())
 }
 
 /// Describe unresolved work after the executor returns without changing dispatch.
@@ -1800,6 +1884,10 @@ async fn write_report(
         &dir.join("coverage.json"),
         &serde_json::to_vec_pretty(&coverage)?,
     )?;
+    // Class-level accounting (I-13): which checklist classes this run
+    // actually tried or confirmed, and — by name — which it never did.
+    md.push('\n');
+    md.push_str(&orchestrator.coverage_checklist_section().await);
     {
         let intelligence = orchestrator.intelligence.read().await;
         md.push_str("\n## Investigation intelligence\n\n");

@@ -943,6 +943,23 @@ pub fn openai_compatible_profile_context_limit(profile_id: &str, model: &str) ->
         "deepseek" if model.starts_with("deepseek-v4-") => Some(1_000_000),
         // Atria Dawn Preview advertises a 256K context window.
         "atria" => Some(256_000),
+        // Muse Code (Meta Model API) models advertise a 1,048,576-token
+        // context window for the muse-spark / muse-wonder / muse-ember
+        // families.
+        "musecode"
+            if matches!(
+                model.as_str(),
+                "muse-spark-1.3"
+                    | "muse-spark-1.2"
+                    | "muse-spark-1.1"
+                    | "muse-spark-1.3-contributor"
+                    | "muse-spark-1.2-contributor"
+                    | "muse-wonder-1.0"
+                    | "muse-ember-1.0"
+            ) =>
+        {
+            Some(1_048_576)
+        }
         // Fall back to the shared open-weight family classifier. Many bundled
         // OpenAI-compatible gateways (Z.AI/GLM, Moonshot/Kimi, MiniMax, Qwen,
         // etc.) serve `/v1/models` entries without a `context_length`, so this

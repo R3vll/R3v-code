@@ -59,9 +59,9 @@ pub use crate::r3v_code_provider_core::{
     summarize_model_catalog_refresh,
 };
 pub use crate::r3v_code_provider_core::{
-    FallbackPickOptions, error_looks_like_credential_failure, model_route_provider_labels_match,
-    normalize_model_route_provider_label, pick_next_fallback_route,
-    pick_next_fallback_route_with_options,
+    FallbackPickOptions, classify_failover_error_message, error_looks_like_credential_failure,
+    model_route_provider_labels_match, normalize_model_route_provider_label, pick_auto_route,
+    pick_next_fallback_route, pick_next_fallback_route_with_options,
 };
 pub use crate::r3v_code_provider_core::{ProviderFailoverPrompt, parse_failover_prompt_message};
 pub use catalog_routes::{
