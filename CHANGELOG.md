@@ -4,6 +4,44 @@ All notable changes to R3v-code are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] — upstream-sync-1.1.38 (prepared, not merged)
+
+Port of selected upstream dragonked2/alphacode changes onto the
+`ui-rebrand-remove-alphacode` tip (`acfce70`). Prepared locally only;
+nothing merged, no branch pushed, no CI triggered.
+
+### Added
+
+- **`httpflow set_auth`** (upstream 1.1.37). A bearer/API credential can be
+  stored per session and origin (read byte-exact from `auth_token_file`,
+  never echoed) and attached to later same-origin requests.
+- **`httpflow import_cookies`** (upstream 1.1.38). Seeds a named session
+  from cookies captured outside the tool (`import_cookies` name/value pairs
+  and/or a raw `cookie_header`), bound to the origin of `url`, with the same
+  (owner, session, origin) scoping as the tool's own `Set-Cookie` captures.
+  Imported cookies are validated at the boundary and never echoed back.
+- **XSSI-normalised httpflow responses** (upstream 1.1.38). A body framed
+  with the Google-style XSSI prefix (`)]}'` plus a line break, comma variant
+  included) is displayed with the prefix stripped and a note giving the
+  prefix length; non-XSSI bodies are byte-unchanged.
+- **Lenient boolean coercion for httpflow flags** (upstream 1.1.38).
+  `follow_redirects` and `extract_csrf` now accept `"True"`/`"1"` and other
+  string/number forms via `serde_coerce::opt_bool_from_string_or_bool`.
+
+### Changed
+
+- **Faster read-only tool fan-out** (upstream 1.1.33). Parallel read-only
+  tool execution per batch raised from 4 to 10 concurrent calls
+  (`PARALLEL_READ_ONLY_CAP` and `MAX_CONCURRENT_READ_ONLY`).
+
+### Security
+
+- **GHSA-w6gj-x54x-7vhg — Project `.mcp.json` never auto-spawns.**
+  Verified already present at the `acfce70` base: project config files are
+  discovered and listed but marked `project_source`, `can_auto_connect()`
+  returns `false`, and `ensure_connection_allowed()` refuses execution. No
+  code change was needed for this item.
+
 ## [1.1.29]
 
 ### Added

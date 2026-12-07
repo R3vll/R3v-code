@@ -11,6 +11,13 @@ use url::Url;
 
 const MAX_RESPONSE_SIZE: usize = 5 * 1024 * 1024; // 5MB
 const MAX_REDIRECTS: usize = 10;
+/// Bounds for one `import_cookies` call. A browser's full cookie
+/// store runs to thousands of entries across every domain; an import
+/// is a target-domain capture, so anything past these bounds is the
+/// unfiltered store leaking in, not a session seed.
+const MAX_IMPORTED_COOKIES: usize = 200;
+const MAX_IMPORTED_COOKIE_NAME_LEN: usize = 256;
+const MAX_IMPORTED_COOKIE_VALUE_LEN: usize = 8192;
 
 async fn read_response_body(mut response: reqwest::Response) -> Result<String> {
     let mut body = Vec::new();
@@ -30,10 +37,21 @@ async fn read_response_body(mut response: reqwest::Response) -> Result<String> {
 /// Shared cookie jar across requests in a session.
 type CookieJar = Arc<RwLock<HashMap<String, String>>>;
 type CookieSessions = HashMap<(String, String, String), CookieJar>;
+/// Stored auth headers: (owner, session, origin) -> (header name, value).
+type AuthHeaderStore = HashMap<(String, String, String), (String, String)>;
 
 pub struct HttpFlowTool {
     client: reqwest::Client,
     sessions: Arc<RwLock<CookieSessions>>,
+    /// Stored auth headers per (owner, session, origin): header name and
+    /// full header value. Set once via `set_auth` — from a file, so the
+    /// credential never has to be re-typed — and attached automatically
+    /// to same-origin requests in the session. This exists because an
+    /// agent that round-trips a ~700-character bearer token through
+    /// shell text mangles it (the v1.1.36 skills-test run lost its whole
+    /// admin path to three "invalid signature" retries): credentials
+    /// are referenced by session, never re-transcribed.
+    auth_headers: Arc<RwLock<AuthHeaderStore>>,
 }
 
 impl HttpFlowTool {
@@ -66,6 +84,7 @@ impl HttpFlowTool {
         Self {
             client,
             sessions: Arc::new(RwLock::new(HashMap::new())),
+            auth_headers: Arc::new(RwLock::new(HashMap::new())),
         }
     }
 }
@@ -94,11 +113,41 @@ struct HttpFlowInput {
     method: Option<String>,
     #[serde(default)]
     headers: Option<HashMap<String, String>>,
+    /// `set_auth`: read the credential from this file instead of
+    /// transcribing it through tool-call text.
+    #[serde(default)]
+    auth_token_file: Option<String>,
+    /// `set_auth`: the credential value, when it is short or already at
+    /// hand. Prefer `auth_token_file` for long tokens.
+    #[serde(default)]
+    auth_token: Option<String>,
+    /// `import_cookies`: cookies captured outside httpflow (typically
+    /// exported from the browser) as name/value pairs, used to seed
+    /// this session. Bound to the origin of `url`.
+    #[serde(default)]
+    import_cookies: Option<Vec<ImportedCookie>>,
+    /// `import_cookies`: the same cookies as one raw `Cookie` header
+    /// value ("a=1; b=2"), when the capture is in that shape.
+    #[serde(default)]
+    cookie_header: Option<String>,
+    /// `set_auth`: header to carry the credential (default Authorization).
+    #[serde(default)]
+    auth_header_name: Option<String>,
+    /// `set_auth`: scheme prefix for the header value (default "Bearer";
+    /// pass an empty string to store the raw token).
+    #[serde(default)]
+    auth_scheme: Option<String>,
     #[serde(default)]
     body: Option<String>,
-    #[serde(default)]
+    #[serde(
+        default,
+        deserialize_with = "super::serde_coerce::opt_bool_from_string_or_bool"
+    )]
     follow_redirects: Option<bool>,
-    #[serde(default)]
+    #[serde(
+        default,
+        deserialize_with = "super::serde_coerce::opt_bool_from_string_or_bool"
+    )]
     extract_csrf: Option<bool>,
     #[serde(default)]
     csrf_selector: Option<String>,
@@ -107,6 +156,12 @@ struct HttpFlowInput {
         deserialize_with = "super::serde_coerce::opt_u64_from_string_or_number"
     )]
     timeout: Option<u64>,
+}
+
+#[derive(Clone, Deserialize)]
+struct ImportedCookie {
+    name: String,
+    value: String,
 }
 
 #[derive(Clone, Deserialize)]
@@ -171,9 +226,11 @@ impl Tool for HttpFlowTool {
 
     fn description(&self) -> &str {
         "Stateful HTTP flow tool with cookie-jar sessions, CSRF token extraction, and correct \
-         redirect handling. Maintains session state across requests. Handles POST→303→GET \
-         redirect chains correctly (unlike curl -L which re-POSTs). Use for multi-step web \
-         workflows: login, form submission, API chaining, authenticated testing."
+         redirect handling. Maintains session state across requests, can seed a session with \
+         cookies captured in the browser (import_cookies), and normalises XSSI-prefixed JSON \
+         responses. Handles POST→303→GET redirect chains correctly (unlike curl -L which \
+         re-POSTs). Use for multi-step web workflows: login, form submission, API chaining, \
+         authenticated testing."
     }
 
     fn parameters_schema(&self) -> Value {
@@ -191,9 +248,23 @@ impl Tool for HttpFlowTool {
                 "intent": super::intent_schema_property(),
                 "action": {
                     "type": "string",
-                    "enum": ["request", "compare_actors", "compare_preview", "get_csrf", "clear_session", "show_cookies"],
-                    "description": "request sends HTTP; compare_actors uses two cookie sessions and a missing-object control; compare_preview compares already captured content offline; get_csrf extracts a token; clear_session and show_cookies manage a named session."
+                    "enum": ["request", "compare_actors", "compare_preview", "get_csrf", "clear_session", "show_cookies", "set_auth", "import_cookies"],
+                    "description": "request sends HTTP; compare_actors compares two cookie sessions with a missing-object control; compare_preview compares captured content offline; get_csrf extracts a token; clear_session/show_cookies manage a session; set_auth stores a bearer credential for same-origin requests; import_cookies seeds a session from externally captured cookies."
                 },
+                "import_cookies": {
+                    "type": "array",
+                    "description": "import_cookies: cookies captured outside httpflow (e.g. exported from the browser after an interactive login) as name/value pairs. They are stored in the session's jar for the origin of url — the same scoping as cookies the tool captures itself — and are never echoed back.",
+                    "items": {
+                        "type": "object",
+                        "required": ["name", "value"],
+                        "properties": {"name": {"type": "string"}, "value": {"type": "string"}}
+                    }
+                },
+                "cookie_header": {"type": "string", "description": "import_cookies: the same cookies as one raw Cookie header value (\"a=1; b=2\"), when the capture is in that shape. Either import_cookies or cookie_header (or both) must be given."},
+                "auth_token_file": {"type":"string", "description":"set_auth: path to a file containing the credential. Preferred over auth_token: the value is read byte-exact and never transcribed."},
+                "auth_token": {"type":"string", "description":"set_auth: the credential value directly (short tokens only)."},
+                "auth_header_name": {"type":"string", "description":"set_auth: header carrying the credential (default: Authorization)."},
+                "auth_scheme": {"type":"string", "description":"set_auth: scheme prefix for the header value (default: Bearer; empty string stores the raw token)."},
                 "session": {
                     "type": "string",
                     "description": "Session name for cookie persistence (default: 'default')."
@@ -261,7 +332,7 @@ impl Tool for HttpFlowTool {
                 "httpflow arguments not understood ({err}). Send an object like \
                  {{\"action\": \"request\", \"url\": \"https://...\", \
                  \"method\": \"GET\"}}. `action` is one of \
-                 request, compare_actors, compare_preview, get_csrf, clear_session, show_cookies (defaults to \
+                 request, compare_actors, compare_preview, get_csrf, clear_session, show_cookies, set_auth, import_cookies (defaults to \
                  `request` when `url` is given)."
             )
         })?;
@@ -282,7 +353,7 @@ impl Tool for HttpFlowTool {
             return Err(anyhow::anyhow!(
                 "httpflow needs `action` (or `url`). Send an object like \
                  {{\"action\": \"request\", \"url\": \"https://...\", \"method\": \"GET\"}}. \
-                 Valid actions: request, compare_actors, compare_preview, get_csrf, clear_session, show_cookies."
+                 Valid actions: request, compare_actors, compare_preview, get_csrf, clear_session, show_cookies, set_auth, import_cookies."
             ));
         }
         let session_name = params.session.as_deref().unwrap_or("default");
@@ -299,8 +370,10 @@ impl Tool for HttpFlowTool {
             }
             "clear_session" => self.clear_session(session_name, &ctx.session_id).await,
             "show_cookies" => self.show_cookies(session_name, &ctx.session_id).await,
+            "set_auth" => self.set_auth(&params, session_name, &ctx.session_id).await,
+            "import_cookies" => self.import_cookies(&params, session_name, &ctx).await,
             _ => Err(anyhow::anyhow!(
-                "Unknown action: {}. Use request, compare_actors, compare_preview, get_csrf, clear_session, or show_cookies.",
+                "Unknown action: {}. Use request, compare_actors, compare_preview, get_csrf, clear_session, show_cookies, set_auth, or import_cookies.",
                 action
             )),
         }
@@ -631,6 +704,31 @@ impl HttpFlowTool {
                 }
             }
 
+            // Attach the session's stored auth header (set via
+            // `set_auth`) when the caller did not set that header
+            // explicitly on this request. Same-origin only, like the
+            // cookie jar: a stored credential must never leak to a
+            // redirect target on another origin.
+            if same_origin {
+                let stored = {
+                    let auth = self.auth_headers.read().await;
+                    auth.get(&(
+                        ctx.session_id.clone(),
+                        session_name.to_string(),
+                        initial_origin.ascii_serialization(),
+                    ))
+                    .cloned()
+                };
+                if let Some((name, value)) = stored {
+                    let overridden = params.headers.as_ref().is_some_and(|headers| {
+                        headers.keys().any(|key| key.eq_ignore_ascii_case(&name))
+                    });
+                    if !overridden {
+                        request_builder = request_builder.header(name.as_str(), value.as_str());
+                    }
+                }
+            }
+
             // Add body for POST/PUT/PATCH
             if let Some(ref body) = current_body
                 && !body.is_empty()
@@ -776,7 +874,24 @@ impl HttpFlowTool {
                 output.push_str(&format!("\nCSRF token: {}\n", token));
             }
 
-            output.push_str(&format!("\n{}", truncate_body(&body, 30000)));
+            // XSSI framing breaks JSON parsers and used to push
+            // agents into hand-stripping it inside browser eval.
+            // Display the normalised payload and say so; the raw
+            // body is exactly the noted prefix followed by what is
+            // shown, so the normalisation hides nothing.
+            let (display_body, xssi_prefix_len) = match strip_xssi_prefix(&body) {
+                Some(stripped) => (stripped, body.len() - stripped.len()),
+                None => (body.as_str(), 0),
+            };
+            if xssi_prefix_len > 0 {
+                output.push_str(&format!(
+                    "XSSI prefix stripped: the raw body began with a {xssi_prefix_len}-byte \
+                     XSSI anti-script prefix; the raw body is that prefix followed by \
+                     the body below.\n"
+                ));
+            }
+
+            output.push_str(&format!("\n{}", truncate_body(display_body, 30000)));
 
             return Ok(ToolOutput::new(output));
         }
@@ -887,12 +1002,172 @@ impl HttpFlowTool {
         None
     }
 
+    /// Store an auth credential on the session, bound to the origin of
+    /// `url`. The value comes from `auth_token_file` when given (the
+    /// model writes the token to a file once, byte-exact, and never
+    /// transcribes it again) or from `auth_token` directly. The stored
+    /// value is never echoed back; the confirmation reports only the
+    /// header name and value length.
+    async fn set_auth(
+        &self,
+        params: &HttpFlowInput,
+        session_name: &str,
+        owner: &str,
+    ) -> Result<ToolOutput> {
+        let url = params
+            .url
+            .as_deref()
+            .context("set_auth requires `url` (its origin binds the credential)")?;
+        let parsed = Url::parse(url).context(format!("Invalid URL: {url}"))?;
+        anyhow::ensure!(
+            matches!(parsed.scheme(), "http" | "https") && parsed.host_str().is_some(),
+            "set_auth requires an HTTP(S) URL"
+        );
+        let origin = parsed.origin().ascii_serialization();
+
+        let token = if let Some(file) = params.auth_token_file.as_deref() {
+            let raw = std::fs::read_to_string(file)
+                .with_context(|| format!("reading auth token file {file}"))?;
+            raw.trim().to_string()
+        } else if let Some(token) = params.auth_token.as_deref() {
+            token.trim().to_string()
+        } else {
+            anyhow::bail!("set_auth requires `auth_token_file` (preferred) or `auth_token`");
+        };
+        anyhow::ensure!(!token.is_empty(), "the auth credential is empty");
+        anyhow::ensure!(
+            !token.contains(char::is_whitespace),
+            "the auth credential contains whitespace; it was probably truncated or \
+             wrapped in transit — re-capture it to a file and retry"
+        );
+
+        let header_name = params
+            .auth_header_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .unwrap_or("Authorization")
+            .to_string();
+        let scheme = params.auth_scheme.as_deref().unwrap_or("Bearer").trim();
+        let value = if scheme.is_empty() {
+            token
+        } else {
+            format!("{scheme} {token}")
+        };
+        let value_len = value.len();
+        self.auth_headers.write().await.insert(
+            (owner.to_string(), session_name.to_string(), origin.clone()),
+            (header_name.clone(), value),
+        );
+        Ok(ToolOutput::new(format!(
+            "Auth stored for session '{session_name}' on {origin}: header {header_name} \
+             ({value_len} chars) will be attached automatically to same-origin requests \
+             in this session. The value is not echoed; reference the session, not the token."
+        )))
+    }
+
+    /// Seed a named session with cookies captured outside httpflow —
+    /// typically the browser's cookies for a target the agent already
+    /// logged into interactively, where re-running the login through
+    /// httpflow is impractical (SSO, MFA, federated identity). The
+    /// cookies bind to the origin of `url` and land in exactly the jar
+    /// later same-origin requests in this session draw from: the jar
+    /// key is (owner, session, origin), the same scoping the tool's
+    /// own `Set-Cookie` captures get, so an imported cookie can never
+    /// be attached to a different origin. Cookie values are
+    /// credentials: they are stored, never logged and never echoed —
+    /// the confirmation reports the origin, the count and the cookie
+    /// names only, like `set_auth`.
+    async fn import_cookies(
+        &self,
+        params: &HttpFlowInput,
+        session_name: &str,
+        ctx: &ToolContext,
+    ) -> Result<ToolOutput> {
+        let url = params
+            .url
+            .as_deref()
+            .context("import_cookies requires `url` (its origin binds the imported cookies)")?;
+        let parsed = Url::parse(url).context(format!("Invalid URL: {url}"))?;
+        anyhow::ensure!(
+            matches!(parsed.scheme(), "http" | "https")
+                && parsed.host_str().is_some()
+                && parsed.username().is_empty()
+                && parsed.password().is_none(),
+            "import_cookies requires an HTTP(S) URL without embedded credentials"
+        );
+        super::scope::enforce_call(ctx, self.name(), &json!({"url": url}))
+            .map_err(anyhow::Error::msg)?;
+
+        let mut cookies: Vec<(String, String)> = Vec::new();
+        if let Some(list) = &params.import_cookies {
+            for cookie in list {
+                cookies.push((cookie.name.clone(), cookie.value.clone()));
+            }
+        }
+        if let Some(header) = params.cookie_header.as_deref() {
+            for pair in header.split(';') {
+                let pair = pair.trim();
+                if pair.is_empty() {
+                    continue;
+                }
+                let (name, value) = pair.split_once('=').ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "a cookie_header entry has no '='; \
+                         send \"name=value; name2=value2\""
+                    )
+                })?;
+                cookies.push((name.trim().to_string(), value.trim().to_string()));
+            }
+        }
+        anyhow::ensure!(
+            !cookies.is_empty(),
+            "import_cookies requires `import_cookies` (name/value pairs) or `cookie_header`"
+        );
+        anyhow::ensure!(
+            cookies.len() <= MAX_IMPORTED_COOKIES,
+            "too many cookies in one import (max {MAX_IMPORTED_COOKIES}); \
+             filter the capture to the target domain first"
+        );
+        for (name, value) in &cookies {
+            validate_imported_cookie(name, value)?;
+        }
+
+        let origin = parsed.origin().ascii_serialization();
+        let jar = self
+            .get_session_cookies(&ctx.session_id, session_name, url)
+            .await?;
+        let imported = cookies.len();
+        let mut names: Vec<String> = Vec::new();
+        {
+            let mut jar = jar.write().await;
+            for (name, value) in cookies {
+                if !names.contains(&name) {
+                    names.push(name.clone());
+                }
+                jar.insert(name, value);
+            }
+        }
+        names.sort();
+        Ok(ToolOutput::new(format!(
+            "Imported {imported} cookie(s) into session '{session_name}' for {origin}: {}. \
+             Values are stored, never echoed; they attach only to same-origin requests \
+             in this session.",
+            names.join(", ")
+        )))
+    }
+
     async fn clear_session(&self, session_name: &str, owner: &str) -> Result<ToolOutput> {
         let mut sessions = self.sessions.write().await;
         sessions
             .retain(|(session_owner, name, _), _| session_owner != owner || name != session_name);
+        drop(sessions);
+        self.auth_headers
+            .write()
+            .await
+            .retain(|(session_owner, name, _), _| session_owner != owner || name != session_name);
         Ok(ToolOutput::new(format!(
-            "Session '{}' cleared. Cookies deleted.",
+            "Session '{}' cleared. Cookies and stored auth deleted.",
             session_name
         )))
     }
@@ -968,6 +1243,57 @@ impl HttpFlowTool {
                 || (provider_marker && body.contains("challenge"))
         }
     }
+}
+
+/// Validate one externally captured cookie before it enters a
+/// session jar. The jar is later serialised by hand into a `Cookie`
+/// header (`name=value; name2=value2`), so anything that could break
+/// that framing — a separator or a control character in the name, a
+/// `;` or control character in the value — is rejected here, at the
+/// boundary, rather than corrupting or splitting a later request's
+/// header. Error messages name the rule, never the value.
+fn validate_imported_cookie(name: &str, value: &str) -> Result<()> {
+    anyhow::ensure!(
+        !name.is_empty()
+            && name.len() <= MAX_IMPORTED_COOKIE_NAME_LEN
+            && name.bytes().all(is_cookie_name_byte),
+        "imported cookie name {name:?} is not a valid cookie name \
+         (letters, digits and !#$%&'*+-.^_`|~ only)"
+    );
+    anyhow::ensure!(
+        value.len() <= MAX_IMPORTED_COOKIE_VALUE_LEN
+            && !value.bytes().any(|b| b == b';' || b < 0x20 || b == 0x7f),
+        "imported cookie {name:?} has a value that cannot be stored safely \
+         (no ';' or control characters, max {MAX_IMPORTED_COOKIE_VALUE_LEN} bytes)"
+    );
+    Ok(())
+}
+
+/// RFC 7230 `token` characters — the legal cookie-name alphabet,
+/// which by construction excludes `=`, `;`, whitespace and controls.
+fn is_cookie_name_byte(b: u8) -> bool {
+    matches!(b,
+        b'!' | b'#' | b'$' | b'%' | b'&' | b'\'' | b'*' | b'+' | b'-' | b'.'
+        | b'^' | b'_' | b'`' | b'|' | b'~'
+        | b'0'..=b'9' | b'A'..=b'Z' | b'a'..=b'z')
+}
+
+/// Strip the XSSI (cross-site script inclusion) prefix some JSON
+/// APIs prepend to every response: `)]}'` followed by a line break
+/// (some deployments insert a comma first: `)]}',`). Large
+/// federated web apps whose APIs answer with protobuf-shaped JSON
+/// are the common source. The prefix exists to stop the body being
+/// executed as a script; to a JSON parser it is garbage that fails
+/// the parse, which is how agents end up hand-stripping it inside
+/// browser eval. Returns the body without the prefix when the
+/// framing is present, `None` otherwise — a body that merely starts
+/// with similar bytes but has no line break after them is not
+/// XSSI-framed and is left untouched.
+fn strip_xssi_prefix(body: &str) -> Option<&str> {
+    let rest = body.strip_prefix(")]}'")?;
+    let rest = rest.strip_prefix(',').unwrap_or(rest);
+    rest.strip_prefix("\r\n")
+        .or_else(|| rest.strip_prefix('\n'))
 }
 
 fn is_redirect(status: u16) -> bool {
@@ -1592,6 +1918,302 @@ mod tests {
         </head><body></body></html>"#;
         let token = tool.extract_csrf_token(html, None);
         assert_eq!(token.as_deref(), Some("meta_token_456"));
+    }
+    #[tokio::test]
+    async fn set_auth_attaches_the_stored_credential_without_retyping_it() {
+        // Regression (v1.1.36 skills test): an agent re-typed a ~700-char
+        // admin JWT through shell commands three times, mangled it, and
+        // lost the admin path to "invalid signature". A credential is
+        // captured once — from a file, byte-exact — and afterwards
+        // referenced by session only.
+        use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let seen_auth = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+        let seen_auth_server = seen_auth.clone();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let bytes = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+                let mut reader = tokio::io::BufReader::new((&mut socket).take(8192));
+                let mut bytes = Vec::new();
+                loop {
+                    let read = reader.read_until(b'\n', &mut bytes).await.unwrap();
+                    assert!(read > 0, "truncated fixture request");
+                    if bytes.ends_with(b"\r\n\r\n") {
+                        break bytes;
+                    }
+                }
+            })
+            .await
+            .expect("fixture request headers timed out");
+            let request = String::from_utf8_lossy(&bytes).to_string();
+            for line in request.lines() {
+                if line.to_ascii_lowercase().starts_with("authorization:") {
+                    *seen_auth_server.lock().unwrap() = line
+                        .split_once(':')
+                        .map(|(_, v)| v.trim().to_string())
+                        .unwrap_or_default();
+                }
+            }
+            let body = "ok";
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            socket.write_all(response.as_bytes()).await.unwrap();
+        });
+
+        // A long token with characters that shell heredocs and re-typing
+        // corrupt in practice.
+        let token = format!("eyJ{}.sig-_{}", "a".repeat(650), "b".repeat(40));
+        let dir = tempfile::tempdir().unwrap();
+        let token_path = dir.path().join("admin.jwt");
+        std::fs::write(&token_path, format!("{token}\n")).unwrap();
+
+        let tool = HttpFlowTool::new();
+        let ctx = ToolContext {
+            session_id: "auth-fixture".into(),
+            message_id: "m".into(),
+            tool_call_id: "c".into(),
+            working_dir: None,
+            stdin_request_tx: None,
+            graceful_shutdown_signal: None,
+            execution_mode: super::super::ToolExecutionMode::Direct,
+        };
+        let stored = tool
+            .execute(
+                json!({"action": "set_auth", "session": "admin", "url": format!("{base}/login"),
+                       "auth_token_file": token_path.display().to_string()}),
+                ctx.clone(),
+            )
+            .await
+            .unwrap();
+        assert!(
+            !stored.output.contains(&token),
+            "the stored credential must never be echoed back"
+        );
+
+        tool.execute(
+            json!({"action": "request", "session": "admin", "url": format!("{base}/api/Users")}),
+            ctx,
+        )
+        .await
+        .unwrap();
+        server.await.unwrap();
+        assert_eq!(
+            seen_auth.lock().unwrap().as_str(),
+            format!("Bearer {token}"),
+            "the stored credential must reach the server byte-exact"
+        );
+    }
+
+    #[test]
+    fn xssi_prefix_stripping_requires_the_full_framing() {
+        // The canonical Google-style framing: prefix + newline.
+        assert_eq!(
+            strip_xssi_prefix(")]}'\n[[\"wrb.fr\",1]]"),
+            Some("[[\"wrb.fr\",1]]")
+        );
+        // The comma variant and CRLF line endings occur in the wild.
+        assert_eq!(strip_xssi_prefix(")]}',\n{\"a\":1}"), Some("{\"a\":1}"));
+        assert_eq!(strip_xssi_prefix(")]}'\r\n[1]"), Some("[1]"));
+        // No line break after the bytes: not XSSI framing, leave it alone.
+        assert_eq!(strip_xssi_prefix(")]}' {\"a\":1}"), None);
+        assert_eq!(strip_xssi_prefix(")]}'"), None);
+        // Ordinary bodies are untouched.
+        assert_eq!(strip_xssi_prefix("{\"a\":1}"), None);
+        assert_eq!(strip_xssi_prefix(""), None);
+        assert_eq!(strip_xssi_prefix(")]}"), None);
+    }
+
+    #[tokio::test]
+    async fn xssi_framed_responses_are_normalised_and_plain_ones_untouched() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            for _ in 0..2 {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let mut bytes = [0; 4096];
+                let n = socket.read(&mut bytes).await.unwrap();
+                let request = String::from_utf8_lossy(&bytes[..n]).to_ascii_lowercase();
+                let body: &[u8] = if request.starts_with("get /xssi ") {
+                    b")]}'\n[[\"wrb.fr\",\"fixture-payload\"]]"
+                } else {
+                    b"{\"plain\":true}"
+                };
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                socket.write_all(response.as_bytes()).await.unwrap();
+                socket.write_all(body).await.unwrap();
+            }
+        });
+        let tool = HttpFlowTool::new();
+        let ctx = ToolContext {
+            session_id: "xssi-fixture".into(),
+            message_id: "m".into(),
+            tool_call_id: "c".into(),
+            working_dir: None,
+            stdin_request_tx: None,
+            graceful_shutdown_signal: None,
+            execution_mode: super::super::ToolExecutionMode::Direct,
+        };
+        let framed = tool
+            .execute(json!({"url": format!("{base}/xssi")}), ctx.clone())
+            .await
+            .unwrap();
+        assert!(framed.output.contains("XSSI prefix stripped"), "{framed:?}");
+        assert!(framed.output.contains("[[\"wrb.fr\",\"fixture-payload\"]]"));
+        assert!(
+            !framed.output.contains(")]}'"),
+            "the displayed body must not retain the prefix: {}",
+            framed.output
+        );
+        let plain = tool
+            .execute(json!({"url": format!("{base}/plain")}), ctx)
+            .await
+            .unwrap();
+        assert!(!plain.output.contains("XSSI"));
+        assert!(plain.output.contains("{\"plain\":true}"));
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn imported_cookies_attach_to_their_origin_only() {
+        // One fixture server per origin; each captures the Cookie header
+        // of the single request it receives.
+        async fn capture_cookie_header(
+            listener: tokio::net::TcpListener,
+        ) -> tokio::task::JoinHandle<String> {
+            use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
+            tokio::spawn(async move {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let bytes = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+                    let mut reader = tokio::io::BufReader::new((&mut socket).take(8192));
+                    let mut bytes = Vec::new();
+                    loop {
+                        let read = reader.read_until(b'\n', &mut bytes).await.unwrap();
+                        assert!(read > 0, "truncated fixture request");
+                        if bytes.ends_with(b"\r\n\r\n") {
+                            break bytes;
+                        }
+                    }
+                })
+                .await
+                .expect("fixture request headers timed out");
+                socket
+                    .write_all(
+                        b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+                    )
+                    .await
+                    .unwrap();
+                String::from_utf8_lossy(&bytes).to_ascii_lowercase()
+            })
+        }
+        let origin_a = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base_a = format!("http://{}", origin_a.local_addr().unwrap());
+        let origin_b = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base_b = format!("http://{}", origin_b.local_addr().unwrap());
+        let capture_a = capture_cookie_header(origin_a).await;
+        let capture_b = capture_cookie_header(origin_b).await;
+
+        let tool = HttpFlowTool::new();
+        let ctx = ToolContext {
+            session_id: "import-fixture".into(),
+            message_id: "m".into(),
+            tool_call_id: "c".into(),
+            working_dir: None,
+            stdin_request_tx: None,
+            graceful_shutdown_signal: None,
+            execution_mode: super::super::ToolExecutionMode::Direct,
+        };
+        // Seed the session from both input shapes at once: a name/value
+        // list and a raw Cookie header, as a browser export provides.
+        let imported = tool
+            .execute(
+                json!({"action": "import_cookies", "session": "browser-actor",
+                       "url": format!("{base_a}/account"),
+                       "import_cookies": [{"name": "sid", "value": "imported-secret-a"}],
+                       "cookie_header": "pref=dark; theme=light"}),
+                ctx.clone(),
+            )
+            .await
+            .unwrap();
+        // The confirmation names cookies; it must never carry a value.
+        assert!(imported.output.contains("sid"));
+        assert!(imported.output.contains("pref"));
+        assert!(
+            !imported.output.contains("imported-secret-a"),
+            "import confirmation leaked a cookie value: {}",
+            imported.output
+        );
+
+        tool.execute(
+            json!({"url": format!("{base_a}/api/me"), "session": "browser-actor"}),
+            ctx.clone(),
+        )
+        .await
+        .unwrap();
+        tool.execute(
+            json!({"url": format!("{base_b}/api/me"), "session": "browser-actor"}),
+            ctx,
+        )
+        .await
+        .unwrap();
+
+        let request_a = capture_a.await.unwrap();
+        assert!(
+            request_a.contains("cookie:") && request_a.contains("sid=imported-secret-a"),
+            "imported cookies must attach to their origin: {request_a}"
+        );
+        assert!(request_a.contains("pref=dark"));
+        let request_b = capture_b.await.unwrap();
+        assert!(
+            !request_b.contains("cookie:"),
+            "imported cookies must never leak cross-origin: {request_b}"
+        );
+    }
+
+    #[tokio::test]
+    async fn import_cookies_rejects_unsafe_or_missing_input() {
+        let tool = HttpFlowTool::new();
+        let context = || ToolContext {
+            session_id: "import-invalid".into(),
+            message_id: "m".into(),
+            tool_call_id: "c".into(),
+            working_dir: None,
+            stdin_request_tx: None,
+            graceful_shutdown_signal: None,
+            execution_mode: super::super::ToolExecutionMode::Direct,
+        };
+        let base = json!({"action": "import_cookies", "url": "https://fixture.example/app"});
+        // No cookie source at all.
+        assert!(tool.execute(base.clone(), context()).await.is_err());
+        // A name that would corrupt the hand-built Cookie header.
+        let mut bad_name = base.clone();
+        bad_name["cookie_header"] = json!("bad name=value");
+        let error = tool.execute(bad_name, context()).await.unwrap_err();
+        assert!(error.to_string().contains("not a valid cookie name"));
+        // A value carrying a header separator.
+        let mut bad_value = base.clone();
+        bad_value["import_cookies"] = json!([{"name": "sid", "value": "a; injected=1"}]);
+        let error = tool.execute(bad_value, context()).await.unwrap_err();
+        assert!(error.to_string().contains("cannot be stored safely"));
+        assert!(
+            !error.to_string().contains("injected=1"),
+            "errors must not echo cookie values: {error}"
+        );
+        // A malformed Cookie header entry.
+        let mut no_equals = base.clone();
+        no_equals["cookie_header"] = json!("justaname");
+        assert!(tool.execute(no_equals, context()).await.is_err());
+        // Credentials embedded in the binding URL are refused.
+        let mut cred_url = base.clone();
+        cred_url["url"] = json!("https://user:pass@fixture.example/app");
+        cred_url["cookie_header"] = json!("sid=x");
+        assert!(tool.execute(cred_url, context()).await.is_err());
     }
 }
 
