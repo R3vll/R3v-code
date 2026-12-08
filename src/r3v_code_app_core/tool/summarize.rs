@@ -1183,7 +1183,6 @@ fn timedtext_url(video_id: &str, track: &CaptionTrack) -> String {
 #[derive(Debug, Clone)]
 struct PlayerCaptionTrack {
     lang_code: String,
-    name: String,
     auto_generated: bool,
     base_url: String,
 }
@@ -1260,15 +1259,8 @@ fn parse_player_caption_tracks(player: &Value) -> (Vec<PlayerCaptionTrack>, usiz
             skipped += 1;
             continue;
         }
-        let name = track
-            .get("name")
-            .and_then(|name| name.get("simpleText"))
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_string();
         tracks.push(PlayerCaptionTrack {
             lang_code,
-            name,
             auto_generated: track.get("kind").and_then(Value::as_str) == Some("asr"),
             base_url: base_url.to_string(),
         });

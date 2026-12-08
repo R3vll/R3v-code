@@ -84,6 +84,9 @@ pub fn resume_status_notice() -> &'static str {
 /// transcript; `has_partial_reply` is whether a partial assistant reply
 /// was preserved; `rerun_tool_calls` counts tool calls that were
 /// announced but never executed and will run again.
+// Not wired yet: shown once the interrupted-tool-output recording lands
+// (see turn_recovery.rs); kept for the Ctrl+Y resume status line.
+#[allow(dead_code)]
 pub fn armed_resume_hint(
     kept_tool_outputs: usize,
     has_partial_reply: bool,
@@ -109,6 +112,8 @@ pub fn armed_resume_hint(
     format!("Previous turn interrupted — Ctrl+Y to resume · {kept} · {rerun}")
 }
 
+// Only called by `armed_resume_hint` (above), which is itself not wired yet.
+#[allow(dead_code)]
 fn plural(count: usize) -> &'static str {
     if count == 1 { "" } else { "s" }
 }

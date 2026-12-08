@@ -16,6 +16,12 @@
 //! base flags a save with `session_save_pending` instead of calling
 //! `session.save()`).
 
+// The helpers in this module are the Ctrl+Y turn-recovery pieces whose
+// call sites (recording interrupted-tool-output results) are not wired
+// yet; they are kept for that wiring instead of deleting the feature.
+// `dead_code` is allowed at module level until then.
+#![allow(dead_code)]
+
 use std::collections::{HashMap, HashSet};
 
 /// Text recorded for a tool call that was interrupted mid-execution.
