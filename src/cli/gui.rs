@@ -34,9 +34,6 @@ mod turn_state;
 mod transcript_text;
 use transcript_text::{append_bounded, display_text, display_text_tail};
 
-#[path = "gui/workspace_files.rs"]
-mod workspace_files;
-
 #[path = "gui/web.rs"]
 pub mod web;
 
@@ -6806,7 +6803,6 @@ impl Bridge {
             "run_tool" => self.run_tool(&request, false).await,
             "run_recon" => self.run_tool(&request, true).await,
             "schedule" => self.schedule_action(&request).await,
-            "pick_folder" => workspace_files::pick_folder().await,
             "connectors_list" => self.connectors_list().await,
             "connectors_probe" => self.connectors_probe(&request).await,
             "connectors_save" => self.connectors_save(&request).await,

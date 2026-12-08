@@ -24,6 +24,7 @@ pub(crate) fn initial_title(args: &Args) -> String {
         Some(Command::Account { .. }) => "r3v_code account".to_string(),
         Some(Command::Repl) => "r3v_code repl".to_string(),
         Some(Command::Update) => "r3v_code update".to_string(),
+        Some(Command::Quickstart) => "r3v_code quickstart".to_string(),
         Some(Command::Doctor { .. }) => "r3v_code doctor".to_string(),
         Some(Command::Telemetry(_)) => "r3v_code telemetry".to_string(),
         Some(Command::Version { .. }) => "r3v_code version".to_string(),

@@ -23,7 +23,7 @@ mod update_metadata;
 mod update_rate_limit;
 pub use update_metadata::UpdateMetadata;
 use update_metadata::{record_release_update_duration, record_source_update_duration};
-use update_rate_limit::rate_limit_error;
+pub(crate) use update_rate_limit::rate_limit_error;
 pub use update_rate_limit::{RATE_LIMIT_ERROR_PREFIX, is_rate_limit_error};
 
 const GITHUB_REPO: &str = "dragonked2/r3v_code";

@@ -286,7 +286,7 @@ fn fetch_latest_release_tag() -> Option<String> {
         request
     };
     let response = request.send().ok()?;
-    if crate::update::is_rate_limit_error(&response).is_some() {
+    if crate::update::rate_limit_error(&response).is_some() {
         crate::logging::warn("app update check: GitHub API rate limit reached");
         return None;
     }

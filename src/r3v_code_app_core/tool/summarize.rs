@@ -88,8 +88,6 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use std::time::Duration;
-
 use anyhow::{Context as _, Result, bail};
 use async_trait::async_trait;
 use serde::Deserialize;
@@ -987,7 +985,7 @@ fn select_key_files(entries: &[TreeEntry], prefix: &str) -> Vec<TreeEntry> {
                     .path
                     .strip_prefix(prefix)
                     .is_some_and(|rest| rest == name)
-                && entry.size <= MAX_REPO_FILE_BYTES
+                && entry.size <= MAX_REPO_FILE_BYTES as u64
                 && !is_binary_path(&entry.path)
         }) {
             if !picked.iter().any(|taken| taken.path == entry.path) {
@@ -1016,7 +1014,7 @@ fn select_key_files(entries: &[TreeEntry], prefix: &str) -> Vec<TreeEntry> {
         if entry.entry_type == "blob"
             && (rest.starts_with(".github/workflows/")
                 && (rest.ends_with(".yml") || rest.ends_with(".yaml")))
-            && entry.size <= MAX_REPO_FILE_BYTES
+            && entry.size <= MAX_REPO_FILE_BYTES as u64
         {
             picked.push(entry.clone());
             workflows += 1;
@@ -2851,7 +2849,7 @@ impl SummarizeTool {
             Ok(response) if response.status.is_success() => {
                 match serde_json::from_str::<Value>(&response.body)
                     .ok()
-                    .and_then(parse_repo_meta)
+                    .and_then(|value: Value| parse_repo_meta(&value))
                 {
                     Some(meta) => meta,
                     None => {
@@ -2942,7 +2940,7 @@ impl SummarizeTool {
         let prefix = if path.is_empty() {
             String::new()
         } else {
-            format!("{path}/")
+            format!("{}/", path)
         };
         let tree_url = format!(
             "{repo_url}/git/trees/{}?recursive=1",
@@ -3012,7 +3010,7 @@ impl SummarizeTool {
             text.push_str(&format!("Languages: {}\n", parts.join(", ")));
         }
         if target.kind == GithubTargetKind::Dir {
-            text.push_str(&format!("Directory: {path}\n"));
+            text.push_str(&format!("Directory: {}\n", path));
         }
 
         text.push_str("\n## File tree\n");
