@@ -101,6 +101,8 @@ impl Agent {
         self.initialize_goal_contract();
         self.budget_enforcer
             .begin_turn(self.goal_contract.as_ref().map(|c| c.phase));
+        // Baseline for the done latch, as in `run_turn_audited`.
+        self.note_todo_baseline();
         // Mark this session as actively streaming for presence UIs (e.g. the
         // macOS menu bar indicator). Cleared automatically on every exit path.
         let _streaming_guard = crate::session::StreamingGuard::new(self.session.id.clone());
@@ -1864,6 +1866,28 @@ impl Agent {
                                 ));
                                 continue;
                             }
+                            if let Some(message) = self.done_latch_rejection(&pt.call.name) {
+                                early_outcomes.push((
+                                    pt.index,
+                                    pt.call.clone(),
+                                    StreamedToolOutcome::Notice {
+                                        content: message,
+                                        is_error: true,
+                                    },
+                                ));
+                                continue;
+                            }
+                            if let Some(recorded) = self.repetition_short_circuit(&pt.call).await {
+                                early_outcomes.push((
+                                    pt.index,
+                                    pt.call.clone(),
+                                    StreamedToolOutcome::Notice {
+                                        content: recorded,
+                                        is_error: false,
+                                    },
+                                ));
+                                continue;
+                            }
                             let sem = std::sync::Arc::clone(&semaphore);
                             let registry = self.registry.clone();
                             let call = pt.call.clone();
@@ -2044,6 +2068,36 @@ impl Agent {
                                     StreamedToolOutcome::Notice {
                                         content: message,
                                         is_error: true,
+                                    },
+                                    pt.index,
+                                    None,
+                                    &event_tx,
+                                )
+                                .await;
+                                tool_results_dirty = true;
+                                continue;
+                            }
+                            if let Some(message) = self.done_latch_rejection(&pt.call.name) {
+                                self.record_streamed_tool_outcome(
+                                    &pt.call,
+                                    StreamedToolOutcome::Notice {
+                                        content: message,
+                                        is_error: true,
+                                    },
+                                    pt.index,
+                                    None,
+                                    &event_tx,
+                                )
+                                .await;
+                                tool_results_dirty = true;
+                                continue;
+                            }
+                            if let Some(recorded) = self.repetition_short_circuit(&pt.call).await {
+                                self.record_streamed_tool_outcome(
+                                    &pt.call,
+                                    StreamedToolOutcome::Notice {
+                                        content: recorded,
+                                        is_error: false,
                                     },
                                     pt.index,
                                     None,
@@ -2411,7 +2465,7 @@ mod tests {
         let temp_home = tempfile::tempdir().unwrap();
         let previous_home = std::env::var_os("R3V_CODE_HOME");
         crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp_home.path());
-        let _restore_home = RestoreR3v_codeHome(previous_home);
+        let _restore_home = RestoreR3vCodeHome(previous_home);
         let provider = Arc::new(FailOnceProvider {
             calls: Arc::new(AtomicUsize::new(0)),
             partial_text: None,
@@ -2596,9 +2650,9 @@ mod tests {
         assert_eq!(attempts, 1);
     }
 
-    struct RestoreR3v_codeHome(Option<std::ffi::OsString>);
+    struct RestoreR3vCodeHome(Option<std::ffi::OsString>);
 
-    impl Drop for RestoreR3v_codeHome {
+    impl Drop for RestoreR3vCodeHome {
         fn drop(&mut self) {
             if let Some(previous) = &self.0 {
                 crate::r3v_code_core::env::set_var("R3V_CODE_HOME", previous);
@@ -2614,7 +2668,7 @@ mod tests {
         let temp_home = tempfile::tempdir().unwrap();
         let previous_home = std::env::var_os("R3V_CODE_HOME");
         crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp_home.path());
-        let _restore_home = RestoreR3v_codeHome(previous_home);
+        let _restore_home = RestoreR3vCodeHome(previous_home);
 
         let provider = Arc::new(FailOnceProvider {
             calls: Arc::new(AtomicUsize::new(0)),
@@ -2649,7 +2703,7 @@ mod tests {
         let temp_home = tempfile::tempdir().expect("temporary R3v_code home");
         let previous_home = std::env::var_os("R3V_CODE_HOME");
         crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp_home.path());
-        let _restore_home = RestoreR3v_codeHome(previous_home);
+        let _restore_home = RestoreR3vCodeHome(previous_home);
 
         let provider = Arc::new(FailOnceProvider {
             calls: Arc::new(AtomicUsize::new(0)),
@@ -2675,7 +2729,7 @@ mod tests {
         let temp_home = tempfile::tempdir().unwrap();
         let previous_home = std::env::var_os("R3V_CODE_HOME");
         crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp_home.path());
-        let _restore_home = RestoreR3v_codeHome(previous_home);
+        let _restore_home = RestoreR3vCodeHome(previous_home);
         let provider = Arc::new(GreetingProvider {
             calls: Arc::new(AtomicUsize::new(0)),
         });
@@ -2717,7 +2771,7 @@ mod tests {
         let temp_home = tempfile::tempdir().unwrap();
         let previous_home = std::env::var_os("R3V_CODE_HOME");
         crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp_home.path());
-        let _restore_home = RestoreR3v_codeHome(previous_home);
+        let _restore_home = RestoreR3vCodeHome(previous_home);
 
         let provider = Arc::new(GreetingProvider {
             calls: Arc::new(AtomicUsize::new(0)),
@@ -2835,7 +2889,7 @@ What would you like to work on today?";
         let temp_home = tempfile::tempdir().expect("temporary R3v_code home");
         let previous_home = std::env::var_os("R3V_CODE_HOME");
         crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp_home.path());
-        let _restore_home = RestoreR3v_codeHome(previous_home);
+        let _restore_home = RestoreR3vCodeHome(previous_home);
 
         let provider = Arc::new(GreetingProvider {
             calls: Arc::new(AtomicUsize::new(0)),
@@ -2877,7 +2931,7 @@ What would you like to work on today?";
         let temp_home = tempfile::tempdir().expect("temporary R3v_code home");
         let previous_home = std::env::var_os("R3V_CODE_HOME");
         crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp_home.path());
-        let _restore_home = RestoreR3v_codeHome(previous_home);
+        let _restore_home = RestoreR3vCodeHome(previous_home);
 
         let provider = Arc::new(GreetingProvider {
             calls: Arc::new(AtomicUsize::new(0)),
@@ -2957,7 +3011,7 @@ What would you like to work on today?";
         let temp_home = tempfile::tempdir().unwrap();
         let previous_home = std::env::var_os("R3V_CODE_HOME");
         crate::r3v_code_core::env::set_var("R3V_CODE_HOME", temp_home.path());
-        let _restore_home = RestoreR3v_codeHome(previous_home);
+        let _restore_home = RestoreR3vCodeHome(previous_home);
         let provider = Arc::new(FailOnceProvider {
             calls: Arc::new(AtomicUsize::new(0)),
             partial_text: None,

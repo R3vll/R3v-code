@@ -205,7 +205,7 @@ impl App {
                 "/account\nOpen the inline account picker showing both Claude and OpenAI accounts together. It lists saved accounts plus new/replace actions for each provider.\n\n/account claude  or  /account openai\nOpen the inline picker filtered to that provider.\n\n/account <provider> settings\nShow provider-specific account/settings details.\n\n/account <provider> login\nStart or refresh credentials for a provider.\n\n/account claude add  or  /account openai add\nCreate the next numbered OAuth account directly.\n\n/account <provider> switch <label>\nSwitch the active account for multi-account providers.\n\n/account <provider> remove <label>\nRemove a saved account.\n\n/account default-provider <provider|auto>\nSet the preferred default provider for future sessions.\n\n/account default-model <model|clear>\nSet the preferred default model for future sessions.\n\nOpenAI-specific settings:\n  /account openai transport ...\n  /account openai effort ...\n  /account openai fast on|off\n\nCustom provider settings:\n  /account openai-compatible api-base ...\n  /account openai-compatible api-key-name ...\n  /account openai-compatible env-file ...\n  /account openai-compatible default-model ..."
             }
             "theme" => {
-                "/theme\nList the built-in looks, moods, and themes with truecolor previews.\n\n/theme <name>\nApply a mood or theme (saved to config, applied immediately).\n\n/theme off\nRestore the Royal Gold default.\n\n/colors retunes individual roles on top of the base a theme sets."
+                "/theme\nList the built-in looks, moods, and themes with truecolor previews.\n\n/theme <name>\nApply a mood or theme (saved to config, applied immediately).\n\n/theme off\nRestore the Royal Cyan default.\n\n/colors retunes individual roles on top of the base a theme sets."
             }
             "colors" | "color" => {
                 "/colors\nList every configurable color role.\n\n/colors <role> <#rrggbb>\nSet one role's color (saved to config).\n\n/colors reset [role]\nReset one role, or all of them.\n\n/colors harmony\nScore the palette and list what to fix.\n\n/colors generate <#rrggbb>\nBuild a whole harmonious palette from one seed color.\n\n/colors export\nPrint the palette as config TOML."
@@ -293,6 +293,12 @@ impl App {
             }
             "server-reload" if self.is_remote => {
                 "/server-reload\nForce server binary reload in remote mode."
+            }
+            "gui" => {
+                "/gui\\nOpen the desktop GUI workbench in a native window.\\n\\n/gui --web\\nOpen the workbench in the browser instead.\\n\\n/gui --legacy\\nOpen the legacy Windows GUI host."
+            }
+            "mcp" => {
+                "/mcp\\nManage MCP (Model Context Protocol) servers: list configured servers and their status.\\n\\nMCP servers are configured in ~/.r3v_code/mcp.json. Project .mcp.json files are discovered and listed but never auto-spawned; install trusted servers in ~/.r3v_code/mcp.json yourself."
             }
             "continue" | "resumeall" | "resume-all" if self.is_remote => {
                 "/continue\nContinue every interrupted live session that would auto-resume on a reload.\n\nThe server walks all currently-live sessions and, for each idle one that still owes the model a reply (a turn that errored or was interrupted mid-generation), injects the standard \"continue where you left off\" reminder so it picks back up. Sessions that are busy, fresh, or already complete are left untouched.\n\nAlias: /resumeall."

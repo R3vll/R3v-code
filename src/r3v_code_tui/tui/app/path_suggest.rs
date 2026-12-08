@@ -271,8 +271,7 @@ fn rank(candidate: &PathCandidate, lower_fragment: &str) -> Option<(u8, usize)> 
     if candidate.lower_path.contains(lower_fragment) {
         return Some((2, candidate.path.len()));
     }
-    if crate::r3v_code_tui::tui::fuzzy::fuzzy_score(lower_fragment, &candidate.lower_path)
-        .is_some()
+    if crate::r3v_code_tui::tui::fuzzy::fuzzy_score(lower_fragment, &candidate.lower_path).is_some()
     {
         return Some((3, candidate.path.len()));
     }

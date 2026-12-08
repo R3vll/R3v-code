@@ -4,6 +4,94 @@ All notable changes to R3v-code are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] — upstream-sync-1.1.38 (prepared, not merged)
+
+Port of selected upstream dragonked2/alphacode changes onto the
+`ui-rebrand-remove-alphacode` tip (`acfce70`). Prepared locally only;
+nothing merged, no branch pushed, no CI triggered.
+
+### Added
+
+- **`httpflow set_auth`** (upstream 1.1.37). A bearer/API credential can be
+  stored per session and origin (read byte-exact from `auth_token_file`,
+  never echoed) and attached to later same-origin requests.
+- **`httpflow import_cookies`** (upstream 1.1.38). Seeds a named session
+  from cookies captured outside the tool (`import_cookies` name/value pairs
+  and/or a raw `cookie_header`), bound to the origin of `url`, with the same
+  (owner, session, origin) scoping as the tool's own `Set-Cookie` captures.
+  Imported cookies are validated at the boundary and never echoed back.
+- **XSSI-normalised httpflow responses** (upstream 1.1.38). A body framed
+  with the Google-style XSSI prefix (`)]}'` plus a line break, comma variant
+  included) is displayed with the prefix stripped and a note giving the
+  prefix length; non-XSSI bodies are byte-unchanged.
+- **Lenient boolean coercion for httpflow flags** (upstream 1.1.38).
+  `follow_redirects` and `extract_csrf` now accept `"True"`/`"1"` and other
+  string/number forms via `serde_coerce::opt_bool_from_string_or_bool`.
+- **Swarm `auto` model selection works as advertised.** Spawning with
+  `model: "auto"` (or pinning `agents.swarm_model = "auto"`) now resolves
+  against the live route catalog — available routes only, cheapest first,
+  deterministic tie-breaks — instead of treating `auto` as a literal model
+  name. The pick and its reason are logged.
+- **Automatic mid-run failover for swarm plans.** When a `run_plan` worker
+  dies from a route problem (credential failure, rate limit, provider
+  outage, request-size rejection), the driver moves the node to a fresh
+  worker on an alternate route automatically, with per-node and per-run
+  budgets, rate-limit backoff, and a failover log in the terminal summary.
+  Task-level failures are never auto-retried.
+- **Credential-failure waves rotate routes before pausing.** The
+  credential-wave circuit breaker now pauses dispatch only when automatic
+  rotation could not place the affected nodes on any viable route.
+- **Muse (`musecode`) provider.** Added as a login provider with its Meta
+  model API profile, model catalog, and 1,048,576-token context window for the
+  `muse-spark` / `muse-wonder` / `muse-ember` families.
+- **Bug-bounty hunting depth.** A vulnerability-class coverage checklist ships
+  as data (37 classes seeded from the OWASP WSTG and the orchestrator's class
+  universe) with a not-tried / tried / confirmed / ruled-out(+reason) ledger, so
+  a run report names every not-tried class.
+- **Juice Shop capability ladders.** `hunt-jwt` gains a completion ladder
+  (inventory → alg=none → RS256→HS256 confusion → kid manipulation → claim
+  forgery proven at state level → coupon path end to end); a new
+  `hunt-anti-automation` skill maps gates and reuse; `hunt-business-logic` gains
+  workflow state chains with a per-actor ledger; `hunt-xss` gains the real-
+  frontend path; `hunt-xxe` gains an expansion-DoS tuning ladder that stays
+  bounded-proof only in production.
+- **Incremental hunt ledger.** Orchestrate writes `findings.jsonl` (verified
+  findings and redacted candidates) and `run.json` at every checkpoint, so a run
+  that dies mid-flight leaves an auditable ledger instead of a blank.
+- **Spec-first recon and surface checklist.** The bug-bounty skill now requires
+  reading a reachable OpenAPI/Swagger spec before guessing paths, walks the
+  standard exposed-surface checklist, and treats an observed exposure as
+  filed-or-dispositioned rather than a note.
+- **Bundled `craft` skill (`/craft`).** Clean-room recreation method
+  (Study → Build → Check → Refine) for websites, pages, apps, and games.
+- **Bundled `design-director` skill (`/design-director`).** Provider-neutral
+  design-direction method: infer intent, set a Visual World and creative
+  direction, critique through independent lenses, then hand off a Design Package.
+- **Bundled `cad` skill family (`/cad`).** Native parse/generate for open
+  formats, script generation for the licensed apps, and DWG/RVT/SKP/STEP/FBX
+  parsing stated as not supported. (The `cad_inspect` / `cad_dxf` tools
+  themselves are ported in this same branch, in the cad commit.)
+
+### Changed
+
+- **Faster read-only tool fan-out** (upstream 1.1.33). Parallel read-only
+  tool execution per batch raised from 4 to 10 concurrent calls
+  (`PARALLEL_READ_ONLY_CAP` and `MAX_CONCURRENT_READ_ONLY`).
+- **Spawn failover is a chain, not a single retry.** A headless spawn that
+  fails on its route now tries catalog alternates (same model on another
+  auth method, then sibling models, then other providers; credential
+  failures exclude every route behind the broken credential) before the
+  coordinator-route fallback, and the chain also covers spawns that inherit
+  the coordinator's own route.
+
+### Security
+
+- **GHSA-w6gj-x54x-7vhg — Project `.mcp.json` never auto-spawns.**
+  Verified already present at the `acfce70` base: project config files are
+  discovered and listed but marked `project_source`, `can_auto_connect()`
+  returns `false`, and `ensure_connection_allowed()` refuses execution. No
+  code change was needed for this item.
+
 ## [1.1.29]
 
 ### Added

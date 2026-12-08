@@ -769,11 +769,11 @@ fn configure_windows_desktop(root: &Path, info: &BuildInfo) {
             .join("Framework64")
             .join("v4.0.30319")
             .join("csc.exe");
-        let host = out.join("R3v_code.Desktop.exe");
+        let host = out.join("R3v-code.Desktop.exe");
         compile_windows_gui_host(&compiler, &host, &icon, &manifest, &host_source, info);
         // OUT_DIR is <profile>/build/<package>/out.
         if let Some(profile_dir) = out.ancestors().nth(3) {
-            let sibling = profile_dir.join("R3v_code.Desktop.exe");
+            let sibling = profile_dir.join("R3v-code.Desktop.exe");
             if fs::read(&sibling).ok() != fs::read(&host).ok() {
                 fs::copy(&host, &sibling).expect("stage Windows desktop launcher");
             }
@@ -884,7 +884,7 @@ fn compile_windows_gui_host(
         .expect("start desktop host compiler");
     assert!(
         result.status.success(),
-        "R3v_code.Desktop.exe build failed: {} {}",
+        "R3v-code.Desktop.exe build failed: {} {}",
         String::from_utf8_lossy(&result.stdout),
         String::from_utf8_lossy(&result.stderr)
     );

@@ -1213,12 +1213,11 @@ pub(super) async fn handle_notify_auth_changed(
             before_snapshot.model_routes,
             latest_snapshot.model_routes.clone(),
         );
-        let catalog_invariants =
-            crate::r3v_code_base::auth::lifecycle::validate_catalog_invariants(
-                &activation,
-                latest_snapshot.provider_model.as_deref(),
-                &latest_snapshot.model_routes,
-            );
+        let catalog_invariants = crate::r3v_code_base::auth::lifecycle::validate_catalog_invariants(
+            &activation,
+            latest_snapshot.provider_model.as_deref(),
+            &latest_snapshot.model_routes,
+        );
         let catalog_warning = catalog_invariants.warning_message();
         let catalog_message = format_auth_catalog_refresh_complete(
             activation

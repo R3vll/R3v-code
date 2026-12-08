@@ -225,8 +225,7 @@ impl CursorCliProvider {
     }
 
     pub fn new() -> Self {
-        let model =
-            std::env::var("R3V_CODE_CURSOR_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.into());
+        let model = std::env::var("R3V_CODE_CURSOR_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.into());
         let provider = Self {
             client: crate::r3v_code_provider_core::shared_http_client(),
             model: Arc::new(RwLock::new(model)),

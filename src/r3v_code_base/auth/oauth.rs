@@ -1222,9 +1222,7 @@ pub fn load_claude_tokens() -> Result<OAuthTokens> {
         });
     }
 
-    anyhow::bail!(
-        "No Claude Max OAuth credentials found. Run 'r3v_code login --provider claude'."
-    );
+    anyhow::bail!("No Claude Max OAuth credentials found. Run 'r3v_code login --provider claude'.");
 }
 
 /// Load Claude tokens for a specific stored account label.

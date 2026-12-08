@@ -18,6 +18,10 @@
 //! intentionally record the API-dependent checkpoints as skipped so nothing is
 //! over-credited in the ledger.
 
+use crate::live_tests::{
+    self, LiveVerificationAuth, LiveVerificationEvent, LiveVerificationResult,
+    LiveVerificationStage, LiveVerificationStageStatus, checkpoints,
+};
 use crate::r3v_code_base::auth::lifecycle::{
     AuthActivationRequest, activate_auth_change, validate_catalog_invariants,
 };
@@ -33,10 +37,6 @@ use crate::r3v_code_provider_doctor::live_provider_probes::{
     run_live_native_provider_smoke, run_live_native_provider_stream_smoke,
     run_live_native_provider_tool_smoke, run_live_openai_compatible_smoke,
     run_live_openai_compatible_stream_smoke, run_live_openai_compatible_tool_smoke,
-};
-use crate::live_tests::{
-    self, LiveVerificationAuth, LiveVerificationEvent, LiveVerificationResult,
-    LiveVerificationStage, LiveVerificationStageStatus, checkpoints,
 };
 
 /// How much of the strict pipeline to exercise.
@@ -1305,7 +1305,7 @@ pub enum NativeProviderKind {
     Cursor,
     Copilot,
     Bedrock,
-    R3v_code,
+    R3vCode,
     Azure,
 }
 
@@ -1318,7 +1318,7 @@ impl NativeProviderKind {
             "cursor" => Some(Self::Cursor),
             "copilot" => Some(Self::Copilot),
             "bedrock" => Some(Self::Bedrock),
-            "r3v_code" => Some(Self::R3v_code),
+            "r3v_code" => Some(Self::R3vCode),
             "azure-openai" => Some(Self::Azure),
             _ => None,
         }
@@ -1396,7 +1396,7 @@ impl NativeProviderKind {
                 auth_env_key: Some("AWS_BEARER_TOKEN_BEDROCK"),
                 login_hint: "r3v_code login --provider bedrock",
             },
-            Self::R3v_code => NativeProviderSpec {
+            Self::R3vCode => NativeProviderSpec {
                 provider_id: "r3v_code",
                 label: "R3v_code Subscription",
                 // The transport is OpenAI-compatible internally, but the public
@@ -1489,11 +1489,11 @@ impl NativeProviderKind {
                 };
                 std::sync::Arc::new(runtime)
             }
-            Self::Bedrock => std::sync::Arc::new(
-                crate::r3v_code_base::provider::bedrock::BedrockProvider::new(),
-            ),
-            Self::R3v_code => std::sync::Arc::new(
-                crate::r3v_code_base::provider::r3v_code::R3v_codeProvider::new(),
+            Self::Bedrock => {
+                std::sync::Arc::new(crate::r3v_code_base::provider::bedrock::BedrockProvider::new())
+            }
+            Self::R3vCode => std::sync::Arc::new(
+                crate::r3v_code_base::provider::r3v_code::R3vCodeProvider::new(),
             ),
             Self::Azure => {
                 // Azure OpenAI is the OpenRouter transport configured via Azure
@@ -1565,7 +1565,7 @@ impl NativeProviderKind {
                 }
                 Ok("AWS Bedrock credential resolved".to_string())
             }
-            Self::R3v_code => {
+            Self::R3vCode => {
                 if !crate::r3v_code_base::subscription_catalog::has_credentials() {
                     anyhow::bail!(
                         "no R3v_code subscription credential found (set R3V_CODE_API_KEY or run \
@@ -1604,7 +1604,7 @@ impl NativeProviderKind {
             Self::Cursor => &["composer", "fast", "mini"],
             Self::Copilot => &["mini", "haiku", "flash", "fast"],
             Self::Bedrock => &["haiku", "micro", "lite", "mini", "flash"],
-            Self::R3v_code => &["mini", "flash", "haiku", "lite", "nano"],
+            Self::R3vCode => &["mini", "flash", "haiku", "lite", "nano"],
             Self::Azure => &["mini", "nano", "flash", "haiku"],
         };
         for marker in cheap_markers {
@@ -2446,7 +2446,7 @@ mod tests {
             ("cursor", NativeProviderKind::Cursor),
             ("copilot", NativeProviderKind::Copilot),
             ("bedrock", NativeProviderKind::Bedrock),
-            ("r3v_code", NativeProviderKind::R3v_code),
+            ("r3v_code", NativeProviderKind::R3vCode),
             ("azure-openai", NativeProviderKind::Azure),
         ] {
             assert_eq!(NativeProviderKind::from_normalized(id), Some(expected));
@@ -2467,13 +2467,13 @@ mod tests {
             NativeProviderKind::Cursor,
             NativeProviderKind::Copilot,
             NativeProviderKind::Bedrock,
-            NativeProviderKind::R3v_code,
+            NativeProviderKind::R3vCode,
             NativeProviderKind::Azure,
         ] {
             let spec = kind.spec();
             assert!(!spec.provider_id.is_empty(), "{kind:?} has empty id");
             assert!(!spec.label.is_empty(), "{kind:?} has empty label");
-            if kind == NativeProviderKind::R3v_code {
+            if kind == NativeProviderKind::R3vCode {
                 assert!(
                     spec.contract.switch_prefix.is_empty(),
                     "R3v_code switches must use bare managed model ids"
@@ -2572,7 +2572,7 @@ mod tests {
             NativeProviderKind::Cursor,
             NativeProviderKind::Copilot,
             NativeProviderKind::Bedrock,
-            NativeProviderKind::R3v_code,
+            NativeProviderKind::R3vCode,
             NativeProviderKind::Azure,
         ] {
             let id = kind.spec().provider_id;
@@ -2601,7 +2601,7 @@ mod tests {
 
     #[test]
     fn native_r3v_code_contract_uses_managed_subscription_identity() {
-        let contract = NativeProviderKind::R3v_code.spec().contract;
+        let contract = NativeProviderKind::R3vCode.spec().contract;
         assert_eq!(
             contract.api_method,
             crate::r3v_code_base::subscription_catalog::R3V_CODE_ROUTE_API_METHOD

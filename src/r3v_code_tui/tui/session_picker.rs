@@ -928,7 +928,7 @@ impl SessionPicker {
         external_path: Option<String>,
     ) -> Option<Vec<PreviewMessage>> {
         match resume_target {
-            ResumeTarget::R3v_codeSession { session_id } => {
+            ResumeTarget::R3vCodeSession { session_id } => {
                 let Ok(session) = Session::load(&session_id) else {
                     return None;
                 };

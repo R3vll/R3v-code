@@ -1,7 +1,7 @@
 // R3v-code – Arabic translations (العربية)
 export const ar = {
   // App
-  appTitle: 'ألفاكود',
+  appTitle: 'R3v-code',
   appSubtitle: 'مساعد البرمجة بالذكاء الاصطناعي',
 
   // Header
@@ -12,6 +12,15 @@ export const ar = {
   settings: 'الإعدادات',
   themeToggle: 'تبديل المظهر',
   langToggle: 'English',
+
+  // App update (header Update button — only shown when an update exists)
+  appUpdateTo: 'تحديث إلى {version}',
+  appUpdateCommits: 'تحديث — {count} التزامات جديدة',
+  appUpdateToCommits: 'تحديث إلى {version} ({count} التزامات جديدة)',
+  appUpdateApplying: 'جارٍ التحديث…',
+  appUpdateRestart: 'تم التحديث. أعد تشغيل R3v-code لاستخدام النسخة الجديدة.',
+  appUpdateFailed: 'فشل التحديث — حاول مجددًا',
+  appUpdateFailedFallback: 'فشل التحديث',
 
   // Sidebar
   newChat: 'محادثة جديدة',
@@ -25,7 +34,7 @@ export const ar = {
   older: 'أقدم',
 
   // Composer
-  composerPlaceholder: 'اسأل ألفاكود أي شيء…',
+  composerPlaceholder: 'اسأل R3v-code أي شيء…',
   send: 'إرسال',
   stop: 'إيقاف',
   charCount: '{count} / 16,000',
@@ -43,7 +52,7 @@ export const ar = {
   toolCalls: 'استدعاءات الأدوات',
   thinking: 'جارٍ التفكير…',
   you: 'أنت',
-  assistant: 'ألفاكود',
+  assistant: 'R3v-code',
   errorResponse: 'حدث خطأ ما. يرجى المحاولة مرة أخرى.',
 
   // Workflow panel

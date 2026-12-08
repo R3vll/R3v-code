@@ -22,7 +22,7 @@ pub const RATE_LIMIT_ERROR_PREFIX: &str = "GitHub API rate limit reached";
 /// GitHub answers an exhausted bucket with 403 (or 429) plus
 /// `x-ratelimit-remaining: 0`, so we distinguish it from a genuine
 /// authorization failure.
-pub(super) fn rate_limit_error(response: &reqwest::blocking::Response) -> Option<anyhow::Error> {
+pub(crate) fn rate_limit_error(response: &reqwest::blocking::Response) -> Option<anyhow::Error> {
     let status = response.status();
     let headers = response.headers();
     let header_num = |name: &str| -> Option<u64> {

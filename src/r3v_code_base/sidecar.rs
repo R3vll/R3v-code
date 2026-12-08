@@ -1296,9 +1296,7 @@ mod tests {
         ) -> Result<crate::provider::EventStream> {
             let reply = self.reply.clone();
             let stream = futures::stream::once(async move {
-                Ok(crate::r3v_code_message_types::StreamEvent::TextDelta(
-                    reply,
-                ))
+                Ok(crate::r3v_code_message_types::StreamEvent::TextDelta(reply))
             });
             Ok(Box::pin(stream))
         }

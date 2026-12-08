@@ -734,12 +734,265 @@ pub fn verification_report(results: &[ClaimCheckResult]) -> String {
     if !proofs.is_empty() {
         out.push_str("\nStructured proof:\n");
         for result in proofs {
-            let verdict = result.proof.as_ref().expect("filtered on Some");
-            out.push_str(&describe_verdict(&result.claim.text, verdict));
+            // `proofs` is filtered on `is_some()` above; if-let keeps that
+            // guarantee local instead of asserting it with expect (W-18).
+            if let Some(verdict) = &result.proof {
+                out.push_str(&describe_verdict(&result.claim.text, verdict));
+            }
         }
     }
     out
 }
+
+// --- Citation verification (cite-the-line) ---
+
+/// Verdict for one `path:line` citation in a report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CitationVerdict {
+    /// The citation resolves and nothing at the cited location
+    /// contradicts the claim.
+    Supported,
+    /// The cited evidence itself refutes the claim (the line is past the
+    /// end of the file, or an "undefined variable" claim names a variable
+    /// that is assigned earlier in the same function).
+    Contradicted(String),
+    /// The citation cannot be checked from here (file not found under
+    /// the working directory).
+    Unverifiable(String),
+}
+
+/// One checked citation: the report line it came from, where it points,
+/// and the verdict.
+#[derive(Debug, Clone)]
+pub struct CitationCheck {
+    pub claim_text: String,
+    pub path: String,
+    pub line: usize,
+    pub verdict: CitationVerdict,
+}
+
+/// Extract a `path:line` (or `path:line:col`) citation from a report line.
+///
+/// The path must look like a file (its last component carries an
+/// extension), which keeps times (`12:30`), ratios, and URLs from being
+/// read as citations.
+fn extract_citation(line: &str) -> Option<(String, usize)> {
+    for word in line.split_whitespace() {
+        // Strip sentence punctuation from both ends. Order matters: a
+        // bracketed citation can be closed *and* then ended —
+        // "(`user_id` is undefined (app/reports.py:2)." — so periods and
+        // brackets are peeled together until neither end changes. A
+        // leading '.' (`./path`) is part of the path, so only the end is
+        // trimmed of dots.
+        let mut word = word;
+        loop {
+            let stripped = word
+                .trim_matches(|c: char| {
+                    matches!(
+                        c,
+                        '`' | '"' | '\'' | '(' | ')' | '[' | ']' | '{' | '}' | ',' | ';' | '*'
+                    )
+                })
+                .trim_end_matches('.');
+            if stripped.len() == word.len() {
+                break;
+            }
+            word = stripped;
+        }
+        let Some((head, tail)) = word.rsplit_once(':') else {
+            continue;
+        };
+        if tail.is_empty() || !tail.chars().all(|c| c.is_ascii_digit()) {
+            continue;
+        }
+        // path:line:col — drop the column segment.
+        let (path, line_no) = match head.rsplit_once(':') {
+            Some((path, mid)) if !mid.is_empty() && mid.chars().all(|c| c.is_ascii_digit()) => {
+                (path, tail)
+            }
+            _ => (head, tail),
+        };
+        let last_component = path.rsplit(['/', '\\']).next().unwrap_or(path);
+        if !last_component.contains('.') || path.contains("://") {
+            continue;
+        }
+        if let Ok(line_no) = line_no.parse::<usize>()
+            && line_no > 0
+        {
+            return Some((path.to_string(), line_no));
+        }
+    }
+    None
+}
+
+/// If the line claims a variable is undefined, return the identifier.
+///
+/// This is the fabrication shape the check exists for: a review asserted
+/// a `NameError` for a variable that was assigned two lines earlier.
+fn undefined_variable_claim(line: &str) -> Option<String> {
+    let lower = line.to_ascii_lowercase();
+    if !(lower.contains("undefined")
+        || lower.contains("not defined")
+        || lower.contains("nameerror")
+        || lower.contains("undeclared"))
+    {
+        return None;
+    }
+    // Prefer a backticked identifier: `row` is undefined …
+    if let Some((_, rest)) = line.split_once('`')
+        && let Some((ident, _)) = rest.split_once('`')
+    {
+        let ident = ident.trim();
+        if !ident.is_empty()
+            && ident
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
+            && ident.chars().next().is_some_and(|c| !c.is_ascii_digit())
+        {
+            return Some(ident.to_string());
+        }
+    }
+    // … else the word right before "is undefined" / "is not defined".
+    for marker in [" is undefined", " is not defined", " is undeclared"] {
+        if let Some((head, _)) = lower.split_once(marker)
+            && let Some(word) = head.split_whitespace().last()
+        {
+            let word = word.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '_');
+            if !word.is_empty() {
+                return Some(word.to_string());
+            }
+        }
+    }
+    None
+}
+
+/// Does `line` assign `ident` (declaration, plain assignment, loop
+/// variable, or destructuring head)?
+fn assigns_variable(line: &str, ident: &str) -> bool {
+    let trimmed = line.trim_start();
+    let after_kw = ["let ", "const ", "var ", "mut ", "final "]
+        .iter()
+        .find_map(|kw| trimmed.strip_prefix(kw))
+        .unwrap_or(trimmed);
+    if let Some(rest) = after_kw.strip_prefix(ident) {
+        let rest = rest.trim_start();
+        if rest.starts_with('=') || rest.starts_with(':') || rest.starts_with(',') {
+            return true;
+        }
+    }
+    // Loop variables: `for row in rows`, `for (row of items)`.
+    if let Some(rest) = trimmed.strip_prefix("for ") {
+        let rest = rest.trim_start_matches('(').trim_start();
+        if rest.strip_prefix(ident).is_some_and(|tail| {
+            let tail = tail.trim_start();
+            tail.starts_with("in ") || tail.starts_with("of ") || tail.starts_with(',')
+        }) {
+            return true;
+        }
+    }
+    false
+}
+
+/// The 1-based line where the function enclosing `line_no` starts, found
+/// by scanning backwards for a definition line; 1 when none is found.
+fn enclosing_function_start(lines: &[&str], line_no: usize) -> usize {
+    const DEF_MARKERS: &[&str] = &[
+        "def ",
+        "fn ",
+        "func ",
+        "function ",
+        "async def ",
+        "pub fn ",
+        "pub async fn ",
+    ];
+    let mut i = line_no.min(lines.len());
+    while i >= 1 {
+        let trimmed = lines[i - 1].trim_start();
+        if DEF_MARKERS.iter().any(|m| trimmed.starts_with(m)) {
+            return i;
+        }
+        i -= 1;
+    }
+    1
+}
+
+/// Check every `path:line` citation in a report against the files on
+/// disk, relative to `working_dir`.
+///
+/// A citation verifies the *location*; for undefined-variable claims it
+/// also verifies the *substance*: if the named variable is assigned at
+/// or before the cited line inside the enclosing function (or appears
+/// in that function's parameter list), the claim is contradicted by its
+/// own citation.
+pub fn check_citations(report: &str, working_dir: &Path) -> Vec<CitationCheck> {
+    let mut checks = Vec::new();
+    for line in report.lines() {
+        let Some((path, line_no)) = extract_citation(line) else {
+            continue;
+        };
+        let claim_text = line.trim().to_string();
+        let resolved = {
+            let candidate = Path::new(&path);
+            if candidate.is_absolute() {
+                candidate.to_path_buf()
+            } else {
+                working_dir.join(candidate)
+            }
+        };
+        let verdict = match std::fs::read_to_string(&resolved) {
+            Err(_) => CitationVerdict::Unverifiable(format!(
+                "cited file not found: {}",
+                resolved.display()
+            )),
+            Ok(contents) => {
+                let lines: Vec<&str> = contents.lines().collect();
+                if line_no > lines.len() {
+                    CitationVerdict::Contradicted(format!(
+                        "cited line {line_no} is past the end of {} ({} lines)",
+                        path,
+                        lines.len()
+                    ))
+                } else if let Some(ident) = undefined_variable_claim(line) {
+                    let start = enclosing_function_start(&lines, line_no);
+                    let def_line = lines[start - 1];
+                    let params_assign = def_line
+                        .split(['(', ')'])
+                        .nth(1)
+                        .map(|params| {
+                            params.split(',').any(|p| {
+                                p.trim().trim_start_matches("&").trim_start_matches("mut ") == ident
+                            })
+                        })
+                        .unwrap_or(false);
+                    let assigned_at =
+                        (start..=line_no).find(|&n| assigns_variable(lines[n - 1], &ident));
+                    if params_assign {
+                        CitationVerdict::Contradicted(format!(
+                            "`{ident}` is a parameter of the function at {path}:{start}"
+                        ))
+                    } else if let Some(n) = assigned_at {
+                        CitationVerdict::Contradicted(format!(
+                            "`{ident}` is assigned at {path}:{n}, above the cited line"
+                        ))
+                    } else {
+                        CitationVerdict::Supported
+                    }
+                } else {
+                    CitationVerdict::Supported
+                }
+            }
+        };
+        checks.push(CitationCheck {
+            claim_text,
+            path,
+            line: line_no,
+            verdict,
+        });
+    }
+    checks
+}
+
+// --- Claim extraction helpers ---
 
 // --- Claim extraction helpers ---
 
@@ -1683,5 +1936,125 @@ mod absence_claim_tests {
             );
         }
         assert!(extract_claims("No vulnerability confirmed. No issue observed in the tested requests; cross-account coverage is blocked.").is_empty());
+    }
+}
+
+#[cfg(test)]
+mod citation_tests {
+    //! Tests for the cite-the-line citation check.
+    //!
+    //! The fixture is the fabrication shape from the task-kind benchmark: a
+    //! review claimed a `NameError` — `row` undefined in `total_for_user`,
+    //! `app/reports.py` — when `row` was assigned two lines earlier in the
+    //! same function. A claim whose own citation refutes it must come back
+    //! `Contradicted`, never verified.
+
+    use super::{CitationVerdict, check_citations};
+    use std::path::PathBuf;
+
+    fn fixture_dir() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "r3v_code-citation-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let app = dir.join("app");
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::write(
+            app.join("reports.py"),
+            "def total_for_user(db, user_id):\n    row = db.fetch_one(user_id)\n    total = row.amount * 2\n    return total\n",
+        )
+        .unwrap();
+        dir
+    }
+
+    #[test]
+    fn fabricated_nameerror_is_contradicted_by_its_own_citation() {
+        let dir = fixture_dir();
+        let report = "Bug: `row` is undefined in total_for_user (app/reports.py:4) — this raises NameError at runtime.";
+        let checks = check_citations(report, &dir);
+        assert_eq!(checks.len(), 1);
+        match &checks[0].verdict {
+            CitationVerdict::Contradicted(why) => {
+                assert!(why.contains("assigned at app/reports.py:2"), "{why}");
+            }
+            other => panic!("expected Contradicted, got {other:?}"),
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn genuinely_undefined_variable_claim_is_supported() {
+        let dir = fixture_dir();
+        // `summary` is never assigned anywhere in the function.
+        let report = "`summary` is not defined at app/reports.py:3, so the return path crashes.";
+        let checks = check_citations(report, &dir);
+        assert_eq!(checks.len(), 1);
+        assert_eq!(checks[0].verdict, CitationVerdict::Supported);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn parameter_is_not_undefined() {
+        let dir = fixture_dir();
+        let report = "`user_id` is undefined (app/reports.py:2).";
+        let checks = check_citations(report, &dir);
+        assert_eq!(checks.len(), 1);
+        assert!(
+            matches!(checks[0].verdict, CitationVerdict::Contradicted(_)),
+            "{:?}",
+            checks[0].verdict
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn in_range_citation_without_a_variable_claim_is_supported() {
+        let dir = fixture_dir();
+        let report = "The total is doubled at app/reports.py:3 before being returned.";
+        let checks = check_citations(report, &dir);
+        assert_eq!(checks.len(), 1);
+        assert_eq!(checks[0].verdict, CitationVerdict::Supported);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn citation_past_end_of_file_is_contradicted() {
+        let dir = fixture_dir();
+        let report = "The crash is at app/reports.py:99.";
+        let checks = check_citations(report, &dir);
+        assert_eq!(checks.len(), 1);
+        assert!(
+            matches!(checks[0].verdict, CitationVerdict::Contradicted(_)),
+            "{:?}",
+            checks[0].verdict
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn missing_file_is_unverifiable_not_contradicted() {
+        let dir = fixture_dir();
+        let report = "See app/missing.py:3 for the handler.";
+        let checks = check_citations(report, &dir);
+        assert_eq!(checks.len(), 1);
+        assert!(
+            matches!(checks[0].verdict, CitationVerdict::Unverifiable(_)),
+            "{:?}",
+            checks[0].verdict
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn non_citations_are_ignored() {
+        let dir = fixture_dir();
+        // Times, ratios, and URLs are not citations.
+        let report = "Met at 12:30, ratio 3:4, mirror at https://example.dev/a.py:80.";
+        assert!(check_citations(report, &dir).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

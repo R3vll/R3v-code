@@ -35,15 +35,13 @@ mod plan_graph_capability_tests {
     /// source, which is what produced the ~100-line `flowchart LR …` dump.
     #[test]
     fn plan_graph_card_is_suppressed_without_a_native_image_protocol() {
-        let enabled = crate::r3v_code_tui::tui::markdown::with_mermaid_rendering_override(
-            Some(true),
-            || {
+        let enabled =
+            crate::r3v_code_tui::tui::markdown::with_mermaid_rendering_override(Some(true), || {
                 crate::r3v_code_tui::tui::mermaid::with_image_protocol_override(
                     Some(false),
                     plan_graph_diagram_renderable,
                 )
-            },
-        );
+            });
         assert!(
             !enabled,
             "no native image protocol must disable the inline plan graph card"
@@ -53,15 +51,13 @@ mod plan_graph_capability_tests {
     /// With both signals present the card is created.
     #[test]
     fn plan_graph_card_is_created_with_a_native_image_protocol() {
-        let enabled = crate::r3v_code_tui::tui::markdown::with_mermaid_rendering_override(
-            Some(true),
-            || {
+        let enabled =
+            crate::r3v_code_tui::tui::markdown::with_mermaid_rendering_override(Some(true), || {
                 crate::r3v_code_tui::tui::mermaid::with_image_protocol_override(
                     Some(true),
                     plan_graph_diagram_renderable,
                 )
-            },
-        );
+            });
         assert!(
             enabled,
             "diagram-capable terminal should get the plan graph card"
@@ -1405,8 +1401,7 @@ pub(in crate::r3v_code_tui::tui::app) fn handle_server_event(
             app.current_message_id = None;
             let lower = message.to_ascii_lowercase();
             let provider_busy =
-                (crate::r3v_code_provider_core::retry::embedded_http_status(&message)
-                    == Some(429)
+                (crate::r3v_code_provider_core::retry::embedded_http_status(&message) == Some(429)
                     || lower.contains("rate limited")
                     || lower.contains("rate limit exceeded")
                     || lower.contains("too many requests"))

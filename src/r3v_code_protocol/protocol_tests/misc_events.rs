@@ -246,7 +246,7 @@ fn test_r3v_code_subscription_set_route_is_wire_safe() -> Result<()> {
         id: 8,
         selection: crate::r3v_code_provider_core::RouteSelection {
             model: "gpt-5.5".to_string(),
-            runtime_key: crate::r3v_code_provider_core::RuntimeKey::R3v_codeSubscription,
+            runtime_key: crate::r3v_code_provider_core::RuntimeKey::R3vCodeSubscription,
             api_method: "r3v_code-subscription".to_string(),
             provider_label: "R3v_code Subscription".to_string(),
             detail: "r3v_code subscription routing · managed server-side".to_string(),
@@ -265,7 +265,7 @@ fn test_r3v_code_subscription_set_route_is_wire_safe() -> Result<()> {
     assert_eq!(selection.model, "gpt-5.5");
     assert_eq!(
         selection.runtime_key,
-        crate::r3v_code_provider_core::RuntimeKey::R3v_codeSubscription
+        crate::r3v_code_provider_core::RuntimeKey::R3vCodeSubscription
     );
     assert_eq!(selection.routed_model_spec(), "gpt-5.5");
     Ok(())

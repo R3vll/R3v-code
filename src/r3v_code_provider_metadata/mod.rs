@@ -26,7 +26,7 @@ impl LoginProviderAuthKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoginProviderTarget {
     AutoImport,
-    R3v_code,
+    R3vCode,
     Claude,
     ClaudeApiKey,
     AgentRouterAnthropic,
@@ -51,7 +51,7 @@ pub enum LoginProviderTarget {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoginProviderAuthStateKey {
     ExternalImport,
-    R3v_code,
+    R3vCode,
     Anthropic,
     OpenAi,
     Azure,
@@ -552,6 +552,25 @@ mod tests {
         assert!(matches!(
             CEREBRAS_LOGIN_PROVIDER.target,
             LoginProviderTarget::OpenAiCompatible(profile) if profile.id == "cerebras"
+        ));
+    }
+
+    #[test]
+    fn musecode_profile_uses_meta_model_api() {
+        assert_eq!(MUSECODE_PROFILE.api_base, "https://api.meta.ai/v1");
+        assert_eq!(MUSECODE_PROFILE.api_key_env, "MODEL_API_KEY");
+        assert_eq!(MUSECODE_PROFILE.default_model, Some("muse-spark-1.3"));
+        const { assert!(MUSECODE_PROFILE.requires_api_key) };
+
+        for provider in ["musecode", "muse-code", "Muse Code"] {
+            assert!(matches!(
+                resolve_login_provider_loose(provider).map(|descriptor| descriptor.target),
+                Some(LoginProviderTarget::OpenAiCompatible(profile)) if profile.id == "musecode"
+            ));
+        }
+        assert!(matches!(
+            resolve_login_provider("muse").map(|descriptor| descriptor.target),
+            Some(LoginProviderTarget::Muse)
         ));
     }
 

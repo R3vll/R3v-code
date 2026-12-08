@@ -1301,8 +1301,7 @@ impl OpenAIProvider {
 
     async fn model_id(&self) -> String {
         let current = self.model.read().await.clone();
-        let availability =
-            crate::r3v_code_base::provider::model_availability_for_account(&current);
+        let availability = crate::r3v_code_base::provider::model_availability_for_account(&current);
 
         match availability.state {
             crate::r3v_code_base::provider::AccountModelAvailabilityState::Unavailable => {

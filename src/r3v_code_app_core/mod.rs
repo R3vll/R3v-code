@@ -42,6 +42,7 @@ pub mod dedup;
 pub mod engagement_runtime;
 pub mod external_auth;
 pub mod failures;
+pub mod gui_update;
 pub mod health;
 pub mod memory_manager;
 pub mod metrics;

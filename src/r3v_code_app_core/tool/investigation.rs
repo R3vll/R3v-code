@@ -727,8 +727,7 @@ impl Tool for InvestigationTool {
                     state.parked.remove(&params.lead_id);
                 }
                 state.in_flight.remove(&params.lead_id);
-                if outcome
-                    == crate::r3v_code_security_core::control_ledger::ControlOutcome::Invalid
+                if outcome == crate::r3v_code_security_core::control_ledger::ControlOutcome::Invalid
                 {
                     state
                         .parked
@@ -935,10 +934,7 @@ impl Tool for InvestigationTool {
                     dispatch_readiness(state, lead)?;
                     ensure!(
                         matches!(
-                            crate::r3v_code_security_core::scope_gate::decide(
-                                &policy,
-                                &lead.asset
-                            ),
+                            crate::r3v_code_security_core::scope_gate::decide(&policy, &lead.asset),
                             crate::r3v_code_security_core::ScopeDecision::Allowed { .. }
                         ),
                         "lead is outside the current installed scope"

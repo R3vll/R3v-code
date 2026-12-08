@@ -1402,6 +1402,448 @@ async fn broadcast_plan_alert(ctx: &ToolContext, message: &str) -> Result<()> {
     }
 }
 
+async fn fetch_model_routes(
+    session_id: &str,
+) -> Result<(
+    Option<String>,
+    Vec<crate::r3v_code_provider_core::ModelRoute>,
+)> {
+    let request = Request::CommListModels {
+        id: REQUEST_ID,
+        session_id: session_id.to_string(),
+    };
+    match send_request(request).await {
+        Ok(ServerEvent::CommListModelsResponse {
+            current_model,
+            model_routes,
+            ..
+        }) => Ok((current_model, model_routes)),
+        Ok(response) => {
+            ensure_success(&response)?;
+            Ok((None, Vec::new()))
+        }
+        Err(e) => Err(anyhow::anyhow!("Failed to list models: {}", e)),
+    }
+}
+
+/// Why a failed plan node is eligible for automatic route failover. Only
+/// provider-side failures qualify: a node that failed because its *task* is
+/// wrong (bad instructions, a test that legitimately fails, a tool error)
+/// must stay failed for a human to see, while a node whose *route* died says
+/// nothing about the task.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NodeFailoverClass {
+    /// Credential/auth failure: every route behind the same credential is
+    /// broken, so the replacement must come from a different credential.
+    Credential,
+    /// Rate limit / throttling: the route may recover, so back off before
+    /// reassigning and prefer a different route.
+    RateLimit,
+    /// Provider unavailable / auth-method dead / quota exhausted.
+    ProviderUnavailable,
+    /// Request-size / context-window failure: another provider may accept
+    /// the same work with a larger window.
+    RequestSize,
+}
+
+/// Classify a failed node's recorded reason for failover eligibility, using
+/// the shared provider-core classifiers so the driver agrees with the rest
+/// of the product about what a credential failure or a 429 looks like.
+/// `None` means "not a route problem" — the failure stays terminal.
+fn node_failover_class(reason: &str) -> Option<NodeFailoverClass> {
+    if crate::provider::error_looks_like_credential_failure(reason) {
+        return Some(NodeFailoverClass::Credential);
+    }
+    match crate::provider::classify_failover_error_message(reason) {
+        crate::provider::FailoverDecision::None => None,
+        crate::provider::FailoverDecision::RetryNextProvider => {
+            Some(NodeFailoverClass::RequestSize)
+        }
+        crate::provider::FailoverDecision::RetryAndMarkUnavailable => {
+            if reason_looks_like_rate_limit(reason) {
+                Some(NodeFailoverClass::RateLimit)
+            } else {
+                Some(NodeFailoverClass::ProviderUnavailable)
+            }
+        }
+    }
+}
+
+fn reason_looks_like_rate_limit(reason: &str) -> bool {
+    let lower = reason.to_ascii_lowercase();
+    lower.contains("rate limit")
+        || lower.contains("too many requests")
+        || lower.contains("429")
+        || lower.contains("throttl")
+}
+
+/// Backoff before reassigning a rate-limited node, growing with the number
+/// of failovers already attempted for it. Pure for unit testing.
+fn rate_limit_failover_backoff(prior_attempts: u32) -> std::time::Duration {
+    let secs = match prior_attempts {
+        0 => 5,
+        1 => 15,
+        _ => 30,
+    };
+    std::time::Duration::from_secs(secs)
+}
+
+/// Per-node automatic failover budget for one `run_plan` run. Two hops are
+/// enough to escape a broken credential and a throttled provider; a node
+/// that has burned three distinct routes has a deeper problem a human
+/// should see, and unbounded hopping would just burn quota on every route.
+const MAX_NODE_FAILOVER_ATTEMPTS: u32 = 2;
+
+/// Run-wide automatic failover budget: a systemic outage should surface as
+/// a failed run with clear reasons, not as the driver quietly cycling the
+/// whole catalog for every node.
+const MAX_RUN_FAILOVERS: usize = 16;
+
+/// Driver-side bookkeeping for automatic node failovers: per-node attempt
+/// counts, the routes already tried per node (never re-pick a route that
+/// already failed this node), and a human-readable event log folded into
+/// the terminal summary so the automation is auditable after the fact.
+#[derive(Debug, Default)]
+struct NodeFailoverTracker {
+    attempts: HashMap<String, u32>,
+    tried_routes: HashMap<String, HashSet<String>>,
+    total: usize,
+    events: Vec<String>,
+}
+
+impl NodeFailoverTracker {
+    fn attempts_for(&self, node_id: &str) -> u32 {
+        self.attempts.get(node_id).copied().unwrap_or(0)
+    }
+
+    fn can_attempt(&self, node_id: &str) -> bool {
+        self.attempts_for(node_id) < MAX_NODE_FAILOVER_ATTEMPTS && self.total < MAX_RUN_FAILOVERS
+    }
+
+    fn tried_routes_for(&self, node_id: &str) -> HashSet<String> {
+        self.tried_routes.get(node_id).cloned().unwrap_or_default()
+    }
+
+    fn record_attempt(&mut self, node_id: &str, route_id: &str, event: String) {
+        *self.attempts.entry(node_id.to_string()).or_insert(0) += 1;
+        self.tried_routes
+            .entry(node_id.to_string())
+            .or_default()
+            .insert(route_id.to_string());
+        self.total += 1;
+        self.events.push(event);
+    }
+
+    fn report(&self) -> String {
+        if self.events.is_empty() {
+            return String::new();
+        }
+        let mut out = format!("\nAutomatic failovers ({}):", self.events.len());
+        for event in &self.events {
+            out.push_str(&format!("\n  - {event}"));
+        }
+        out
+    }
+}
+
+/// Pick the route a failed node should fail over to. First choice is the
+/// shared failover picker's answer relative to the current route identity
+/// (same model on another auth method beats a provider hop; a credential
+/// failure excludes every route behind the broken credential). If that
+/// yields nothing new, fall back to the cheapest available route the node
+/// has not already tried. Pure over its inputs for unit testing.
+fn pick_failover_route<'a>(
+    routes: &'a [crate::r3v_code_provider_core::ModelRoute],
+    current_model: Option<&str>,
+    current_provider: Option<&str>,
+    tried_route_ids: &HashSet<String>,
+    credential_failure: bool,
+) -> Option<&'a crate::r3v_code_provider_core::ModelRoute> {
+    if let (Some(model), Some(provider)) = (current_model, current_provider)
+        && let Some(index) = crate::provider::pick_next_fallback_route_with_options(
+            routes,
+            model,
+            provider,
+            "",
+            crate::provider::FallbackPickOptions { credential_failure },
+        )
+    {
+        let route = &routes[index];
+        if !tried_route_ids.contains(&route.routable_id()) {
+            return Some(route);
+        }
+    }
+    crate::provider::pick_auto_route(routes, tried_route_ids).map(|index| &routes[index])
+}
+
+#[cfg(test)]
+#[path = "communicate/failover_policy_tests.rs"]
+mod failover_policy_tests;
+
+/// Outcome of one automatic-failover pass over the plan's failed nodes.
+#[derive(Debug, Default)]
+struct FailoverPassOutcome {
+    /// Nodes successfully re-placed on a new worker/route this pass.
+    placed: usize,
+    /// Nodes a failover was attempted for (spawn + replace issued).
+    attempted: usize,
+}
+
+/// Spawn a fresh worker pinned to an explicit route for a failover
+/// reassignment. Mirrors `spawn_assignment_session`, but the model is the
+/// failover pick rather than the run's configured model.
+async fn spawn_failover_session(
+    ctx: &ToolContext,
+    params: &CommunicateInput,
+    route_id: &str,
+    node_id: &str,
+) -> Result<String> {
+    let spawn_request = Request::CommSpawn {
+        id: REQUEST_ID,
+        session_id: ctx.session_id.clone(),
+        working_dir: params.working_dir.clone(),
+        initial_message: None,
+        request_nonce: Some(fresh_spawn_request_nonce(ctx)),
+        spawn_mode: params.spawn_mode.clone(),
+        model: Some(route_id.to_string()),
+        effort: params.effort.clone(),
+        label: Some(format!("failover: {node_id}")),
+    };
+
+    match send_request(spawn_request).await {
+        Ok(ServerEvent::CommSpawnResponse { new_session_id, .. }) if !new_session_id.is_empty() => {
+            Ok(new_session_id)
+        }
+        Ok(spawn_response) => {
+            ensure_success(&spawn_response)?;
+            Err(anyhow::anyhow!(
+                "Failover spawn succeeded but new session ID was not returned."
+            ))
+        }
+        Err(e) => Err(anyhow::anyhow!(
+            "Failed to spawn failover worker for {}: {}",
+            node_id,
+            e
+        )),
+    }
+}
+
+/// One automatic-failover pass over the plan's failed nodes: every node
+/// whose recorded failure is a *route* problem (credential, rate limit,
+/// provider unavailable, request size) and which still has failover budget
+/// is moved to a fresh worker on an alternate route, automatically — the
+/// mid-run counterpart of the spawn-time failover chain. Task-level
+/// failures (the shared classifiers return `None`) are never touched: they
+/// stay failed for a human to see.
+///
+/// The move is spawn-then-`replace`: a fresh worker is created on the
+/// picked route and the plan's task-control `replace` hands it the node
+/// (the server refuses completed/running nodes, and the displaced worker
+/// is told to stand down), so the node's recorded progress and checkpoint
+/// stay attached to the plan item while the execution route changes.
+async fn attempt_node_failovers(
+    ctx: &ToolContext,
+    params: &CommunicateInput,
+    summary: &PlanGraphStatus,
+    members: &[AgentInfo],
+    tracker: &mut NodeFailoverTracker,
+    adaptive: &mut AdaptiveConcurrency,
+    reporter: &RunPlanReporter,
+) -> Result<FailoverPassOutcome> {
+    let eligible: Vec<(String, String, NodeFailoverClass)> = summary
+        .failed_ids
+        .iter()
+        .filter_map(|node_id| {
+            let reason = summary.failed_reasons.get(node_id)?;
+            let class = node_failover_class(reason)?;
+            tracker
+                .can_attempt(node_id)
+                .then(|| (node_id.clone(), reason.clone(), class))
+        })
+        .collect();
+    if eligible.is_empty() {
+        return Ok(FailoverPassOutcome::default());
+    }
+
+    let (catalog_current_model, routes) = match fetch_model_routes(&ctx.session_id).await {
+        Ok(pair) => pair,
+        Err(error) => {
+            // Without a catalog there is nothing principled to pick; leave
+            // the nodes failed for this loop (the pass retries next loop)
+            // rather than guessing a route.
+            reporter
+                .log(&format!(
+                    "automatic failover: could not fetch the route catalog ({error}); leaving {} failed node(s) for the next loop",
+                    eligible.len()
+                ))
+                .await;
+            return Ok(FailoverPassOutcome::default());
+        }
+    };
+    // The route identity the run has been using: an explicit per-run model
+    // pin wins; `auto`/sentinel pins defer to the catalog's current model.
+    let current_model = params
+        .model
+        .as_deref()
+        .map(str::trim)
+        .filter(|model| {
+            !model.is_empty()
+                && !model.eq_ignore_ascii_case("auto")
+                && !model.eq_ignore_ascii_case("inherit")
+                && !model.eq_ignore_ascii_case("coordinator")
+        })
+        .map(str::to_string)
+        .or(catalog_current_model);
+    // Provider labels of workers currently sitting in a credential-shaped
+    // failure: the picker's "current provider" for exclusion purposes.
+    let failing_provider = members
+        .iter()
+        .filter(|member| swarm_member_is_drivable_worker(member, &ctx.session_id))
+        .filter(|member| member.status.as_deref() == Some("failed"))
+        .filter(|member| {
+            member
+                .detail
+                .as_deref()
+                .is_some_and(crate::provider::error_looks_like_credential_failure)
+        })
+        .find_map(|member| member.provider_name.clone());
+
+    let mut outcome = FailoverPassOutcome::default();
+    for (node_id, reason, class) in eligible {
+        let tried = tracker.tried_routes_for(&node_id);
+        let Some(route) = pick_failover_route(
+            &routes,
+            current_model.as_deref(),
+            failing_provider.as_deref(),
+            &tried,
+            class == NodeFailoverClass::Credential,
+        ) else {
+            reporter
+                .log(&format!(
+                    "automatic failover: no untried available route remains for node {node_id} ({class:?}: {reason}); leaving it failed",
+                ))
+                .await;
+            continue;
+        };
+        let route_id = route.routable_id();
+        if class == NodeFailoverClass::RateLimit {
+            // Respect the throttling provider: feed the adaptive controller
+            // and wait before the replacement worker starts hammering.
+            adaptive.record_rate_limit_hit();
+            let backoff = rate_limit_failover_backoff(tracker.attempts_for(&node_id));
+            reporter
+                .log(&format!(
+                    "automatic failover: node {node_id} was rate-limited; backing off {}s before reassigning on {route_id}",
+                    backoff.as_secs()
+                ))
+                .await;
+            tokio::time::sleep(backoff).await;
+        }
+
+        outcome.attempted += 1;
+        let new_session = match spawn_failover_session(ctx, params, &route_id, &node_id).await {
+            Ok(session_id) => session_id,
+            Err(error) => {
+                // A member-cap refusal is recoverable: free finished owned
+                // workers (the failed predecessors usually qualify) and
+                // retry the spawn once, mirroring the assignment loop.
+                if error.to_string().contains("Swarm member limit reached") {
+                    let freed = cleanup_finished_workers_for_capacity(ctx, &[], reporter).await;
+                    if freed > 0 {
+                        match spawn_failover_session(ctx, params, &route_id, &node_id).await {
+                            Ok(session_id) => session_id,
+                            Err(retry_error) => {
+                                reporter
+                                    .log(&format!(
+                                        "automatic failover: spawn for node {node_id} on {route_id} failed after freeing {freed} worker(s): {retry_error}"
+                                    ))
+                                    .await;
+                                tracker.record_attempt(
+                                    &node_id,
+                                    &route_id,
+                                    format!(
+                                        "{node_id}: failover spawn on {route_id} failed: {retry_error}"
+                                    ),
+                                );
+                                continue;
+                            }
+                        }
+                    } else {
+                        reporter
+                            .log(&format!(
+                                "automatic failover: spawn for node {node_id} refused by the member cap and no finished workers could be freed"
+                            ))
+                            .await;
+                        continue;
+                    }
+                } else {
+                    reporter
+                        .log(&format!(
+                            "automatic failover: spawn for node {node_id} on {route_id} failed: {error}"
+                        ))
+                        .await;
+                    tracker.record_attempt(
+                        &node_id,
+                        &route_id,
+                        format!("{node_id}: failover spawn on {route_id} failed: {error}"),
+                    );
+                    continue;
+                }
+            }
+        };
+
+        let replace_request = Request::CommTaskControl {
+            id: REQUEST_ID,
+            session_id: ctx.session_id.clone(),
+            action: "replace".to_string(),
+            task_id: node_id.clone(),
+            target_session: Some(new_session.clone()),
+            message: Some(format!(
+                "Automatic failover: the previous worker failed with a {class:?} route failure ({reason}). \
+                 This task has been moved to a fresh worker on route {route_id}; continue the task from its plan description and any checkpoint state."
+            )),
+        };
+        match send_request(replace_request).await {
+            Ok(ServerEvent::CommTaskControlResponse { .. }) => {
+                outcome.placed += 1;
+                let event = format!(
+                    "{node_id}: {class:?} failure ({reason}) -> fresh worker {new_session} on {route_id}"
+                );
+                reporter.log(&format!("automatic failover: {event}")).await;
+                tracker.record_attempt(&node_id, &route_id, event);
+            }
+            Ok(response) => {
+                let detail = check_error(&response)
+                    .map(str::to_string)
+                    .unwrap_or_else(|| "unexpected response".to_string());
+                reporter
+                    .log(&format!(
+                        "automatic failover: replace of node {node_id} onto {new_session} was refused: {detail}"
+                    ))
+                    .await;
+                tracker.record_attempt(
+                    &node_id,
+                    &route_id,
+                    format!("{node_id}: failover replace onto {route_id} refused: {detail}"),
+                );
+            }
+            Err(error) => {
+                reporter
+                    .log(&format!(
+                        "automatic failover: replace of node {node_id} onto {new_session} failed: {error}"
+                    ))
+                    .await;
+                tracker.record_attempt(
+                    &node_id,
+                    &route_id,
+                    format!("{node_id}: failover replace onto {route_id} failed: {error}"),
+                );
+            }
+        }
+    }
+    Ok(outcome)
+}
+
 async fn run_swarm_plan_to_terminal(
     ctx: &ToolContext,
     params: &CommunicateInput,
@@ -1434,6 +1876,11 @@ async fn run_swarm_plan_loop(
     // Wrap the concurrency limit in an adaptive controller that backs off
     // on rate-limit hits and gradually recovers.
     let mut adaptive = AdaptiveConcurrency::new(concurrency_limit);
+    // Automatic mid-run failover bookkeeping (per-node budgets, tried
+    // routes, event log) and the credential-wave sessions a rotation has
+    // already handled, so a rotated wave does not re-trip the pause.
+    let mut failover_tracker = NodeFailoverTracker::default();
+    let mut handled_wave_sessions: HashSet<String> = HashSet::new();
     let timeout_minutes = params.timeout_minutes.unwrap_or(60).max(1);
     let retain_agents = params.retain_agents.unwrap_or(false);
     let spawn_if_needed = params.spawn_if_needed.or(Some(true));
@@ -1464,37 +1911,105 @@ async fn run_swarm_plan_loop(
             ));
         }
 
-        let summary = fetch_plan_status(&ctx.session_id).await?;
+        let mut summary = fetch_plan_status(&ctx.session_id).await?;
         if summary.item_count == 0 {
             return Ok(ToolOutput::new("No swarm plan items to run."));
         }
 
-        let members = fetch_swarm_members(&ctx.session_id).await?;
-        let in_flight_sessions = in_flight_swarm_session_ids(&members, &ctx.session_id);
+        let mut members = fetch_swarm_members(&ctx.session_id).await?;
+        let mut in_flight_sessions = in_flight_swarm_session_ids(&members, &ctx.session_id);
+
+        // Automatic mid-run failover: nodes whose workers died from a route
+        // problem (credential, rate limit, provider outage, request size)
+        // are moved to fresh workers on alternate routes before any wave or
+        // terminal accounting, so a provider failure mid-run degrades the
+        // plan's routes instead of failing its nodes.
+        let failover_outcome = match attempt_node_failovers(
+            ctx,
+            params,
+            &summary,
+            &members,
+            &mut failover_tracker,
+            &mut adaptive,
+            reporter,
+        )
+        .await
+        {
+            Ok(outcome) => outcome,
+            Err(error) => return Err(error),
+        };
+        if failover_outcome.placed > 0 {
+            // Replacements changed assignments server-side; refresh the
+            // snapshots before wave/terminal accounting reads them.
+            let refreshed = async {
+                let summary = fetch_plan_status(&ctx.session_id).await?;
+                let members = fetch_swarm_members(&ctx.session_id).await?;
+                Ok::<_, anyhow::Error>((summary, members))
+            }
+            .await;
+            match refreshed {
+                Ok((new_summary, new_members)) => {
+                    summary = new_summary;
+                    members = new_members;
+                    in_flight_sessions = in_flight_swarm_session_ids(&members, &ctx.session_id);
+                }
+                Err(error) => return Err(error),
+            }
+        }
 
         // Credential-failure circuit breaker: when a wave of workers dies with
         // 401/invalid_grant-style auth errors and nothing has completed, the
-        // credential is broken for every worker on that route. Pausing here
-        // (before the terminal check) means even a fully-burned first wave
-        // surfaces the root cause and the fix instead of a bare
-        // "failed=N" terminal summary with no explanation.
+        // credential is broken for every worker on that route. The failover
+        // pass above gets first crack at the wave's nodes: when it placed any
+        // of them on alternate routes, dispatch continues on the new routes
+        // instead of pausing. The pause remains only as the last resort —
+        // when automatic rotation could not place a single node (no viable
+        // route remains, or failover budgets are exhausted) — because
+        // assigning more nodes onto the broken credential would only fail
+        // more of the plan. Pausing here (before the terminal check) means
+        // even a fully-burned first wave surfaces the root cause and the fix
+        // instead of a bare "failed=N" terminal summary with no explanation.
         if let Some(wave) = detect_credential_failure_wave(
             &members,
             &ctx.session_id,
             summary.completed_ids.len(),
             CREDENTIAL_FAILURE_WAVE_WINDOW_SECS,
         ) {
-            let message =
-                format_credential_failure_wave_error(&wave, CREDENTIAL_FAILURE_WAVE_WINDOW_SECS);
-            reporter.checkpoint(&message).await;
-            if let Err(error) = broadcast_plan_alert(ctx, &message).await {
+            let wave_is_new = wave
+                .session_ids
+                .iter()
+                .any(|session_id| !handled_wave_sessions.contains(session_id));
+            if failover_outcome.placed > 0 {
+                handled_wave_sessions.extend(wave.session_ids.iter().cloned());
                 reporter
                     .log(&format!(
-                        "failed to broadcast credential-failure alert to the swarm: {error}"
+                        "credential failure wave detected ({} worker(s), provider {:?}); automatic route rotation placed {} node(s) on alternate routes — dispatch continues",
+                        wave.session_ids.len(),
+                        wave.provider,
+                        failover_outcome.placed
                     ))
                     .await;
+            } else if wave_is_new {
+                let message = format!(
+                    "{}\nAutomatic failover was attempted first and could not place the affected nodes on any alternate route (no available route remains, or the failover budget is exhausted), so dispatch is pausing as a last resort.",
+                    format_credential_failure_wave_error(
+                        &wave,
+                        CREDENTIAL_FAILURE_WAVE_WINDOW_SECS
+                    )
+                );
+                reporter.checkpoint(&message).await;
+                if let Err(error) = broadcast_plan_alert(ctx, &message).await {
+                    reporter
+                        .log(&format!(
+                            "failed to broadcast credential-failure alert to the swarm: {error}"
+                        ))
+                        .await;
+                }
+                return Err(anyhow::anyhow!(message));
             }
-            return Err(anyhow::anyhow!(message));
+            // Otherwise this wave's sessions were already rotated by an
+            // earlier loop and their nodes are being driven on the alternate
+            // routes; the stale failed members must not re-trip the pause.
         }
 
         let terminal_count = plan_terminal_node_count(&summary);
@@ -1525,6 +2040,7 @@ async fn run_swarm_plan_loop(
             if !adaptive_report.is_empty() {
                 output.push_str(&format!("\n{}", adaptive_report));
             }
+            output.push_str(&failover_tracker.report());
             if !summary.low_confidence_ids.is_empty() {
                 output.push_str(&format!(
                     "\nConfidence coverage: {} completed node(s) self-reported LOW confidence: {}. \

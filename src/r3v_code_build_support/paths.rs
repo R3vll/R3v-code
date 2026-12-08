@@ -494,9 +494,7 @@ fn update_launcher_symlink(target: &Path) -> Result<PathBuf> {
             std::process::id()
         ));
 
-    crate::r3v_code_build_support::platform_support::atomic_symlink_swap(
-        target, &launcher, &temp,
-    )?;
+    crate::r3v_code_build_support::platform_support::atomic_symlink_swap(target, &launcher, &temp)?;
     Ok(launcher)
 }
 
@@ -829,11 +827,8 @@ mod tests {
     fn repo_fixture(git_file: bool) -> tempfile::TempDir {
         let temp = tempfile::TempDir::new().expect("temp repo");
         if git_file {
-            std::fs::write(
-                temp.path().join(".git"),
-                "gitdir: /tmp/r3v_code-test-git\n",
-            )
-            .expect("git file");
+            std::fs::write(temp.path().join(".git"), "gitdir: /tmp/r3v_code-test-git\n")
+                .expect("git file");
         } else {
             std::fs::create_dir_all(temp.path().join(".git")).expect("git dir");
         }

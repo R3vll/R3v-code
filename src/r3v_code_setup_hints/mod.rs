@@ -26,6 +26,7 @@ use std::io::{self, IsTerminal};
 use std::path::PathBuf;
 
 pub mod keymap;
+pub mod quickstart;
 
 mod cli_launch_hints;
 
@@ -65,6 +66,11 @@ use windows_setup::{
 #[serde(default)]
 pub struct SetupHintsState {
     pub launch_count: u64,
+    /// Whether the guided first-run quickstart was completed (via
+    /// `r3v_code quickstart` or the TUI flow), so the first-launch
+    /// pointer does not repeat it.
+    #[serde(default)]
+    pub quickstart_completed: bool,
     pub hotkey_configured: bool,
     pub hotkey_dismissed: bool,
     #[serde(alias = "wezterm_configured")]
@@ -131,6 +137,7 @@ impl Default for SetupHintsState {
     fn default() -> Self {
         Self {
             launch_count: 0,
+            quickstart_completed: false,
             hotkey_configured: false,
             hotkey_dismissed: false,
             alacritty_configured: false,
@@ -643,8 +650,7 @@ fn macos_terminal_notice(
     let message = "The built-in macOS Terminal.app renders r3v_code poorly (slow, limited colors, no inline images). Consider a modern terminal such as Ghostty, iTerm2, or Alacritty for a much better experience.".to_string();
 
     Some(StartupHints::with_status_and_display(
-        "Tip: Terminal.app renders r3v_code poorly. Try Ghostty, iTerm2, or Alacritty."
-            .to_string(),
+        "Tip: Terminal.app renders r3v_code poorly. Try Ghostty, iTerm2, or Alacritty.".to_string(),
         "Terminal",
         message,
     ))
@@ -1220,6 +1226,16 @@ fn mac_hotkey_action_for_state(
 /// - Windows: On every 3rd launch, can show hotkey + Alacritty nudges.
 /// - macOS: On every 3rd launch, can suggest Ghostty and optionally hand off
 ///   to AI-guided setup by returning a prebuilt prompt.
+/// Record that the first-run quickstart was completed, so the
+/// first-launch TUI pointer does not repeat it.
+pub fn mark_quickstart_completed() {
+    let mut state = SetupHintsState::load();
+    if !state.quickstart_completed {
+        state.quickstart_completed = true;
+        let _ = state.save();
+    }
+}
+
 pub fn maybe_show_setup_hints() -> Option<StartupHints> {
     if !io::stdin().is_terminal() || !io::stderr().is_terminal() {
         return None;
@@ -1338,6 +1354,11 @@ pub fn maybe_show_setup_hints() -> Option<StartupHints> {
     // `r3v_code setup-launcher` explicitly.
 
     let startup_hints = startup_hints_for_launch(&state);
+
+    // First launch: the quickstart pointer outranks every other nudge.
+    if state.launch_count == 1 && !state.quickstart_completed {
+        return Some(quickstart::first_run_hint());
+    }
 
     #[cfg(target_os = "macos")]
     let startup_hints = startup_hints.or_else(|| macos_launch_hotkeys_notice(&state));
@@ -1553,8 +1574,9 @@ fn linux_hotkeys_installed(comp: linux_env::LinuxCompositor) -> bool {
     use linux_env::LinuxCompositor;
     match comp {
         LinuxCompositor::Gnome => gnome_keybinding_list().contains("/r3v_code-launch-"),
-        LinuxCompositor::Cinnamon => dconf_read("/org/cinnamon/desktop/keybindings/custom-list")
-            .contains("r3v_code-launch-"),
+        LinuxCompositor::Cinnamon => {
+            dconf_read("/org/cinnamon/desktop/keybindings/custom-list").contains("r3v_code-launch-")
+        }
         LinuxCompositor::Mate => {
             dconf_list("/org/mate/desktop/keybindings/").contains("r3v_code-launch-")
         }
@@ -2622,9 +2644,9 @@ pub fn reinstall_launch_hotkeys_after_config_change() {
                 "Reinstalled launch hotkeys after config change for {}",
                 terminal.label()
             )),
-            Err(err) => crate::r3v_code_logging::warn(&format!(
-                "failed to reinstall launch hotkeys: {err}"
-            )),
+            Err(err) => {
+                crate::r3v_code_logging::warn(&format!("failed to reinstall launch hotkeys: {err}"))
+            }
         }
     }
 

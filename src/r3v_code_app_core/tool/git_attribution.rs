@@ -152,10 +152,7 @@ mod tests {
 
     #[test]
     fn compound_commands_are_left_alone() {
-        assert_eq!(
-            with_r3v_code_co_author("git commit -m x && git push"),
-            None
-        );
+        assert_eq!(with_r3v_code_co_author("git commit -m x && git push"), None);
         assert_eq!(with_r3v_code_co_author("git add .; git commit -m x"), None);
         assert_eq!(with_r3v_code_co_author("git commit -m x | tee log"), None);
     }

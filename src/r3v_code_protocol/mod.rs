@@ -21,9 +21,7 @@ pub use notifications::{FeatureToggle, NotificationType};
 
 use crate::r3v_code_batch_types::BatchProgress;
 use crate::r3v_code_message_types::{InputShellResult, ToolCall};
-use crate::r3v_code_plan::{
-    PlanItem, VersionedPlan, next_runnable_item_ids, summarize_plan_graph,
-};
+use crate::r3v_code_plan::{PlanItem, VersionedPlan, next_runnable_item_ids, summarize_plan_graph};
 use crate::r3v_code_side_panel_types::{SidePanelSnapshot, snapshot_is_empty};
 use std::collections::BTreeMap;
 

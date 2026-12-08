@@ -891,7 +891,7 @@ pub enum OpenRouterTransportState {
     OpenRouterApiKey,
     /// R3v_code subscription access currently reuses the OpenRouter HTTP slot, but is
     /// not user BYOK/OpenRouter billing.
-    R3v_codeSubscription,
+    R3vCodeSubscription,
     /// A direct OpenAI-compatible endpoint that needs a user key, Azure credential,
     /// or provider-profile secret while reusing the OpenRouter-compatible transport.
     DirectApiKey,
@@ -910,7 +910,7 @@ impl OpenRouterTransportState {
             .filter(|value| !value.is_empty());
 
         if matches!(runtime_provider.as_deref(), Some("r3v_code")) {
-            return Self::R3v_codeSubscription;
+            return Self::R3vCodeSubscription;
         }
 
         if matches!(runtime_provider.as_deref(), Some("openrouter")) {
@@ -947,7 +947,7 @@ impl OpenRouterTransportState {
                 Some(Self::OpenRouterApiKey)
             }
             "r3v_code" | "r3v_code-subscription" | "subscription" => {
-                Some(Self::R3v_codeSubscription)
+                Some(Self::R3vCodeSubscription)
             }
             "direct" | "direct-api-key" | "openai-compatible" | "compatible-api-key" => {
                 Some(Self::DirectApiKey)
@@ -2078,8 +2078,7 @@ impl OpenRouterProvider {
             }
         }
 
-        if let Some(raw) =
-            load_env_value_from_env_or_config("R3V_CODE_OPENAI_EXTRA_BODY", env_file)
+        if let Some(raw) = load_env_value_from_env_or_config("R3V_CODE_OPENAI_EXTRA_BODY", env_file)
         {
             match serde_json::from_str::<Value>(&raw) {
                 Ok(Value::Object(object)) => {
@@ -2521,10 +2520,7 @@ impl OpenRouterProvider {
         if std::env::var_os("R3V_CODE_OPENROUTER_CACHE_NAMESPACE").is_none()
             && let Some(profile) = autodetected_profile.as_ref()
         {
-            crate::r3v_code_base::env::set_var(
-                "R3V_CODE_OPENROUTER_CACHE_NAMESPACE",
-                &profile.id,
-            );
+            crate::r3v_code_base::env::set_var("R3V_CODE_OPENROUTER_CACHE_NAMESPACE", &profile.id);
         }
 
         let env_model = std::env::var("R3V_CODE_OPENROUTER_MODEL").ok();

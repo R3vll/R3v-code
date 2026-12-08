@@ -508,9 +508,7 @@ fn picker_cell(text: &str, query: &str, width: usize, style: Style) -> Vec<Span<
     spans
 }
 
-fn picker_empty_message(
-    picker: &crate::r3v_code_tui::tui::InlineInteractiveState,
-) -> &'static str {
+fn picker_empty_message(picker: &crate::r3v_code_tui::tui::InlineInteractiveState) -> &'static str {
     if picker.filter.is_empty() {
         "No entries"
     } else if picker.preview {

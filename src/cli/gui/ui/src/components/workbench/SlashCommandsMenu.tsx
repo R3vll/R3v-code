@@ -184,7 +184,7 @@ export function SlashCommandsMenu({
               className={cn(
                 'flex items-center justify-between gap-3 px-3 py-2 rounded-xl transition-all cursor-pointer group',
                 isSelected
-                  ? 'bg-[#1E2536] border border-[#F1C86A]/40 shadow-sm'
+                  ? 'bg-[#1E2536] border border-[#4CD7F6]/40 shadow-sm'
                   : 'hover:bg-white/[0.03] border border-transparent',
               )}
             >
@@ -193,7 +193,7 @@ export function SlashCommandsMenu({
                   className={cn(
                     'p-2 rounded-lg border transition-colors shrink-0',
                     isSelected
-                      ? 'bg-[#F1C86A]/20 border-[#F1C86A]/40 text-[var(--ac-gold)]'
+                      ? 'bg-[#4CD7F6]/20 border-[#4CD7F6]/40 text-[var(--ac-gold)]'
                       : 'bg-[var(--ac-control)] border-[var(--ac-border)] text-[var(--ac-text-muted)] group-hover:text-[var(--ac-text)]',
                   )}
                 >
@@ -218,7 +218,7 @@ export function SlashCommandsMenu({
               </div>
 
               {isSelected && (
-                <div className="shrink-0 flex items-center gap-1 text-[11px] font-mono text-[var(--ac-gold)] bg-[#F1C86A]/10 px-2 py-0.5 rounded-md border border-[#F1C86A]/20">
+                <div className="shrink-0 flex items-center gap-1 text-[11px] font-mono text-[var(--ac-gold)] bg-[#4CD7F6]/10 px-2 py-0.5 rounded-md border border-[#4CD7F6]/20">
                   <span>Tab</span>
                   <CornerDownLeft className="w-3 h-3" />
                 </div>

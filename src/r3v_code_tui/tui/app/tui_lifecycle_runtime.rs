@@ -106,10 +106,7 @@ impl App {
             &session_label,
         );
         if server_name.eq_ignore_ascii_case("r3v_code") {
-            crate::r3v_code_base::process_title::set_client_display_title(
-                &session_name,
-                is_canary,
-            );
+            crate::r3v_code_base::process_title::set_client_display_title(&session_name, is_canary);
         } else {
             crate::r3v_code_base::process_title::set_client_remote_display_title(
                 server_name,

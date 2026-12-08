@@ -117,8 +117,10 @@ For every finding, track:
 
 **ID:** FND-001
 **State:** candidate | observed | verified | reportable | rejected | stale
-**Severity:** Critical | High | Medium | Low | Info
-**CVSS:** 8.5 (CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:N/A:N)
+**Severity:** the assessed severity (evidence-derived — see severity-engine)
+**CVSS:** the computed score and vector, from the base metrics recorded on
+the finding (the severity engine computes CVSS v3.1 exactly; never type a
+score that was not computed from recorded metrics)
 
 ### Description
 [What is the vulnerability?]
@@ -160,6 +162,115 @@ For every finding, track:
 
 ---
 
+## 3b. THE EVIDENCE CONTRACT — WHAT "VERIFIED" COSTS ON THE AGENT PATH
+
+The states above are only as strong as the record behind them. On the
+agent path a finding enters the ledger **as it is confirmed**, not in
+a write-up phase at the end, and promotion to VERIFIED requires one
+ledger entry carrying all four fields:
+
+```
+1. EXACT REQUEST      method, URL, the headers that matter (actor's
+                      auth included), and the body — verbatim, not a
+                      paraphrase of the payload.
+2. RESPONSE EXCERPT   status plus the decisive bytes: the marker,
+                      the other principal's field, the evaluated
+                      expression's result. Not "returned data".
+3. REPLAY COMMAND     one runnable command (curl or the httpflow
+                      call) that reproduces the observation from a
+                      fresh session. A reviewer runs this, not your
+                      summary of it.
+4. AFFECTED PRINCIPAL whose object, data or session this is — the
+                      actor who sent the request AND the principal
+                      it belongs to. Cross-principal claims without
+                      both names are not claims yet.
+```
+
+Rules that follow:
+
+- **Missing a field → the finding stays CANDIDATE/OBSERVED**, and the
+  entry says which field is missing. "Verified, evidence to follow"
+  is not a state.
+- **Non-replayable by nature** (a race window, a one-shot state
+  transition, a timing oracle): the entry is labelled
+  `non-replayable` and carries the observation record instead —
+  timestamps, the parallel-vs-sequential outcome sets, the control
+  runs. It can reach VERIFIED on that record; it can never borrow a
+  replay command it does not have.
+- **The report is generated FROM the ledger.** A claim that is not a
+  ledger entry does not enter the report, and the report must be
+  producible mid-run from the ledger alone — if the run stopped
+  right now, the ledger is the report's entire evidence base. This
+  is what makes an interrupted hunt resumable instead of a pile of
+  chat transcript.
+- **Candidates are reported as candidates.** The wrap-up lists them
+  with their missing fields named, under the same honesty rule as
+  the coverage checklist: an unverified lead is a gap with a name,
+  not a finding and not a silence.
+
+---
+
+## 3c. THE PROBE RECORD — WHAT A NEGATIVE COSTS
+
+§3b prices a positive: no ledger entry, no finding. Negatives carry
+the same obligation. Every tested class or surface that produced
+**no** finding — and every candidate closed as REJECTED — requires
+a PROBE record carrying all six fields:
+
+```
+1. HYPOTHESIS_ID       the hypothesis this experiment tested, in
+                       the hunt ledger's H<...>#<n> form.
+2. REQUEST_FINGERPRINT method, URL, actor/session, and the
+                       decisive parameter or payload shape —
+                       enough to rerun the exact test, not a
+                       transcript of it.
+3. RESPONSE_FINGERPRINT status plus the decisive observation in
+                       comparable form: the normalised body hash,
+                       the marker's absence, the settled state.
+4. ORACLE_RESULT       what the experiment's oracle concluded,
+                       stated against what a positive would have
+                       shown ("owner canary absent, status family
+                       matches the missing-object control; a
+                       positive would have returned the canary").
+5. VERDICT             refuted | no_issue_found | inconclusive.
+                       `inconclusive` is a result, not a failure:
+                       blocked, masked and non-discriminating
+                       tests land here with the blocker named.
+6. REOPEN_WHEN         the explicit condition that reopens this
+                       hypothesis: a second account becoming
+                       available, a new token type, a version,
+                       state or code-path change. If no condition
+                       is known, the field says `none known` — it
+                       is never omitted.
+```
+
+Rules that follow:
+
+- **No PROBE record → the surface is not clean.** A class or
+  surface whose only trace is "tested, nothing found" in prose
+  downgrades to `needs_follow_up` in the coverage ledger — the
+  mirror of §3b's missing-field rule for positives. The wrap-up may
+  not call a surface clean, and a candidate may not be closed
+  REJECTED, on less than this record.
+- **The structured rendering is one line**, so records stay
+  greppable and diffable across a long hunt:
+
+  ```
+  PROBE: hypothesis=<id> | request=<fingerprint> | response=<fingerprint> | oracle=<result> | verdict=<verdict> | reopen_when=<condition>
+  ```
+
+  This format is specified here, in the contract only: no runtime
+  renderer for probe records exists, and the finding-side
+  structured renderer is not on this branch either. Until a
+  renderer lands, the ledger line above *is* the record — write it
+  verbatim, do not paraphrase it into prose.
+- **A refuted hypothesis is closed only for the claim tested.**
+  The record's fingerprints bound what was refuted: a different
+  actor, state or route shape is a new hypothesis — and its
+  `reopen_when` may already be satisfied.
+
+---
+
 ## 4. STATE TRANSITIONS
 
 ### Promoting a Finding
@@ -171,7 +282,9 @@ CANDIDATE → OBSERVED:
   ✓ You can show the specific issue
 
 OBSERVED → VERIFIED:
-  ✓ You have a full PoC
+  ✓ The evidence contract (§3b) is satisfied: exact request, response
+    excerpt, replay command, affected principal — or the entry is
+    labelled non-replayable with its observation record
   ✓ Impact is demonstrated
   ✓ False positive checks passed
   ✓ You can show exploit steps
@@ -286,3 +399,32 @@ to reflect a chain you did not execute.
 # Generate report from findings
 /report build
 ```
+
+---
+
+## 8. SUBMISSION TRANSACTIONS (the runtime ledger)
+
+The lifecycle above ends at the report draft. The SUBMISSION itself is
+a transaction owned by the runtime's submission ledger
+(`submissions.json` in the hunt directory), with the state machine:
+
+DISCOVERED → VALIDATING → VALIDATED → REPORT_DRAFTED →
+AWAITING_APPROVAL → SUBMISSION_IN_PROGRESS → SUBMITTED → TRIAGED →
+RESOLVED / CLOSED, with SUBMISSION_UNCERTAIN as the only detour out of
+SUBMISSION_IN_PROGRESS.
+
+Rules that override any instinct to "just submit it again":
+- No transition to SUBMISSION_IN_PROGRESS without a recorded human
+  approval. Approval is a ledger event with a name and a note.
+- Exactly one submission per finding and per root cause — across
+  sessions. The ledger persists; a resumed session sees prior
+  submissions and refuses duplicates (the refusal is itself recorded).
+- Uncertain outcome ⇒ reconcile, never retry. Inspect the platform's
+  actual reports first: found ⇒ record the real report ID and move to
+  SUBMITTED; not found ⇒ return to AWAITING_APPROVAL with the approval
+  voided, so a human decides again.
+- Report IDs are verified against the platform adapter's shape
+  (numeric on HackerOne/Intigriti/YesWeHack, alphanumeric on
+  Bugcrowd). An unverifiable ID does not confirm a submission.
+- Drive it with `r3v_code bug-bounty submissions --dir <hunt_dir>
+  <begin|validate|draft|request-approval|approve|start|uncertain|reconcile|confirm|triage|close|list>`.

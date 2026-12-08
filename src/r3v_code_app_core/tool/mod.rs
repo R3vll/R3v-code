@@ -22,6 +22,7 @@ pub async fn read_browser_cookies(
 ) -> anyhow::Result<serde_json::Value> {
     browser::read_cookies_for_url(url, session_id).await
 }
+mod cad;
 pub(crate) mod capabilities;
 mod cariddi;
 mod clipboard;
@@ -59,6 +60,7 @@ mod httpflow;
 mod httprobe;
 mod httpx;
 mod hunt_reasoning;
+mod install_uninstall;
 mod invalid;
 mod investigation;
 mod jwt;
@@ -93,6 +95,7 @@ mod side_panel;
 mod skill;
 mod sqlmap;
 mod subfinder;
+mod summarize;
 mod todo;
 pub mod tool_help;
 mod unfurl;
@@ -1213,6 +1216,8 @@ impl Registry {
                 qsreplace::QsreplaceTool::new,
             );
             Self::insert_tool_timed(&mut m, &mut timings, "jwt", || jwt::JwtTool);
+            Self::insert_tool_timed(&mut m, &mut timings, "cad_inspect", || cad::CadInspectTool);
+            Self::insert_tool_timed(&mut m, &mut timings, "cad_dxf", || cad::CadDxfTool);
             Self::insert_tool_timed(&mut m, &mut timings, "invalid", invalid::InvalidTool::new);
             Self::insert_tool_timed(&mut m, &mut timings, "todo", todo::TodoTool::new);
             Self::insert_tool_timed(
@@ -1305,6 +1310,15 @@ impl Registry {
             });
             Self::insert_tool_timed(&mut m, &mut timings, "doctor", || doctor::DoctorTool);
             Self::insert_tool_timed(&mut m, &mut timings, "desktop", desktop::DesktopTool::new);
+            Self::insert_tool_timed(&mut m, &mut timings, "install_uninstall", || {
+                install_uninstall::InstallUninstallTool
+            });
+            Self::insert_tool_timed(
+                &mut m,
+                &mut timings,
+                "summarize",
+                summarize::SummarizeTool::new,
+            );
             let nonzero: Vec<String> = timings
                 .iter()
                 .filter(|(_, ms)| *ms > 0)

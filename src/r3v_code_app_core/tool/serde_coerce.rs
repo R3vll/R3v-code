@@ -233,6 +233,48 @@ where
     deserializer.deserialize_any(BoolOrString)
 }
 
+fn parse_bool_lenient(s: &str) -> Result<bool, String> {
+    match s.trim().to_ascii_lowercase().as_str() {
+        "true" | "1" | "yes" | "y" => Ok(true),
+        "false" | "0" | "no" | "n" => Ok(false),
+        other => Err(format!("string {other:?} is not a valid bool")),
+    }
+}
+
+/// Deserialize an `Option<bool>` from either a JSON bool, a string/number
+/// representation, or null/missing. Empty strings deserialize to `None`.
+/// This is the optional sibling of [`bool_from_string_or_bool`]; most tool
+/// inputs declare their flags as `Option<bool>`, and a provider emitting
+/// `"True"` for one of them otherwise fails the whole tool call.
+pub fn opt_bool_from_string_or_bool<'de, D>(deserializer: D) -> Result<Option<bool>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let value: Option<serde_json::Value> = Option::deserialize(deserializer)?;
+    match value {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::Bool(b)) => Ok(Some(b)),
+        Some(serde_json::Value::String(s)) if s.trim().is_empty() => Ok(None),
+        Some(serde_json::Value::String(s)) => {
+            parse_bool_lenient(&s).map(Some).map_err(de::Error::custom)
+        }
+        Some(serde_json::Value::Number(n)) => {
+            if let Some(u) = n.as_u64() {
+                Ok(Some(u != 0))
+            } else if let Some(i) = n.as_i64() {
+                Ok(Some(i != 0))
+            } else if let Some(f) = n.as_f64() {
+                Ok(Some(f != 0.0))
+            } else {
+                Err(de::Error::custom("number is not a valid bool"))
+            }
+        }
+        Some(other) => Err(de::Error::custom(format!(
+            "expected bool or bool string, got {other}"
+        ))),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -291,5 +333,34 @@ mod tests {
         assert!(d.flag);
         let d: Demo = serde_json::from_value(serde_json::json!({"n": 1, "flag": "false"})).unwrap();
         assert!(!d.flag);
+    }
+
+    #[derive(Deserialize)]
+    struct OptDemo {
+        #[serde(default, deserialize_with = "opt_bool_from_string_or_bool")]
+        flag: Option<bool>,
+    }
+
+    #[test]
+    fn opt_bool_accepts_capitalized_string_forms() {
+        // The browser-tool failure: a provider emits "True" for a boolean flag.
+        let d: OptDemo = serde_json::from_value(serde_json::json!({"flag": "True"})).unwrap();
+        assert_eq!(d.flag, Some(true));
+        let d: OptDemo = serde_json::from_value(serde_json::json!({"flag": "false"})).unwrap();
+        assert_eq!(d.flag, Some(false));
+        let d: OptDemo = serde_json::from_value(serde_json::json!({"flag": "1"})).unwrap();
+        assert_eq!(d.flag, Some(true));
+        let d: OptDemo = serde_json::from_value(serde_json::json!({"flag": true})).unwrap();
+        assert_eq!(d.flag, Some(true));
+        let d: OptDemo = serde_json::from_value(serde_json::json!({})).unwrap();
+        assert_eq!(d.flag, None);
+        let d: OptDemo = serde_json::from_value(serde_json::json!({"flag": null})).unwrap();
+        assert_eq!(d.flag, None);
+    }
+
+    #[test]
+    fn opt_bool_rejects_garbage_string() {
+        let r: Result<OptDemo, _> = serde_json::from_value(serde_json::json!({"flag": "banana"}));
+        assert!(r.is_err());
     }
 }

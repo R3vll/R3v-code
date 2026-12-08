@@ -233,11 +233,7 @@ impl Stream {
         use std::sync::atomic::{AtomicU64, Ordering};
         static PAIR_COUNTER: AtomicU64 = AtomicU64::new(0);
         let counter = PAIR_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let pipe_name = format!(
-            r"\\.\pipe\r3v_code-pair-{}-{}",
-            std::process::id(),
-            counter
-        );
+        let pipe_name = format!(r"\\.\pipe\r3v_code-pair-{}-{}", std::process::id(), counter);
         let server = create_owner_only_server(&pipe_name, true)?;
         let client = ClientOptions::new().open(&pipe_name)?;
 

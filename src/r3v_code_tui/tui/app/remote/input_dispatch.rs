@@ -90,9 +90,7 @@ pub(in crate::r3v_code_tui::tui::app) fn restore_prepared_remote_input(
     app.sync_model_picker_preview_from_input();
 }
 
-pub(in crate::r3v_code_tui::tui::app) fn history_matches_pending_startup_prompt(
-    app: &App,
-) -> bool {
+pub(in crate::r3v_code_tui::tui::app) fn history_matches_pending_startup_prompt(app: &App) -> bool {
     if !app.submit_input_on_startup || !app.pending_images.is_empty() || app.input.trim().is_empty()
     {
         return false;

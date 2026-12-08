@@ -957,7 +957,7 @@ ${detail.prompt}` : detail.prompt;
                     ? {
                         background: 'var(--ac-gold)',
                         color: 'var(--ac-gold-text)',
-                        boxShadow: '0 4px 16px rgba(245, 196, 81, 0.28)',
+                        boxShadow: '0 4px 16px rgba(76, 215, 246, 0.28)',
                       }
                     : {
                         background: 'var(--ac-bg-elevated)',

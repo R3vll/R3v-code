@@ -31,9 +31,9 @@ fn session_picker_resume_action_keeps_overlay_open() {
                 search_index: "keep-open keep open".to_string(),
                 server_name: None,
                 server_icon: None,
-                source: crate::r3v_code_tui::tui::session_picker::SessionSource::R3v_code,
+                source: crate::r3v_code_tui::tui::session_picker::SessionSource::R3vCode,
                 resume_target:
-                    crate::r3v_code_tui::tui::session_picker::ResumeTarget::R3v_codeSession {
+                    crate::r3v_code_tui::tui::session_picker::ResumeTarget::R3vCodeSession {
                         session_id: "session_keep_open".to_string(),
                     },
                 external_path: None,
@@ -83,9 +83,9 @@ fn session_picker_enter_queues_current_terminal_resume_and_closes_overlay() {
                 search_index: "here".to_string(),
                 server_name: None,
                 server_icon: None,
-                source: crate::r3v_code_tui::tui::session_picker::SessionSource::R3v_code,
+                source: crate::r3v_code_tui::tui::session_picker::SessionSource::R3vCode,
                 resume_target:
-                    crate::r3v_code_tui::tui::session_picker::ResumeTarget::R3v_codeSession {
+                    crate::r3v_code_tui::tui::session_picker::ResumeTarget::R3vCodeSession {
                         session_id: "session_here_123".to_string(),
                     },
                 external_path: None,
@@ -409,8 +409,8 @@ fn session_picker_preview_wheel_uses_shared_scroll_momentum() {
         search_index: "scroll".to_string(),
         server_name: None,
         server_icon: None,
-        source: SessionSource::R3v_code,
-        resume_target: crate::r3v_code_tui::tui::session_picker::ResumeTarget::R3v_codeSession {
+        source: SessionSource::R3vCode,
+        resume_target: crate::r3v_code_tui::tui::session_picker::ResumeTarget::R3vCodeSession {
             session_id: "session_scroll".to_string(),
         },
         external_path: None,

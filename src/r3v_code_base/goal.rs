@@ -529,9 +529,7 @@ fn goal_file_in_dir(dir: &Path, id: &str) -> PathBuf {
 }
 
 fn global_goals_dir() -> Result<PathBuf> {
-    Ok(crate::storage::r3v_code_dir()?
-        .join("goals")
-        .join("global"))
+    Ok(crate::storage::r3v_code_dir()?.join("goals").join("global"))
 }
 
 fn project_goals_dir(working_dir: Option<&Path>) -> Result<Option<PathBuf>> {

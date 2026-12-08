@@ -138,8 +138,7 @@ impl MainBrain {
         if dp_cfg.mode == crate::r3v_code_config_types::DecisionPlaneMode::Off {
             return None;
         }
-        let decision_cfg =
-            crate::r3v_code_decision_core::DecisionConfig::from_config_types(dp_cfg);
+        let decision_cfg = crate::r3v_code_decision_core::DecisionConfig::from_config_types(dp_cfg);
         let engine = Arc::new(crate::r3v_code_decision_core::DecisionEngine::heuristic(
             decision_cfg,
         ));

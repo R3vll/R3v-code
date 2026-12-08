@@ -64,6 +64,8 @@ pub mod terminal_setup;
 pub mod test_harness;
 pub mod theme_detect;
 pub(crate) mod transcript_search;
+mod turn_recovery;
+mod turn_resume;
 mod ui;
 mod ui_diff;
 pub mod ui_error_toast;
@@ -1304,8 +1306,10 @@ impl PickerKind {
                 // Include the pretty name so a query like "opus 4.8" matches
                 // the row even though the underlying id is `claude-opus-4-8`.
                 let pretty =
-                    crate::r3v_code_tui::tui::app::helpers::model_names::pretty_known_model_family(&entry.name)
-                        .unwrap_or_default();
+                    crate::r3v_code_tui::tui::app::helpers::model_names::pretty_known_model_family(
+                        &entry.name,
+                    )
+                    .unwrap_or_default();
                 format!(
                     "{} {} {} {} {}",
                     entry.name, pretty, provider, method, detail

@@ -31,7 +31,7 @@ pub(crate) enum ProviderAuthArg {
 #[command(version = crate::r3v_code_build_meta::version())]
 #[command(about = "R3v_code — coding workspace for the terminal and desktop")]
 #[command(
-    after_help = "Start a session with 'r3v_code', open the desktop with 'r3v_code gui', or run a single task with 'r3v_code run'.\n\nWebsite: https://alphacli.github.io/\nSource:  https://github.com/dragonked2/r3v_code"
+    after_help = "Start a session with 'r3v_code', open the desktop with 'r3v_code gui', or run a single task with 'r3v_code run'.\n\nSource:  https://github.com/R3vll/R3v-code"
 )]
 pub(crate) struct Args {
     /// Initial provider to use (r3v_code, claude, openai, openai-api, openrouter, azure, opencode, opencode-go, zai, 302ai, baseten, conifer, cortecs, comtegra, deepseek, fpt, firmware, huggingface, moonshotai, nebius, scaleway, stackit, groq, mistral, perplexity, togetherai, deepinfra, xai, grok-build, nvidia-nim, lmstudio, ollama, chutes, cerebras, alibaba-coding-plan, codecraft, unikey, openai-compatible, cursor, copilot, gemini, antigravity, google, or auto-detect). Interactive sessions can switch providers with /model.
@@ -311,6 +311,11 @@ pub(crate) enum Command {
         #[arg(long)]
         json: bool,
     },
+
+    /// Print the guided first-run quickstart (platform, connection check,
+    /// 60-second read-only example task, beginner commands) and mark it
+    /// completed so the first-launch TUI pointer does not repeat it.
+    Quickstart,
 
     /// Show build/version information in human or JSON form
     Version {
@@ -679,8 +684,6 @@ pub(crate) enum AccountCommand {
 pub(crate) enum SupportAction {
     /// Open the GitHub repository to star it manually
     Github,
-    /// Open the project's donation page
-    Donate,
 }
 
 #[derive(Subcommand, Debug)]

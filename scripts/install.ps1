@@ -102,8 +102,8 @@ try {
     [System.Net.CredentialCache]::DefaultNetworkCredentials
 } catch { }
 
-$script:R3v-codeMinRustMinor = 91
-$script:R3v-codeIsHosted     = [string]::IsNullOrEmpty($PSCommandPath)
+$script:R3v_codeMinRustMinor = 91
+$script:R3v_codeIsHosted     = [string]::IsNullOrEmpty($PSCommandPath)
 
 # =============================================================================
 # Output helpers
@@ -141,7 +141,7 @@ function Test-R3v-codeWindows {
 function Test-R3v-codeHost {
   [CmdletBinding()]
   param()
-  return $script:R3v-codeIsHosted
+  return $script:R3v_codeIsHosted
 }
 
 function Test-R3v-codeAdmin {
@@ -300,8 +300,8 @@ function Publish-R3v-codeEnvironmentChange {
   [CmdletBinding()]
   param()
   try {
-    if (-not ('R3v-codeInstaller.Native' -as [type])) {
-      Add-Type -Namespace 'R3v-codeInstaller' -Name 'Native' -MemberDefinition @'
+    if (-not ('R3v_codeInstaller.Native' -as [type])) {
+      Add-Type -Namespace 'R3v_codeInstaller' -Name 'Native' -MemberDefinition @'
 [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
 public static extern IntPtr SendMessageTimeout(
     IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam,
@@ -311,7 +311,7 @@ public static extern IntPtr SendMessageTimeout(
     $result = [UIntPtr]::Zero
     # HWND_BROADCAST, WM_SETTINGCHANGE, SMTO_ABORTIFHUNG (a hung Explorer must
     # not block the installer for the whole timeout).
-    [void][R3v-codeInstaller.Native]::SendMessageTimeout(
+    [void][R3v_codeInstaller.Native]::SendMessageTimeout(
       [IntPtr]0xffff, 0x001A, [UIntPtr]::Zero, 'Environment', 0x0002, 5000, [ref]$result)
   } catch {
     Write-R3v-codeWarn "Could not broadcast the environment change: $($_.Exception.Message)"
@@ -865,8 +865,8 @@ function Build-FromSource {
   $rv = (& rustc --version 2>$null)
   if ($rv -match 'rustc\s+(\d+)\.(\d+)') {
     $major = [int]$Matches[1]; $minor = [int]$Matches[2]
-    if ($major -lt 1 -or ($major -eq 1 -and $minor -lt $script:R3v-codeMinRustMinor)) {
-      Stop-R3v-codeInstall "rustc $($Matches[0]) is too old; need >= 1.$($script:R3v-codeMinRustMinor) (run 'rustup update')."
+    if ($major -lt 1 -or ($major -eq 1 -and $minor -lt $script:R3v_codeMinRustMinor)) {
+      Stop-R3v-codeInstall "rustc $($Matches[0]) is too old; need >= 1.$($script:R3v_codeMinRustMinor) (run 'rustup update')."
     }
   }
 
@@ -948,7 +948,7 @@ function Copy-R3v-codeFileReplacing {
 # The AppUserModelID has to agree between the shortcut and the running process.
 # Keep it in one place: the GUI host reads `R3V_CODE_APP_USER_MODEL_ID` if it
 # is ever changed here.
-$script:R3v-codeAppId = 'R3v-code.Terminal'
+$script:R3v_codeAppId = 'R3v-code.Terminal'
 
 # Folder that holds the per-user Start-menu programs tree.
 function Get-R3v-codeStartMenuPrograms {
@@ -1016,7 +1016,7 @@ function Set-R3v-codeAppUserModelId {
     }
     # The registered identity used for grouping.
     $appKey = "HKCU:\Software\Classes\Applications\$([System.IO.Path]::GetFileName($ExePath))"
-    New-ItemProperty -Path $appKey -Name 'AppUserModelID' -Value $script:R3v-codeAppId -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $appKey -Name 'AppUserModelID' -Value $script:R3v_codeAppId -PropertyType String -Force | Out-Null
   } catch { }
 }
 

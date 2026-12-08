@@ -17,6 +17,7 @@ mod menubar;
 mod provider_setup;
 mod report_info;
 mod restart;
+mod run_supervisor;
 
 pub(crate) use bugbounty::run as run_bugbounty_command;
 
@@ -2213,6 +2214,13 @@ struct RunCommandReport {
     model: String,
     text: String,
     usage: crate::agent::TokenUsage,
+    /// Where the durable run record lives, when supervision was able to
+    /// create one. A supervising caller (a CI wrapper, a harness, an
+    /// editor) otherwise has to derive the path from the session id and
+    /// the config directory; naming it here keeps that path an output of
+    /// the run instead of a private convention.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    run_record: Option<String>,
 }
 
 #[derive(Debug, Default)]
@@ -2528,8 +2536,7 @@ Re-run with `--force` if you really want to stop the server.";
         #[cfg(unix)]
         let mut escalated = false;
         loop {
-            let listener_gone =
-                !crate::r3v_code_app_core::server::has_live_listener(&socket).await;
+            let listener_gone = !crate::r3v_code_app_core::server::has_live_listener(&socket).await;
             let process_gone = signaled_pid
                 .map(|pid| !crate::platform::is_process_running(pid))
                 .unwrap_or(true);
@@ -2624,23 +2631,56 @@ pub async fn run_single_message_command(
     let mut agent = crate::agent::Agent::new(provider.clone(), registry);
     restore_agent_session_if_requested(&mut agent, resume_session)?;
 
-    if emit_json {
-        let text = run_single_message_command_capture_with_auto_poke(&mut agent, message).await?;
-        let report = RunCommandReport {
-            session_id: agent.session_id().to_string(),
-            provider: provider.name().to_string(),
-            model: provider.model(),
-            text,
-            usage: agent.last_usage().clone(),
-        };
-        println!("{}", serde_json::to_string_pretty(&report)?);
+    // Progress-based stall supervision + the durable run record: a run
+    // whose transport hangs silently is aborted with a diagnosis and a
+    // non-zero exit instead of hanging forever (see run_supervisor).
+    let mode = if emit_json {
+        "capture"
     } else if emit_ndjson {
-        run_single_message_command_ndjson(&mut agent, provider.clone(), message).await?;
+        "ndjson"
     } else {
-        run_single_message_command_plain_with_auto_poke(&mut agent, message).await?;
+        "plain"
+    };
+    let mut supervisor = run_supervisor::RunSupervisor::new(agent.session_id(), mode);
+    let outcome: Result<()> = async {
+        if emit_json {
+            let text = run_single_message_command_capture_with_auto_poke(
+                &mut agent,
+                &mut supervisor,
+                message,
+            )
+            .await?;
+            let report = RunCommandReport {
+                session_id: agent.session_id().to_string(),
+                provider: provider.name().to_string(),
+                model: provider.model(),
+                text,
+                usage: agent.last_usage().clone(),
+                run_record: supervisor
+                    .record_path()
+                    .map(|path| path.display().to_string()),
+            };
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        } else if emit_ndjson {
+            run_single_message_command_ndjson(
+                &mut agent,
+                &mut supervisor,
+                provider.clone(),
+                message,
+            )
+            .await?;
+        } else {
+            run_single_message_command_plain_with_auto_poke(&mut agent, &mut supervisor, message)
+                .await?;
+        }
+        Ok(())
     }
-
-    Ok(())
+    .await;
+    match &outcome {
+        Ok(()) => supervisor.finish("completed", None),
+        Err(err) => supervisor.finish("failed", Some(err.to_string())),
+    }
+    outcome
 }
 
 fn run_command_auto_poke_enabled() -> bool {
@@ -2960,6 +3000,7 @@ fn build_run_todo_validation_message(
 
 async fn run_single_message_command_plain_with_auto_poke(
     agent: &mut crate::agent::Agent,
+    supervisor: &mut run_supervisor::RunSupervisor,
     message: &str,
 ) -> Result<()> {
     let mut next_message = message.to_string();
@@ -2969,7 +3010,9 @@ async fn run_single_message_command_plain_with_auto_poke(
     let mut confidence_spike_challenged = false;
     let mut gate_digest_delivered = false;
     loop {
-        agent.run_once(&next_message).await?;
+        supervisor
+            .supervised_turn(agent.run_once(&next_message))
+            .await?;
         turns_completed += 1;
         if !run_command_auto_poke_enabled() {
             break;
@@ -3053,6 +3096,7 @@ async fn run_single_message_command_plain_with_auto_poke(
 
 async fn run_single_message_command_capture_with_auto_poke(
     agent: &mut crate::agent::Agent,
+    supervisor: &mut run_supervisor::RunSupervisor,
     message: &str,
 ) -> Result<String> {
     let mut next_message = message.to_string();
@@ -3063,7 +3107,11 @@ async fn run_single_message_command_capture_with_auto_poke(
     let mut confidence_spike_challenged = false;
     let mut gate_digest_delivered = false;
     loop {
-        outputs.push(agent.run_once_capture(&next_message).await?);
+        outputs.push(
+            supervisor
+                .supervised_turn(agent.run_once_capture(&next_message))
+                .await?,
+        );
         turns_completed += 1;
         if !run_command_auto_poke_enabled() {
             break;
@@ -3150,6 +3198,7 @@ fn restore_agent_session_if_requested(
 
 async fn run_single_message_command_ndjson(
     agent: &mut crate::agent::Agent,
+    supervisor: &mut run_supervisor::RunSupervisor,
     provider: std::sync::Arc<dyn crate::provider::Provider>,
     message: &str,
 ) -> Result<()> {
@@ -3186,6 +3235,12 @@ async fn run_single_message_command_ndjson(
                 event_tx.clone(),
             ));
             let mut run_result: Option<Result<()>> = None;
+            // Stall supervision rides the same select loop: on each tick
+            // the progress probe runs, and a stall resolves the turn as
+            // an error (dropping the turn future) instead of hanging.
+            let watch = supervisor.begin_watch();
+            let mut ticker = tokio::time::interval(watch.poll_interval());
+            let mut watch = Some(watch);
             loop {
                 tokio::select! {
                     result = &mut run_future, if run_result.is_none() => {
@@ -3195,6 +3250,20 @@ async fn run_single_message_command_ndjson(
                         match event {
                             Some(event) => emit_ndjson_event(&mut stdout, &mut state, event)?,
                             None => break,
+                        }
+                    }
+                    _ = ticker.tick(), if run_result.is_none() => {
+                        // `watch` is still `Some` here: the select arm's
+                        // guard requires `run_result.is_none()`, and the
+                        // only place that clears `watch` also sets
+                        // `run_result`. Take the report out first so the
+                        // borrow ends before `watch` is taken, and let a
+                        // future reordering degrade to a no-op instead of
+                        // a panic.
+                        if let Some(report) = watch.as_mut().and_then(|watch| watch.check())
+                            && let Some(watch) = watch.take()
+                        {
+                            run_result = Some(Err(watch.into_stall_error(report)));
                         }
                     }
                 }

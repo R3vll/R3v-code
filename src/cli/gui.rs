@@ -12,10 +12,10 @@ use std::time::{Duration, Instant};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{Notify, OnceCell, mpsc, oneshot, watch};
 
+use crate::protocol::{Request, ServerEvent};
 use crate::r3v_code_app_core::server::{connect_socket, socket_path};
 use crate::r3v_code_app_core::transport::{ReadHalf, WriteHalf};
 use crate::r3v_code_provider_core::{EventStream, Provider};
-use crate::protocol::{Request, ServerEvent};
 use crate::server::Client;
 
 #[path = "../r3v_code_app_core/server/debug_sessions_index.rs"]
@@ -226,6 +226,15 @@ struct BridgeRequest {
     /// Tool name for `run_tool` / `run_recon`.
     #[serde(default)]
     tool: Option<String>,
+    /// MCP server name for `connectors_probe` / `connectors_save`.
+    #[serde(default)]
+    server_name: Option<String>,
+    /// MCP server command for `connectors_probe` / `connectors_save`.
+    #[serde(default)]
+    server_command: Option<String>,
+    /// MCP server argv for `connectors_probe` / `connectors_save`.
+    #[serde(default)]
+    server_args: Vec<String>,
     /// Tool arguments for `run_tool` / `run_recon`.
     #[serde(default)]
     args: Option<Value>,
@@ -661,6 +670,13 @@ struct Bridge {
     runtime_available: bool,
     last_runtime_probe: Option<(Instant, u64)>,
     git_branch_cache: Option<(PathBuf, Instant, String)>,
+    /// Last GUI update check, with when it ran. The frontend re-checks on
+    /// startup and every 30 minutes; the backend serves the cached result
+    /// inside `APP_UPDATE_CHECK_INTERVAL` instead of fetching again.
+    app_update_cache: Option<(
+        Instant,
+        crate::r3v_code_app_core::gui_update::AppUpdateCheck,
+    )>,
     last_reconnect_attempt: Option<Instant>,
     workflow_requested: bool,
     gui_state: GuiPersistentState,
@@ -2419,7 +2435,10 @@ impl Bridge {
         // arrives as that label rather than as a routable model id. Translate it
         // back before the request leaves the bridge; otherwise the gateway is
         // asked for a model named after our own UI copy and the switch fails.
-        let model = crate::r3v_code_app_core::agent::free_pool_rotation::resolve_free_pool_model_selection(model)
+        let model =
+            crate::r3v_code_app_core::agent::free_pool_rotation::resolve_free_pool_model_selection(
+                model,
+            )
             .unwrap_or(model);
         let target = if self.is_owned_selected(selected) {
             Some(OWN_CHAT)
@@ -3566,6 +3585,82 @@ impl Bridge {
         })
         .await
         .unwrap_or_else(|err| json!({"ok": false, "action": "doctor", "error": format!("{err}")}))
+    }
+
+    /// GUI Update button visibility check.
+    ///
+    /// Cheap, background, and failure-silent by design: the check runs in
+    /// `spawn_blocking` (git + one HTTP call), a failed check returns
+    /// `checked: false` with the reason only in the log, and the frontend
+    /// hides the button. Results are cached for
+    /// `APP_UPDATE_CHECK_INTERVAL` (30 min) so the frontend's startup +
+    /// periodic polling never hammers `git fetch` or the GitHub API.
+    async fn app_update_check(&mut self) -> Value {
+        if let Some((at, cached)) = &self.app_update_cache
+            && at.elapsed() < crate::r3v_code_app_core::gui_update::APP_UPDATE_CHECK_INTERVAL
+        {
+            let mut value = serde_json::to_value(cached)
+                .unwrap_or_else(|_| json!({"available": false, "checked": false}));
+            value["ok"] = json!(true);
+            value["action"] = json!("app_update_check");
+            return value;
+        }
+        let check = tokio::task::spawn_blocking(
+            crate::r3v_code_app_core::gui_update::check_app_update_blocking,
+        )
+        .await
+        .unwrap_or_else(|error| {
+            crate::logging::warn(&format!("app update check task failed: {error}"));
+            crate::r3v_code_app_core::gui_update::AppUpdateCheck {
+                checked: false,
+                error: Some(format!("{error}")),
+                ..Default::default()
+            }
+        });
+        if !check.checked {
+            if let Some(error) = &check.error {
+                // Log only: a failed check must never pop an error at the
+                // user. The button simply stays hidden.
+                crate::logging::warn(&format!("app update check failed: {error}"));
+            }
+        }
+        self.app_update_cache = Some((Instant::now(), check.clone()));
+        let mut value = serde_json::to_value(&check)
+            .unwrap_or_else(|_| json!({"available": false, "checked": false}));
+        value["ok"] = json!(true);
+        value["action"] = json!("app_update_check");
+        value
+    }
+
+    /// GUI Update button press: safe `git pull --ff-only` of the R3v-code
+    /// checkout. Stops (with the reason) on a dirty tree or divergence;
+    /// never resets. The result carries `needs_restart` when HEAD moved —
+    /// the GUI has no restart mechanism, so the frontend only tells the
+    /// user to restart.
+    async fn app_update_apply(&mut self) -> Value {
+        let applied = tokio::task::spawn_blocking(
+            crate::r3v_code_app_core::gui_update::apply_app_update_blocking,
+        )
+        .await
+        .unwrap_or_else(
+            |error| crate::r3v_code_app_core::gui_update::AppUpdateApply {
+                ok: false,
+                updated: false,
+                from_sha: None,
+                to_sha: None,
+                label: format!("Update failed: {error}"),
+                needs_restart: false,
+                error: Some(format!("{error}")),
+            },
+        );
+        // A pull may have changed what is available; drop the cache so the
+        // next check re-runs instead of serving the pre-pull result.
+        self.app_update_cache = None;
+        let mut value = serde_json::to_value(&applied)
+            .unwrap_or_else(|_| json!({"ok": false, "updated": false}));
+        value["ok"] = json!(applied.ok);
+        value["action"] = json!("app_update_apply");
+        value
     }
 
     async fn usage(&self) -> Value {
@@ -6698,6 +6793,8 @@ impl Bridge {
             "slash_commands" => self.slash_commands_list(),
             "slash_command" => self.execute_slash_command(&request).await,
             "doctor" => self.doctor().await,
+            "app_update_check" => self.app_update_check().await,
+            "app_update_apply" => self.app_update_apply().await,
             "usage" => self.usage().await,
             "memory" => self.memory(&request).await,
             "config_get" => self.config_get().await,
@@ -6706,8 +6803,200 @@ impl Bridge {
             "run_tool" => self.run_tool(&request, false).await,
             "run_recon" => self.run_tool(&request, true).await,
             "schedule" => self.schedule_action(&request).await,
+            "connectors_list" => self.connectors_list().await,
+            "connectors_probe" => self.connectors_probe(&request).await,
+            "connectors_save" => self.connectors_save(&request).await,
             _ => json!({"ok": false, "error": "Unknown or unsupported bridge action"}),
         }
+    }
+
+    /// User MCP config path: `~/.r3v_code/mcp.json` (or `$R3V_CODE_HOME`
+    /// when set). Note the underscore: the base config dir is
+    /// `~/.r3v_code`, not `~/.r3v-code`.
+    fn mcp_user_config_path() -> anyhow::Result<std::path::PathBuf> {
+        Ok(crate::storage::r3v_code_dir()?.join("mcp.json"))
+    }
+
+    /// List user MCP servers with their last probe status from the
+    /// status store (`mcp-status.json` beside `mcp.json`). Project
+    /// `.mcp.json` files are never listed here: they are discovered
+    /// separately and never auto-spawned (see the MCP security fix,
+    /// GHSA-w6gj-x54x-7vhg).
+    async fn connectors_list(&self) -> Value {
+        let Ok(config_path) = Self::mcp_user_config_path() else {
+            return json!({"ok": false, "action": "connectors_list", "error": "Could not resolve the MCP config directory"});
+        };
+        let config = crate::mcp::McpConfig::load_from_file(&config_path).unwrap_or_default();
+        let store_path = crate::mcp::status_store::McpStatusStore::default_path(
+            config_path.parent().unwrap_or(std::path::Path::new(".")),
+        );
+        let store = crate::mcp::status_store::McpStatusStore::load(&store_path).unwrap_or_default();
+        let mut servers: Vec<Value> = config
+            .servers
+            .iter()
+            .map(|(name, server)| {
+                let record = store.servers.get(name);
+                json!({
+                    "name": name,
+                    "command": server.command,
+                    "args": server.args,
+                    "status": record.map(|record| serde_json::to_value(record.status).unwrap_or(Value::String("unknown".to_string()))).unwrap_or(Value::String("unknown".to_string())),
+                    "last_probe_ms": record.and_then(|record| record.last_probe_ms),
+                    "last_error": record.and_then(|record| record.last_error.clone()),
+                })
+            })
+            .collect();
+        servers.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+        json!({"ok": true, "action": "connectors_list", "servers": servers})
+    }
+
+    /// Probe one MCP server (single `initialize` handshake, 10 s bound)
+    /// and record the outcome in the status store. The child is always
+    /// killed; a probe never leaves a server process behind and never
+    /// writes the MCP config.
+    async fn connectors_probe(&self, request: &BridgeRequest) -> Value {
+        let Some(name) = request
+            .server_name
+            .clone()
+            .filter(|name| !name.trim().is_empty())
+        else {
+            return json!({"ok": false, "action": "connectors_probe", "error": "server_name is required"});
+        };
+        let Some(command) = request
+            .server_command
+            .clone()
+            .filter(|command| !command.trim().is_empty())
+        else {
+            return json!({"ok": false, "action": "connectors_probe", "error": "server_command is required"});
+        };
+        let outcome = crate::mcp::status_store::probe_mcp_server(
+            &command,
+            &request.server_args,
+            Duration::from_secs(10),
+        )
+        .await;
+        Self::record_probe_outcome(&name, &command, &request.server_args, &outcome);
+        match outcome {
+            crate::mcp::status_store::ProbeOutcome::Ok { latency_ms } => {
+                json!({"ok": true, "action": "connectors_probe", "name": name, "status": "ok", "latency_ms": latency_ms})
+            }
+            crate::mcp::status_store::ProbeOutcome::Failed { reason } => {
+                json!({"ok": false, "action": "connectors_probe", "name": name, "status": "failed", "error": reason})
+            }
+        }
+    }
+
+    /// Save an MCP server into the user config — but only after a probe
+    /// succeeds. The probe runs first inside this handler, so a failed
+    /// probe never writes the config. Unknown keys elsewhere in
+    /// `mcp.json` are preserved: the file is edited as JSON, not
+    /// re-rendered through the config struct.
+    async fn connectors_save(&self, request: &BridgeRequest) -> Value {
+        let Some(name) = request
+            .server_name
+            .clone()
+            .filter(|name| !name.trim().is_empty())
+        else {
+            return json!({"ok": false, "action": "connectors_save", "error": "server_name is required"});
+        };
+        let Some(command) = request
+            .server_command
+            .clone()
+            .filter(|command| !command.trim().is_empty())
+        else {
+            return json!({"ok": false, "action": "connectors_save", "error": "server_command is required"});
+        };
+        let outcome = crate::mcp::status_store::probe_mcp_server(
+            &command,
+            &request.server_args,
+            Duration::from_secs(10),
+        )
+        .await;
+        let crate::mcp::status_store::ProbeOutcome::Ok { latency_ms } = outcome else {
+            let reason = match outcome {
+                crate::mcp::status_store::ProbeOutcome::Failed { reason } => reason,
+                crate::mcp::status_store::ProbeOutcome::Ok { .. } => unreachable!(),
+            };
+            Self::record_probe_outcome(
+                &name,
+                &command,
+                &request.server_args,
+                &crate::mcp::status_store::ProbeOutcome::Failed {
+                    reason: reason.clone(),
+                },
+            );
+            return json!({"ok": false, "action": "connectors_save", "name": name, "status": "failed", "error": format!("Probe failed; config not written: {reason}")});
+        };
+        Self::record_probe_outcome(
+            &name,
+            &command,
+            &request.server_args,
+            &crate::mcp::status_store::ProbeOutcome::Ok { latency_ms },
+        );
+        let Ok(config_path) = Self::mcp_user_config_path() else {
+            return json!({"ok": false, "action": "connectors_save", "error": "Could not resolve the MCP config directory"});
+        };
+        let mut doc: Value = std::fs::read_to_string(&config_path)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_else(|| json!({}));
+        if !doc.is_object() {
+            doc = json!({});
+        }
+        let key = if doc.get("mcpServers").is_some() {
+            "mcpServers"
+        } else if doc.get("servers").is_some() {
+            "servers"
+        } else {
+            "mcpServers"
+        };
+        doc[key][&name] = json!({"command": command, "args": request.server_args});
+        let text = match serde_json::to_string_pretty(&doc) {
+            Ok(text) => text,
+            Err(error) => {
+                return json!({"ok": false, "action": "connectors_save", "error": format!("Could not serialize MCP config: {error}")});
+            }
+        };
+        if let Some(parent) = config_path.parent() {
+            if let Err(error) = std::fs::create_dir_all(parent) {
+                return json!({"ok": false, "action": "connectors_save", "error": format!("Could not create MCP config directory: {error}")});
+            }
+        }
+        if let Err(error) = std::fs::write(&config_path, format!("{text}\n")) {
+            return json!({"ok": false, "action": "connectors_save", "error": format!("Could not write MCP config: {error}")});
+        }
+        json!({"ok": true, "action": "connectors_save", "name": name, "status": "ok", "latency_ms": latency_ms})
+    }
+
+    /// Record a probe outcome in the status store (best effort: a store
+    /// write failure never fails the probe itself).
+    fn record_probe_outcome(
+        name: &str,
+        command: &str,
+        args: &[String],
+        outcome: &crate::mcp::status_store::ProbeOutcome,
+    ) {
+        use crate::mcp::status_store::{McpServerRecord, McpServerStatus, McpStatusStore};
+        let Ok(dir) = crate::storage::r3v_code_dir() else {
+            return;
+        };
+        let path = McpStatusStore::default_path(&dir);
+        let mut store = McpStatusStore::load(&path).unwrap_or_default();
+        let mut record = McpServerRecord::new(name.to_string(), command.to_string(), args.to_vec());
+        match outcome {
+            crate::mcp::status_store::ProbeOutcome::Ok { latency_ms } => {
+                record.status = McpServerStatus::Ok;
+                record.last_probe_ms = Some(*latency_ms);
+                record.last_error = None;
+            }
+            crate::mcp::status_store::ProbeOutcome::Failed { reason } => {
+                record.status = McpServerStatus::Failed;
+                record.last_probe_ms = None;
+                record.last_error = Some(reason.clone());
+            }
+        }
+        store.upsert(record);
+        let _ = store.save(&path);
     }
 }
 
@@ -6952,7 +7241,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn desktop_host_filename_matches_build_and_installer() {
-        const DESKTOP_HOST_FILENAME: &str = "R3v_code.Desktop.exe";
+        const DESKTOP_HOST_FILENAME: &str = "R3v-code.Desktop.exe";
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let build_rs = std::fs::read_to_string(root.join("build.rs"))
             .expect("build.rs is part of the source tree");
@@ -6983,7 +7272,7 @@ mod tests {
 
     /// The GUI host is its own PE, so it needs its own structural checks.
     ///
-    /// The 1.1.21 host (`R3v_code.Desktop.exe`, sha256 `f61b747a…`) was
+    /// The 1.1.21 host (`R3v-code.Desktop.exe`, sha256 `f61b747a…`) was
     /// reported malicious by 11 engines and tagged `overlay`: `build.rs`
     /// appended a compiled VERSIONINFO `.res` after the last section, which left
     /// a PE overlay *and* made Windows read ProductName/CompanyName/
@@ -6994,7 +7283,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn release_guards_cover_the_gui_host_too() {
-        const DESKTOP_HOST_FILENAME: &str = "R3v_code.Desktop.exe";
+        const DESKTOP_HOST_FILENAME: &str = "R3v-code.Desktop.exe";
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         assert!(
             root.join("scripts").join("verify-pe-metadata.py").is_file(),
@@ -7010,7 +7299,7 @@ mod tests {
                 .unwrap_or_else(|_| panic!("{} is part of the source tree", entry.display()));
 
             // `release.yml` names the host file literally; `release-build.sh`
-            // assigns it to a shell variable (HOST=.../R3v_code.Desktop.exe)
+            // assigns it to a shell variable (HOST=.../R3v-code.Desktop.exe)
             // and passes "$HOST". Both are valid as long as the variable really
             // resolves to the host, so collect the variable names whose
             // assignment mentions the filename and accept either form.

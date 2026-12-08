@@ -1,7 +1,6 @@
 mod accessors;
 mod account_failover;
 pub mod activation;
-pub mod r3v_code;
 pub mod anthropic;
 pub mod antigravity;
 pub mod bedrock;
@@ -22,6 +21,7 @@ pub mod openai;
 pub mod openai_request;
 pub mod openrouter;
 pub mod pricing;
+pub mod r3v_code;
 mod registry;
 mod route_builders;
 mod routing;
@@ -30,8 +30,6 @@ mod startup;
 mod state;
 mod stream_timeout;
 
-#[cfg(test)]
-use crate::r3v_code_provider_core::FailoverDecision;
 use crate::auth;
 use crate::message::{Message, ToolDefinition};
 use account_failover::{
@@ -48,19 +46,20 @@ use std::sync::{Arc, LazyLock, Mutex, RwLock};
 pub use crate::r3v_code_provider_core::attempt_tracker;
 pub use crate::r3v_code_provider_core::cli_provider_arg_for_session_key;
 pub use crate::r3v_code_provider_core::{
-    ALL_CLAUDE_MODELS, ALL_OPENAI_MODELS, R3V_CODE_USER_AGENT, CHATGPT_WEB_MODEL,
-    CHEAPNESS_REFERENCE_INPUT_TOKENS, CHEAPNESS_REFERENCE_OUTPUT_TOKENS, CredentialMode,
-    DEFAULT_CONTEXT_LIMIT, EventStream, ModelCapabilities, ModelCatalogRefreshSummary, ModelRoute,
-    ModelRouteApiMethod, NativeCompactionResult, NativeToolResult, NativeToolResultSender,
-    PremiumMode, Provider, RouteBillingKind, RouteCheapnessEstimate, RouteCostConfidence,
+    ALL_CLAUDE_MODELS, ALL_OPENAI_MODELS, CHATGPT_WEB_MODEL, CHEAPNESS_REFERENCE_INPUT_TOKENS,
+    CHEAPNESS_REFERENCE_OUTPUT_TOKENS, CredentialMode, DEFAULT_CONTEXT_LIMIT, EventStream,
+    ModelCapabilities, ModelCatalogRefreshSummary, ModelRoute, ModelRouteApiMethod,
+    NativeCompactionResult, NativeToolResult, NativeToolResultSender, PremiumMode, Provider,
+    R3V_CODE_USER_AGENT, RouteBillingKind, RouteCheapnessEstimate, RouteCostConfidence,
     RouteCostSource, RouteSelection, RuntimeKey, dedupe_model_routes,
     explicit_model_provider_prefix, fresh_transport_client, model_name_for_provider,
     normalize_copilot_model_name, provider_from_model_key, shared_http_client,
     summarize_model_catalog_refresh,
 };
 pub use crate::r3v_code_provider_core::{
-    FallbackPickOptions, error_looks_like_credential_failure, model_route_provider_labels_match,
-    normalize_model_route_provider_label, pick_next_fallback_route,
+    FailoverDecision, FallbackPickOptions, classify_failover_error_message,
+    error_looks_like_credential_failure, model_route_provider_labels_match,
+    normalize_model_route_provider_label, pick_auto_route, pick_next_fallback_route,
     pick_next_fallback_route_with_options,
 };
 pub use crate::r3v_code_provider_core::{ProviderFailoverPrompt, parse_failover_prompt_message};
@@ -1696,13 +1695,10 @@ impl Provider for MultiProvider {
                     crate::r3v_code_provider_core::DEFAULT_CLAUDE_MODEL.to_string()
                 }
             }
-            ActiveProvider::OpenAI => {
-                self.openai_provider()
-                    .map(|o| o.model())
-                    .unwrap_or_else(|| {
-                        crate::r3v_code_provider_core::DEFAULT_OPENAI_MODEL.to_string()
-                    })
-            }
+            ActiveProvider::OpenAI => self
+                .openai_provider()
+                .map(|o| o.model())
+                .unwrap_or_else(|| crate::r3v_code_provider_core::DEFAULT_OPENAI_MODEL.to_string()),
             ActiveProvider::Copilot => self
                 .copilot_provider()
                 .map(|o| o.model())

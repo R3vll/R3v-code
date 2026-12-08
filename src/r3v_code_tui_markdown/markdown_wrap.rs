@@ -105,7 +105,9 @@ pub fn wrap_line(
 
     let has_rtl = crate::r3v_code_render_core::line_contains_rtl(&line);
     let base_level = if has_rtl {
-        Some(crate::r3v_code_render_core::detect_line_dominant_direction(&line))
+        Some(crate::r3v_code_render_core::detect_line_dominant_direction(
+            &line,
+        ))
     } else {
         None
     };

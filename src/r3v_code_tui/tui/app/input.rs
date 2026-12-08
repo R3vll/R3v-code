@@ -2857,9 +2857,9 @@ pub(super) fn handle_visible_copy_shortcut(
 }
 
 fn visible_copy_shortcut_key(code: KeyCode, modifiers: KeyModifiers) -> Option<char> {
-    if let Some(key) = crate::r3v_code_tui::tui::keybind::shortcut_char_for_macos_option_shift_key(
-        code, modifiers,
-    ) {
+    if let Some(key) =
+        crate::r3v_code_tui::tui::keybind::shortcut_char_for_macos_option_shift_key(code, modifiers)
+    {
         return Some(key);
     }
 
@@ -3502,6 +3502,13 @@ impl App {
             if !is_scroll_only_key(self, code, modifiers) {
                 self.cancel_pending_provider_failover("Provider auto-switch canceled");
             }
+        }
+
+        // Resume an armed failed turn first: Ctrl+Y resumes the interrupted
+        // turn in place. Only if nothing is armed does the key fall through
+        // to the fallback-switch offer below.
+        if self.fallback_switch_key_matches(code, modifiers) && self.resume_failed_turn() {
+            return Ok(());
         }
 
         // Accept an armed post-error fallback offer: switch to the next best
@@ -4565,6 +4572,7 @@ impl App {
             {
                 Ok(()) => {
                     self.last_stream_error = None;
+                    self.failed_turn_resume = None;
                     self.last_submitted_input = None;
                     self.last_submitted_pastes.clear();
                 }

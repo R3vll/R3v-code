@@ -1075,9 +1075,8 @@ pub(super) fn draw_pinned_content_cached(
 
                     let short_label = compact_image_label(label);
                     let source_badge = image_source_badge(source);
-                    let dimensions = crate::r3v_code_tui::tui::image_metadata::format_dimensions(
-                        *img_w, *img_h,
-                    );
+                    let dimensions =
+                        crate::r3v_code_tui::tui::image_metadata::format_dimensions(*img_w, *img_h);
                     let mut metadata_parts = vec![
                         crate::r3v_code_tui::tui::image_metadata::compact_image_format(media_type),
                     ];

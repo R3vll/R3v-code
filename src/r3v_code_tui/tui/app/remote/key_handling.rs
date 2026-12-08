@@ -375,6 +375,14 @@ async fn handle_remote_key_internal(
         return Ok(());
     }
 
+    // Resume an armed failed turn first: Ctrl+Y resumes the interrupted
+    // turn in place. Only if nothing is armed does the key fall through
+    // to the fallback-switch offer below. (Remote sessions are never
+    // armed, so this is a no-op there.)
+    if app.fallback_switch_key_matches(code, modifiers) && app.resume_failed_turn() {
+        return Ok(());
+    }
+
     // Accept an armed post-error fallback offer: stage the route switch and
     // resend so the remote dispatcher applies it (SetRoute + payload resend).
     // Checked before the merge offer to match the local key-handling order

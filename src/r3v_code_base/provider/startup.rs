@@ -104,10 +104,7 @@ impl MultiProvider {
                             "R3V_CODE_PROVIDER_PROFILE_NAME",
                             &profile_name,
                         );
-                        crate::r3v_code_core::env::set_var(
-                            "R3V_CODE_PROVIDER_PROFILE_ACTIVE",
-                            "1",
-                        );
+                        crate::r3v_code_core::env::set_var("R3V_CODE_PROVIDER_PROFILE_ACTIVE", "1");
                         default_named_provider_profile = Some(profile_name);
                     }
                     Err(err) => crate::logging::warn(&format!(

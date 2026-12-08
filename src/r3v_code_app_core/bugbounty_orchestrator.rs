@@ -906,6 +906,28 @@ impl BugBountyOrchestrator {
         self.gap_audit.read().await.limitations_paragraph()
     }
 
+    pub async fn coverage_checklist_section(&self) -> String {
+        use crate::r3v_code_security_core::coverage_checklist::CoverageChecklist;
+        let mut checklist = CoverageChecklist::all();
+        {
+            let coverage = self.execution_coverage.read().await;
+            for attempt in coverage.iter() {
+                if let Some(class) = vuln_class_for_task(&attempt.task_id) {
+                    checklist.mark_tried(&class);
+                }
+            }
+        }
+        {
+            let findings = self.verified_findings.read().await;
+            for finding in findings.values() {
+                if let Some(class) = vuln_class_for_task(&finding.id) {
+                    checklist.mark_confirmed(&class);
+                }
+            }
+        }
+        checklist.render_markdown()
+    }
+
     /// Cross-check the coverage matrix against the control ledger.
     ///
     /// Non-empty means the two records disagree — a broken measurement was

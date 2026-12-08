@@ -920,6 +920,9 @@ impl App {
     pub(super) fn handle_turn_error(&mut self, error: impl Into<String>) {
         let error = error.into();
         self.last_stream_error = Some(error.clone());
+        // Arm the one-key resume (Ctrl+Y) for this failed local turn.
+        // Remote sessions resend through the server and are never armed.
+        self.arm_failed_turn_resume();
         self.restore_failed_input_to_box();
 
         if let Some(prompt) = crate::provider::parse_failover_prompt_message(&error) {
@@ -982,6 +985,74 @@ impl App {
         }
     }
 
+    /// Arm a one-key resume after a terminal local-turn failure, from the
+    /// call site that sets `last_stream_error`.
+    pub(super) fn arm_failed_turn_resume(&mut self) {
+        self.failed_turn_resume = crate::r3v_code_tui::tui::turn_resume::arm_failed_turn_resume(
+            self.is_remote,
+            self.session.id.clone(),
+        );
+        if self.failed_turn_resume.is_some() {
+            self.set_status_notice("Previous turn interrupted — Ctrl+Y to resume");
+        }
+    }
+
+    /// Attempt the armed one-key resume (Ctrl+Y). Returns `true` when a
+    /// failed turn is resuming; the caller falls through to the existing
+    /// fallback-offer handling otherwise. The arm is consumed either way,
+    /// except while a turn is already running, where it stays armed.
+    pub(super) fn resume_failed_turn(&mut self) -> bool {
+        use crate::r3v_code_tui::tui::turn_resume::ResumeDecision;
+        let arm = self.failed_turn_resume.take();
+        let decision = crate::r3v_code_tui::tui::turn_resume::decide_resume(
+            arm.as_ref(),
+            &self.session.id,
+            self.is_processing,
+        );
+        match decision {
+            ResumeDecision::Resume => {
+                self.append_interrupted_continuation_reminder();
+                self.last_stream_error = None;
+                self.set_status_notice(
+                    crate::r3v_code_tui::tui::turn_resume::resume_status_notice(),
+                );
+                self.pending_turn = true;
+                true
+            }
+            ResumeDecision::TurnRunning => {
+                self.failed_turn_resume = arm;
+                false
+            }
+            ResumeDecision::NoArm | ResumeDecision::WrongSession => false,
+        }
+    }
+
+    /// Append the interrupted-continuation reminder as a user-role message,
+    /// but only when the transcript ends with an assistant message, so the
+    /// manual Ctrl+Y resume marks the continuation exactly like the
+    /// automatic partial resume does. Flags the session save; never calls
+    /// `session.save()` directly.
+    fn append_interrupted_continuation_reminder(&mut self) {
+        use crate::r3v_code_tui::message::{ContentBlock, Role};
+        let ends_with_assistant = self
+            .session
+            .messages
+            .last()
+            .is_some_and(|message| message.role == Role::Assistant);
+        if !ends_with_assistant {
+            return;
+        }
+        self.session.add_message(
+            Role::User,
+            vec![ContentBlock::Text {
+                text: crate::r3v_code_tui::tui::turn_recovery::INTERRUPTED_CONTINUATION_REMINDER
+                    .to_string(),
+                cache_control: None,
+            }],
+        );
+        self.session_save_pending = true;
+    }
+
     pub(super) async fn recover_or_report_local_turn_error(
         &mut self,
         error: String,
@@ -989,6 +1060,7 @@ impl App {
         event_stream: &mut EventStream,
     ) {
         self.last_stream_error = None;
+        self.failed_turn_resume = None;
         let recovered = if is_request_payload_too_large_error(&error) {
             self.try_recover_payload_too_large_and_retry(terminal, event_stream)
                 .await
@@ -1086,6 +1158,7 @@ impl App {
         match retry_result {
             Ok(()) => {
                 self.last_stream_error = None;
+                self.failed_turn_resume = None;
                 true
             }
             Err(e) => {
@@ -1511,6 +1584,7 @@ impl App {
 
         self.context_warning_shown = false;
         self.last_stream_error = None;
+        self.failed_turn_resume = None;
         self.set_status_notice("Fix applied");
 
         let mut content = String::from("Fix Results:\n");

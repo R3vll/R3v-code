@@ -500,8 +500,8 @@ impl SessionPicker {
         let server_color = role_color(Role::Accent);
         let dim = role_color(Role::MutedText);
         let spinner_frame = Self::running_spinner_frame();
-        let spinner = crate::r3v_code_tui_render::swarm_gallery::STRIP_SPINNER_FRAMES[spinner_frame
-            % crate::r3v_code_tui_render::swarm_gallery::STRIP_SPINNER_FRAMES.len()];
+        let spinner = crate::r3v_code_tui_render::swarm_gallery::STRIP_SPINNER_FRAMES
+            [spinner_frame % crate::r3v_code_tui_render::swarm_gallery::STRIP_SPINNER_FRAMES.len()];
 
         let items: Vec<ListItem> = if let Some(message) = self.loading_message.as_deref() {
             vec![

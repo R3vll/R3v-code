@@ -1,6 +1,6 @@
 use super::*;
-pub(super) use crate::r3v_code_provider_core::{ActiveProvider, ProviderAvailability};
 use crate::provider_catalog::{LoginProviderDescriptor, LoginProviderTarget};
+pub(super) use crate::r3v_code_provider_core::{ActiveProvider, ProviderAvailability};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ConfigProviderSelection {
@@ -106,7 +106,7 @@ impl MultiProvider {
             LoginProviderTarget::Antigravity => Some("antigravity"),
             LoginProviderTarget::Muse => Some("muse"),
             LoginProviderTarget::AutoImport
-            | LoginProviderTarget::R3v_code
+            | LoginProviderTarget::R3vCode
             | LoginProviderTarget::Azure
             | LoginProviderTarget::Google => None,
         }
@@ -178,7 +178,7 @@ impl MultiProvider {
         };
 
         let provider_key = match &api_method_kind {
-            ModelRouteApiMethod::R3v_codeSubscription => Some("r3v_code".to_string()),
+            ModelRouteApiMethod::R3vCodeSubscription => Some("r3v_code".to_string()),
             ModelRouteApiMethod::AnthropicApiKey
                 if provider_display == "Anthropic"
                     && crate::provider::provider_for_model(bare_name) == Some("claude") =>
@@ -411,9 +411,7 @@ impl MultiProvider {
         // spells the OAuth routes out (`claude-oauth` / `openai-oauth`) rather
         // than reusing the bare provider name.
         if let Some(route) =
-            crate::r3v_code_provider_core::AuthRoute::parse_explicit_credential_prefix(
-                provider_key,
-            )
+            crate::r3v_code_provider_core::AuthRoute::parse_explicit_credential_prefix(provider_key)
         {
             return format!("{}:{model}", route.model_prefix());
         }
@@ -460,7 +458,7 @@ impl MultiProvider {
             .filter(|api_method| !api_method.is_empty())
         {
             match ModelRouteApiMethod::parse(api_method) {
-                ModelRouteApiMethod::R3v_codeSubscription => return model.to_string(),
+                ModelRouteApiMethod::R3vCodeSubscription => return model.to_string(),
                 ModelRouteApiMethod::ClaudeOAuth => return format!("claude-oauth:{model}"),
                 ModelRouteApiMethod::AnthropicApiKey => return format!("claude-api:{model}"),
                 ModelRouteApiMethod::OpenAIOAuth => return format!("openai-oauth:{model}"),

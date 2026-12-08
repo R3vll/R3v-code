@@ -66,10 +66,7 @@ pub async fn run_tui_client(
         crate::r3v_code_base::process_title::set_client_generic_title(
             super::selfdev::client_selfdev_requested(),
         );
-        let _ = crossterm::execute!(
-            std::io::stdout(),
-            crossterm::terminal::SetTitle("r3v_code")
-        );
+        let _ = crossterm::execute!(std::io::stdout(), crossterm::terminal::SetTitle("r3v_code"));
     }
     startup_profile::mark("terminal_title");
 
@@ -386,7 +383,7 @@ pub fn list_sessions() -> Result<()> {
         target: &crate::r3v_code_tui_session_picker::ResumeTarget,
     ) -> (std::path::PathBuf, Vec<String>) {
         match target {
-            crate::r3v_code_tui_session_picker::ResumeTarget::R3v_codeSession { session_id } => (
+            crate::r3v_code_tui_session_picker::ResumeTarget::R3vCodeSession { session_id } => (
                 exe.to_path_buf(),
                 vec!["--resume".to_string(), session_id.clone()],
             ),
@@ -452,7 +449,7 @@ pub fn list_sessions() -> Result<()> {
     ) -> Result<bool> {
         let (program, args) = build_resume_target_command(exe, target);
         let title = match target {
-            crate::r3v_code_tui_session_picker::ResumeTarget::R3v_codeSession { session_id } => {
+            crate::r3v_code_tui_session_picker::ResumeTarget::R3vCodeSession { session_id } => {
                 resumed_window_title(session_id)
             }
             crate::r3v_code_tui_session_picker::ResumeTarget::ClaudeCodeSession {
@@ -495,7 +492,7 @@ pub fn list_sessions() -> Result<()> {
     match tui::session_picker::pick_session()? {
         Some(tui::session_picker::PickerResult::TakeOverClaude(target)) => {
             let resolved_target = crate::import::take_over_live_claude_session(&target)?;
-            let crate::r3v_code_tui_session_picker::ResumeTarget::R3v_codeSession { session_id } =
+            let crate::r3v_code_tui_session_picker::ResumeTarget::R3vCodeSession { session_id } =
                 &resolved_target
             else {
                 anyhow::bail!("Claude takeover did not produce an R3v_code session");
@@ -530,7 +527,7 @@ pub fn list_sessions() -> Result<()> {
                 let target = &targets[0];
                 let resolved_target = crate::import::resolve_resume_target_to_r3v_code(target)?;
                 let mut session_cwd = cwd.clone();
-                if let crate::r3v_code_tui_session_picker::ResumeTarget::R3v_codeSession {
+                if let crate::r3v_code_tui_session_picker::ResumeTarget::R3vCodeSession {
                     session_id,
                 } = &resolved_target
                     && let Ok(sess) = session::Session::load(session_id)
@@ -561,7 +558,7 @@ pub fn list_sessions() -> Result<()> {
                             }
                         };
                     let mut session_cwd = cwd.clone();
-                    if let crate::r3v_code_tui_session_picker::ResumeTarget::R3v_codeSession {
+                    if let crate::r3v_code_tui_session_picker::ResumeTarget::R3vCodeSession {
                         session_id,
                     } = &resolved_target
                         && let Ok(sess) = session::Session::load(session_id)
@@ -617,7 +614,7 @@ pub fn list_sessions() -> Result<()> {
                         }
                     };
                 let mut session_cwd = cwd.clone();
-                if let crate::r3v_code_tui_session_picker::ResumeTarget::R3v_codeSession {
+                if let crate::r3v_code_tui_session_picker::ResumeTarget::R3vCodeSession {
                     session_id,
                 } = &resolved_target
                     && let Ok(sess) = session::Session::load(session_id)

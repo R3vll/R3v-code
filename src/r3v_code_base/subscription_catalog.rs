@@ -15,7 +15,7 @@ pub const R3V_CODE_PROVIDER_DISPLAY_NAME: &str = "R3v_code Subscription";
 pub const R3V_CODE_ROUTE_API_METHOD: &str = "r3v_code-subscription";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum R3v_codeTier {
+pub enum R3vCodeTier {
     Plus,
     Pro,
     Max,
@@ -23,13 +23,13 @@ pub enum R3v_codeTier {
     Flagship,
 }
 
-impl R3v_codeTier {
-    pub const ALL: &'static [R3v_codeTier] = &[
-        R3v_codeTier::Plus,
-        R3v_codeTier::Pro,
-        R3v_codeTier::Max,
-        R3v_codeTier::Ultra,
-        R3v_codeTier::Flagship,
+impl R3vCodeTier {
+    pub const ALL: &'static [R3vCodeTier] = &[
+        R3vCodeTier::Plus,
+        R3vCodeTier::Pro,
+        R3vCodeTier::Max,
+        R3vCodeTier::Ultra,
+        R3vCodeTier::Flagship,
     ];
 
     pub fn retail_price_usd(self) -> u32 {
@@ -86,7 +86,7 @@ impl R3v_codeTier {
     }
 
     /// Whether an account on this tier may use a model gated at `required`.
-    pub fn allows(self, required: R3v_codeTier) -> bool {
+    pub fn allows(self, required: R3vCodeTier) -> bool {
         self >= required
     }
 }
@@ -107,7 +107,7 @@ pub struct CuratedModel {
     pub default_enabled: bool,
     pub routing_policy: UpstreamRoutingPolicy,
     /// Minimum subscription tier that may use this model.
-    pub min_tier: R3v_codeTier,
+    pub min_tier: R3vCodeTier,
     pub note: &'static str,
 }
 
@@ -118,7 +118,7 @@ pub const CURATED_MODELS: &[CuratedModel] = &[
         aliases: &["claude-opus-4-8", "opus-4-8", "opus 4.8", "claude opus 4.8"],
         default_enabled: true,
         routing_policy: UpstreamRoutingPolicy::ServerManaged,
-        min_tier: R3v_codeTier::Plus,
+        min_tier: R3vCodeTier::Plus,
         note: "Frontier model; routed server-side to Anthropic by the r3v_code router.",
     },
     CuratedModel {
@@ -132,7 +132,7 @@ pub const CURATED_MODELS: &[CuratedModel] = &[
         ],
         default_enabled: false,
         routing_policy: UpstreamRoutingPolicy::ServerManaged,
-        min_tier: R3v_codeTier::Plus,
+        min_tier: R3vCodeTier::Plus,
         note: "Frontier model; routed server-side to Amazon Bedrock by the r3v_code router.",
     },
     CuratedModel {
@@ -141,7 +141,7 @@ pub const CURATED_MODELS: &[CuratedModel] = &[
         aliases: &["gpt-5.5", "gpt-5-5", "gpt 5.5"],
         default_enabled: false,
         routing_policy: UpstreamRoutingPolicy::ServerManaged,
-        min_tier: R3v_codeTier::Plus,
+        min_tier: R3vCodeTier::Plus,
         note: "Frontier model; routed server-side to OpenAI by the r3v_code router.",
     },
     CuratedModel {
@@ -150,7 +150,7 @@ pub const CURATED_MODELS: &[CuratedModel] = &[
         aliases: &["claude-fable-5", "fable-5", "fable 5", "claude fable 5"],
         default_enabled: false,
         routing_policy: UpstreamRoutingPolicy::ServerManaged,
-        min_tier: R3v_codeTier::Ultra,
+        min_tier: R3vCodeTier::Ultra,
         note: "Ultra-tier model; routed server-side to Anthropic by the r3v_code router.",
     },
     CuratedModel {
@@ -159,7 +159,7 @@ pub const CURATED_MODELS: &[CuratedModel] = &[
         aliases: &["gpt-5.6-sol", "gpt 5.6 sol", "sol"],
         default_enabled: false,
         routing_policy: UpstreamRoutingPolicy::ServerManaged,
-        min_tier: R3v_codeTier::Plus,
+        min_tier: R3vCodeTier::Plus,
         note: "Frontier model; routed server-side to OpenAI by the r3v_code router.",
     },
     CuratedModel {
@@ -168,7 +168,7 @@ pub const CURATED_MODELS: &[CuratedModel] = &[
         aliases: &["qwen3-coder-next", "qwen 3 coder next", "qwen3 coder next"],
         default_enabled: false,
         routing_policy: UpstreamRoutingPolicy::ServerManaged,
-        min_tier: R3v_codeTier::Plus,
+        min_tier: R3vCodeTier::Plus,
         note: "Open-weight coding model; routed server-side to Amazon Bedrock by the r3v_code router.",
     },
     CuratedModel {
@@ -181,7 +181,7 @@ pub const CURATED_MODELS: &[CuratedModel] = &[
         ],
         default_enabled: false,
         routing_policy: UpstreamRoutingPolicy::ServerManaged,
-        min_tier: R3v_codeTier::Plus,
+        min_tier: R3vCodeTier::Plus,
         note: "Open-weight coding model; routed server-side to Amazon Bedrock by the r3v_code router.",
     },
     CuratedModel {
@@ -190,7 +190,7 @@ pub const CURATED_MODELS: &[CuratedModel] = &[
         aliases: &["deepseek-v3.2", "deepseek v3.2", "deepseek 3.2"],
         default_enabled: false,
         routing_policy: UpstreamRoutingPolicy::ServerManaged,
-        min_tier: R3v_codeTier::Plus,
+        min_tier: R3vCodeTier::Plus,
         note: "Open-weight reasoning and coding model; routed server-side to Amazon Bedrock by the r3v_code router.",
     },
     CuratedModel {
@@ -199,7 +199,7 @@ pub const CURATED_MODELS: &[CuratedModel] = &[
         aliases: &["nova-2-lite", "nova 2 lite", "amazon nova 2 lite"],
         default_enabled: false,
         routing_policy: UpstreamRoutingPolicy::ServerManaged,
-        min_tier: R3v_codeTier::Plus,
+        min_tier: R3vCodeTier::Plus,
         note: "Recent efficient multimodal model; routed server-side to Amazon Bedrock by the r3v_code router.",
     },
     CuratedModel {
@@ -208,7 +208,7 @@ pub const CURATED_MODELS: &[CuratedModel] = &[
         aliases: &["minimax-m2.5", "minimax m2.5", "minimax m2 5"],
         default_enabled: false,
         routing_policy: UpstreamRoutingPolicy::ServerManaged,
-        min_tier: R3v_codeTier::Plus,
+        min_tier: R3vCodeTier::Plus,
         note: "Recent reasoning and coding model; routed server-side to Amazon Bedrock by the r3v_code router.",
     },
     CuratedModel {
@@ -217,7 +217,7 @@ pub const CURATED_MODELS: &[CuratedModel] = &[
         aliases: &["mistral-large-3", "mistral large 3"],
         default_enabled: false,
         routing_policy: UpstreamRoutingPolicy::ServerManaged,
-        min_tier: R3v_codeTier::Plus,
+        min_tier: R3vCodeTier::Plus,
         note: "Open-weight general and coding model; routed server-side to Amazon Bedrock by the r3v_code router.",
     },
     CuratedModel {
@@ -226,7 +226,7 @@ pub const CURATED_MODELS: &[CuratedModel] = &[
         aliases: &["kimi-k2.5", "kimi k2.5", "kimi k2 5"],
         default_enabled: false,
         routing_policy: UpstreamRoutingPolicy::ServerManaged,
-        min_tier: R3v_codeTier::Plus,
+        min_tier: R3vCodeTier::Plus,
         note: "Recent reasoning and agentic model; routed server-side to Amazon Bedrock by the r3v_code router.",
     },
     CuratedModel {
@@ -235,7 +235,7 @@ pub const CURATED_MODELS: &[CuratedModel] = &[
         aliases: &["kimi-k2-thinking", "kimi k2 thinking"],
         default_enabled: false,
         routing_policy: UpstreamRoutingPolicy::ServerManaged,
-        min_tier: R3v_codeTier::Plus,
+        min_tier: R3vCodeTier::Plus,
         note: "Reasoning-focused model; routed server-side to Amazon Bedrock by the r3v_code router.",
     },
     CuratedModel {
@@ -248,7 +248,7 @@ pub const CURATED_MODELS: &[CuratedModel] = &[
         ],
         default_enabled: false,
         routing_policy: UpstreamRoutingPolicy::ServerManaged,
-        min_tier: R3v_codeTier::Plus,
+        min_tier: R3vCodeTier::Plus,
         note: "Efficient open-weight reasoning model; routed server-side to Amazon Bedrock by the r3v_code router.",
     },
     CuratedModel {
@@ -257,7 +257,7 @@ pub const CURATED_MODELS: &[CuratedModel] = &[
         aliases: &["gpt-oss-120b", "gpt oss 120b", "openai gpt oss 120b"],
         default_enabled: false,
         routing_policy: UpstreamRoutingPolicy::ServerManaged,
-        min_tier: R3v_codeTier::Plus,
+        min_tier: R3vCodeTier::Plus,
         note: "Large open-weight reasoning model; routed server-side to Amazon Bedrock by the r3v_code router.",
     },
     CuratedModel {
@@ -266,7 +266,7 @@ pub const CURATED_MODELS: &[CuratedModel] = &[
         aliases: &["gpt-oss-20b", "gpt oss 20b", "openai gpt oss 20b"],
         default_enabled: false,
         routing_policy: UpstreamRoutingPolicy::ServerManaged,
-        min_tier: R3v_codeTier::Plus,
+        min_tier: R3vCodeTier::Plus,
         note: "Efficient open-weight reasoning model; routed server-side to Amazon Bedrock by the r3v_code router.",
     },
     CuratedModel {
@@ -275,7 +275,7 @@ pub const CURATED_MODELS: &[CuratedModel] = &[
         aliases: &["qwen3-next-80b", "qwen3 next 80b", "qwen 3 next 80b a3b"],
         default_enabled: false,
         routing_policy: UpstreamRoutingPolicy::ServerManaged,
-        min_tier: R3v_codeTier::Plus,
+        min_tier: R3vCodeTier::Plus,
         note: "Open-weight general and coding model; routed server-side to Amazon Bedrock by the r3v_code router.",
     },
     CuratedModel {
@@ -284,7 +284,7 @@ pub const CURATED_MODELS: &[CuratedModel] = &[
         aliases: &["glm-5", "glm 5", "zai glm 5"],
         default_enabled: false,
         routing_policy: UpstreamRoutingPolicy::ServerManaged,
-        min_tier: R3v_codeTier::Plus,
+        min_tier: R3vCodeTier::Plus,
         note: "Recent general and coding model; routed server-side to Amazon Bedrock by the r3v_code router.",
     },
     CuratedModel {
@@ -293,7 +293,7 @@ pub const CURATED_MODELS: &[CuratedModel] = &[
         aliases: &["glm-4.7-flash", "glm 4.7 flash", "zai glm 4.7 flash"],
         default_enabled: false,
         routing_policy: UpstreamRoutingPolicy::ServerManaged,
-        min_tier: R3v_codeTier::Plus,
+        min_tier: R3vCodeTier::Plus,
         note: "Efficient recent general model; routed server-side to Amazon Bedrock by the r3v_code router.",
     },
 ];
@@ -340,23 +340,23 @@ pub fn is_curated_model(model: &str) -> bool {
 /// `/v1/me` is the source of truth; the last-known tier is persisted to
 /// `r3v_code-subscription.env` (`R3V_CODE_TIER`). Unknown/absent tier behaves like
 /// Plus for backward compatibility.
-pub fn effective_tier() -> R3v_codeTier {
-    cached_tier().unwrap_or(R3v_codeTier::Plus)
+pub fn effective_tier() -> R3vCodeTier {
+    cached_tier().unwrap_or(R3vCodeTier::Plus)
 }
 
 /// The last tier reported by the backend, if any was persisted.
-pub fn cached_tier() -> Option<R3v_codeTier> {
+pub fn cached_tier() -> Option<R3vCodeTier> {
     provider_catalog::load_env_value_from_env_or_config(R3V_CODE_TIER_ENV, R3V_CODE_ENV_FILE)
         .as_deref()
-        .and_then(R3v_codeTier::parse)
+        .and_then(R3vCodeTier::parse)
 }
 
 /// Persist the last-known tier reported by the backend (`None` clears it).
-pub fn store_cached_tier(tier: Option<R3v_codeTier>) -> anyhow::Result<()> {
+pub fn store_cached_tier(tier: Option<R3vCodeTier>) -> anyhow::Result<()> {
     provider_catalog::save_env_value_to_env_file(
         R3V_CODE_TIER_ENV,
         R3V_CODE_ENV_FILE,
-        tier.map(R3v_codeTier::as_str),
+        tier.map(R3vCodeTier::as_str),
     )
 }
 
@@ -601,7 +601,7 @@ mod tests {
         assert_eq!(
             CURATED_MODELS
                 .iter()
-                .filter(|model| model.min_tier == R3v_codeTier::Plus)
+                .filter(|model| model.min_tier == R3vCodeTier::Plus)
                 .map(|model| model.id)
                 .collect::<Vec<_>>(),
             EXPECTED_PLUS_MODELS
@@ -609,7 +609,7 @@ mod tests {
         assert_eq!(
             CURATED_MODELS
                 .iter()
-                .filter(|model| model.min_tier == R3v_codeTier::Ultra)
+                .filter(|model| model.min_tier == R3vCodeTier::Ultra)
                 .map(|model| model.id)
                 .collect::<Vec<_>>(),
             vec!["claude-fable-5"]
@@ -617,7 +617,7 @@ mod tests {
         assert!(
             CURATED_MODELS
                 .iter()
-                .all(|model| model.min_tier != R3v_codeTier::Flagship)
+                .all(|model| model.min_tier != R3vCodeTier::Flagship)
         );
         assert_eq!(CURATED_MODELS.len(), 19);
         assert!(find_curated_model("magistral-small-1.2").is_none());
@@ -630,14 +630,14 @@ mod tests {
     #[test]
     fn tier_pricing_matches_launched_plans() {
         let expected = [
-            (R3v_codeTier::Plus, "plus", "Plus", 10, 18.00),
-            (R3v_codeTier::Pro, "pro", "Pro", 20, 40.00),
-            (R3v_codeTier::Max, "max", "Max", 100, 225.00),
-            (R3v_codeTier::Ultra, "ultra", "Ultra", 200, 500.00),
-            (R3v_codeTier::Flagship, "flagship", "Solo", 1000, 3000.00),
+            (R3vCodeTier::Plus, "plus", "Plus", 10, 18.00),
+            (R3vCodeTier::Pro, "pro", "Pro", 20, 40.00),
+            (R3vCodeTier::Max, "max", "Max", 100, 225.00),
+            (R3vCodeTier::Ultra, "ultra", "Ultra", 200, 500.00),
+            (R3vCodeTier::Flagship, "flagship", "Solo", 1000, 3000.00),
         ];
 
-        assert_eq!(R3v_codeTier::ALL, expected.map(|(tier, ..)| tier));
+        assert_eq!(R3vCodeTier::ALL, expected.map(|(tier, ..)| tier));
         for (tier, id, display_name, retail_price, usable_budget) in expected {
             assert_eq!(tier.as_str(), id);
             assert_eq!(tier.display_name(), display_name);
@@ -648,28 +648,25 @@ mod tests {
 
     #[test]
     fn tier_parse_round_trips() {
-        for tier in R3v_codeTier::ALL {
-            assert_eq!(R3v_codeTier::parse(tier.as_str()), Some(*tier));
+        for tier in R3vCodeTier::ALL {
+            assert_eq!(R3vCodeTier::parse(tier.as_str()), Some(*tier));
         }
-        assert_eq!(R3v_codeTier::parse("PLUS"), Some(R3v_codeTier::Plus));
-        assert_eq!(R3v_codeTier::parse(" Pro "), Some(R3v_codeTier::Pro));
-        assert_eq!(R3v_codeTier::parse("MAX"), Some(R3v_codeTier::Max));
-        assert_eq!(R3v_codeTier::parse(" ultra "), Some(R3v_codeTier::Ultra));
+        assert_eq!(R3vCodeTier::parse("PLUS"), Some(R3vCodeTier::Plus));
+        assert_eq!(R3vCodeTier::parse(" Pro "), Some(R3vCodeTier::Pro));
+        assert_eq!(R3vCodeTier::parse("MAX"), Some(R3vCodeTier::Max));
+        assert_eq!(R3vCodeTier::parse(" ultra "), Some(R3vCodeTier::Ultra));
         assert_eq!(
-            R3v_codeTier::parse(" Flagship "),
-            Some(R3v_codeTier::Flagship)
+            R3vCodeTier::parse(" Flagship "),
+            Some(R3vCodeTier::Flagship)
         );
-        assert_eq!(
-            R3v_codeTier::parse(" Solo "),
-            Some(R3v_codeTier::Flagship)
-        );
-        assert_eq!(R3v_codeTier::parse("starter"), None);
+        assert_eq!(R3vCodeTier::parse(" Solo "), Some(R3vCodeTier::Flagship));
+        assert_eq!(R3vCodeTier::parse("starter"), None);
     }
 
     #[test]
     fn tier_gating_follows_catalog_order() {
-        for (account_index, account_tier) in R3v_codeTier::ALL.iter().copied().enumerate() {
-            for (required_index, required_tier) in R3v_codeTier::ALL.iter().copied().enumerate() {
+        for (account_index, account_tier) in R3vCodeTier::ALL.iter().copied().enumerate() {
+            for (required_index, required_tier) in R3vCodeTier::ALL.iter().copied().enumerate() {
                 assert_eq!(
                     account_tier.allows(required_tier),
                     account_index >= required_index,
@@ -685,18 +682,18 @@ mod tests {
     fn model_entitlements_match_paid_tiers() {
         for model in CURATED_MODELS {
             match model.id {
-                "claude-fable-5" => assert_eq!(model.min_tier, R3v_codeTier::Ultra),
-                _ => assert_eq!(model.min_tier, R3v_codeTier::Plus),
+                "claude-fable-5" => assert_eq!(model.min_tier, R3vCodeTier::Ultra),
+                _ => assert_eq!(model.min_tier, R3vCodeTier::Plus),
             }
         }
 
-        for tier in R3v_codeTier::ALL {
+        for tier in R3vCodeTier::ALL {
             for model in EXPECTED_PLUS_MODELS {
                 assert!(tier.allows(find_curated_model(model).unwrap().min_tier));
             }
             assert_eq!(
                 tier.allows(find_curated_model("claude-fable-5").unwrap().min_tier),
-                matches!(tier, R3v_codeTier::Ultra | R3v_codeTier::Flagship)
+                matches!(tier, R3vCodeTier::Ultra | R3vCodeTier::Flagship)
             );
         }
     }
@@ -712,7 +709,7 @@ mod tests {
         );
 
         assert_eq!(cached_tier(), None);
-        assert_eq!(effective_tier(), R3v_codeTier::Plus);
+        assert_eq!(effective_tier(), R3vCodeTier::Plus);
         for model in EXPECTED_PLUS_MODELS {
             assert!(is_model_allowed_for_current_tier(model));
         }
@@ -720,9 +717,9 @@ mod tests {
 
         crate::r3v_code_core::env::set_var(R3V_CODE_TIER_ENV, "mystery");
         assert_eq!(cached_tier(), None);
-        assert_eq!(effective_tier(), R3v_codeTier::Plus);
+        assert_eq!(effective_tier(), R3vCodeTier::Plus);
 
-        for tier in [R3v_codeTier::Pro, R3v_codeTier::Max] {
+        for tier in [R3vCodeTier::Pro, R3vCodeTier::Max] {
             crate::r3v_code_core::env::set_var(R3V_CODE_TIER_ENV, tier.as_str());
             assert_eq!(effective_tier(), tier);
             for model in EXPECTED_PLUS_MODELS {
@@ -731,13 +728,13 @@ mod tests {
             assert!(!is_model_allowed_for_current_tier("claude-fable-5"));
         }
 
-        crate::r3v_code_core::env::set_var(R3V_CODE_TIER_ENV, R3v_codeTier::Ultra.as_str());
-        assert_eq!(effective_tier(), R3v_codeTier::Ultra);
+        crate::r3v_code_core::env::set_var(R3V_CODE_TIER_ENV, R3vCodeTier::Ultra.as_str());
+        assert_eq!(effective_tier(), R3vCodeTier::Ultra);
         assert!(is_model_allowed_for_current_tier("claude-fable-5"));
 
         crate::r3v_code_core::env::remove_var(R3V_CODE_TIER_ENV);
-        store_cached_tier(Some(R3v_codeTier::Flagship)).expect("persist tier");
-        assert_eq!(cached_tier(), Some(R3v_codeTier::Flagship));
+        store_cached_tier(Some(R3vCodeTier::Flagship)).expect("persist tier");
+        assert_eq!(cached_tier(), Some(R3vCodeTier::Flagship));
         assert!(is_model_allowed_for_current_tier("claude-fable-5"));
         assert!(is_model_allowed_for_current_tier("gpt-5.6-sol"));
 

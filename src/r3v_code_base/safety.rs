@@ -333,9 +333,7 @@ impl SafetySystem {
 
     /// Persist a transcript to ~/.r3v_code/ambient/transcripts/{timestamp}.json
     pub fn save_transcript(&self, transcript: &AmbientTranscript) -> Result<()> {
-        let dir = storage::r3v_code_dir()?
-            .join("ambient")
-            .join("transcripts");
+        let dir = storage::r3v_code_dir()?.join("ambient").join("transcripts");
         storage::ensure_dir(&dir)?;
 
         let filename = transcript.started_at.format("%Y-%m-%d-%H%M%S").to_string();
@@ -359,9 +357,7 @@ fn queue_path() -> Result<std::path::PathBuf> {
 }
 
 fn history_path() -> Result<std::path::PathBuf> {
-    Ok(storage::r3v_code_dir()?
-        .join("safety")
-        .join("history.json"))
+    Ok(storage::r3v_code_dir()?.join("safety").join("history.json"))
 }
 
 fn persist_queue(queue: &[PermissionRequest]) -> Result<()> {

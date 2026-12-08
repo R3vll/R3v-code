@@ -5,7 +5,7 @@ use chrono::{DateTime, Utc};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum SessionSource {
-    R3v_code,
+    R3vCode,
     ClaudeCode,
     Codex,
     Pi,
@@ -16,7 +16,7 @@ pub enum SessionSource {
 impl SessionSource {
     pub fn badge(self) -> Option<&'static str> {
         match self {
-            Self::R3v_code => None,
+            Self::R3vCode => None,
             Self::ClaudeCode => Some("🧵 Claude Code"),
             Self::Codex => Some("🧠 Codex"),
             Self::Pi => Some("π Pi"),
@@ -279,25 +279,21 @@ mod tests {
     #[test]
     fn source_predicates_cover_provider_and_model_fallbacks() {
         assert!(session_is_claude_code(
-            SessionSource::R3v_code,
+            SessionSource::R3vCode,
             "imported_cc_123"
         ));
         assert!(session_is_codex(
-            SessionSource::R3v_code,
+            SessionSource::R3vCode,
             Some("openai/codex-mini")
         ));
+        assert!(session_is_pi(SessionSource::R3vCode, Some("pi-main"), None));
         assert!(session_is_pi(
-            SessionSource::R3v_code,
-            Some("pi-main"),
-            None
-        ));
-        assert!(session_is_pi(
-            SessionSource::R3v_code,
+            SessionSource::R3vCode,
             None,
             Some("vendor/pi-fast")
         ));
         assert!(session_is_open_code(
-            SessionSource::R3v_code,
+            SessionSource::R3vCode,
             Some("opencode-go")
         ));
     }

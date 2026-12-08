@@ -471,9 +471,9 @@ pub fn parse_markdown(text: &str) -> Document {
             }
             Event::InlineMath(math) => {
                 if in_table {
-                    current_cell.push_str(
-                        &crate::r3v_code_render_core::math::render_inline_latex(&math),
-                    );
+                    current_cell.push_str(&crate::r3v_code_render_core::math::render_inline_latex(
+                        &math,
+                    ));
                 } else {
                     if let Some(marker) = pending_item_marker.take() {
                         spans.push(StyledSpan::new(marker, StyleRole::Dim));
@@ -488,9 +488,9 @@ pub fn parse_markdown(text: &str) -> Document {
             }
             Event::DisplayMath(math) => {
                 if in_table {
-                    current_cell.push_str(
-                        &crate::r3v_code_render_core::math::render_inline_latex(&math),
-                    );
+                    current_cell.push_str(&crate::r3v_code_render_core::math::render_inline_latex(
+                        &math,
+                    ));
                 } else {
                     flush_paragraph(
                         &mut doc,

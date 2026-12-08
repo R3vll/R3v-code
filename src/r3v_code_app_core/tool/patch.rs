@@ -126,7 +126,6 @@ impl Tool for PatchTool {
             return Err(anyhow::anyhow!("No valid patches found in input"));
         }
 
-
         let mut results = Vec::new();
         let mut succeeded = 0usize;
         let mut failed = 0usize;

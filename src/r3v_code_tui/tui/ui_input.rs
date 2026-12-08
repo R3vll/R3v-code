@@ -1952,8 +1952,7 @@ pub(super) fn draw_status(frame: &mut Frame, app: &dyn TuiState, area: Rect, pen
                 let bar_speed = if decorative {
                     1.6
                 } else {
-                    crate::r3v_code_tui_style::theme::LIVENESS_INDICATOR_FPS
-                        / trailing_width as f32
+                    crate::r3v_code_tui_style::theme::LIVENESS_INDICATOR_FPS / trailing_width as f32
                 };
                 let progress = elapsed * bar_speed % 1.0;
                 let head_pos = ((progress * trailing_width as f32) as usize) % trailing_width;
@@ -5358,10 +5357,7 @@ fn rendered_input_selection_cols(
         return None;
     }
     let row_start = segment.start_grapheme
-        + crate::r3v_code_tui::tui::core::byte_offset_to_grapheme_index(
-            &segment.text,
-            local_start,
-        );
+        + crate::r3v_code_tui::tui::core::byte_offset_to_grapheme_index(&segment.text, local_start);
     let row_end = segment.start_grapheme
         + crate::r3v_code_tui::tui::core::byte_offset_to_grapheme_index(&segment.text, local_end);
     if row_start >= row_end {

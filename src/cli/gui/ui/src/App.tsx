@@ -198,6 +198,8 @@ export default function App() {
     activeTab,
     setActiveTab,
     fontSize,
+    appUpdateNotice,
+    setAppUpdateNotice,
   } = useApp();
   const { dir, lang, setLang } = useTranslation();
   const isAr = lang === 'ar';
@@ -1062,6 +1064,13 @@ export default function App() {
           <button type="button" onClick={() => bridge.connect()}>
             {isAr ? 'إعادة الاتصال' : 'Reconnect'}
           </button>
+        </div>
+      )}
+
+      {appUpdateNotice && (
+        <div className="ac-inline-error">
+          <span role="status">{appUpdateNotice}</span>
+          <button type="button" onClick={() => setAppUpdateNotice(null)}>{isAr ? 'إغلاق' : 'Dismiss'}</button>
         </div>
       )}
 

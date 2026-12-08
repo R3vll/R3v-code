@@ -5,8 +5,8 @@
 //! (`compact_process_title`, `session_name`, `set_title`) live in the
 //! `process_title` core module.
 
-use crate::r3v_code_base::process_title::{compact_process_title, session_name, set_title};
 use crate::cli::args::{AmbientCommand, Args, Command};
+use crate::r3v_code_base::process_title::{compact_process_title, session_name, set_title};
 
 pub(crate) fn initial_title(args: &Args) -> String {
     if args.gui {
@@ -24,6 +24,7 @@ pub(crate) fn initial_title(args: &Args) -> String {
         Some(Command::Account { .. }) => "r3v_code account".to_string(),
         Some(Command::Repl) => "r3v_code repl".to_string(),
         Some(Command::Update) => "r3v_code update".to_string(),
+        Some(Command::Quickstart) => "r3v_code quickstart".to_string(),
         Some(Command::Doctor { .. }) => "r3v_code doctor".to_string(),
         Some(Command::Telemetry(_)) => "r3v_code telemetry".to_string(),
         Some(Command::Version { .. }) => "r3v_code version".to_string(),
@@ -64,9 +65,7 @@ pub(crate) fn initial_title(args: &Args) -> String {
         Some(Command::Browser { .. }) => "r3v_code browser".to_string(),
         Some(Command::Replay { .. }) => "r3v_code replay".to_string(),
         Some(Command::Model(_)) => "r3v_code model".to_string(),
-        Some(Command::ProviderTestCoverage { .. }) => {
-            "r3v_code provider-test-coverage".to_string()
-        }
+        Some(Command::ProviderTestCoverage { .. }) => "r3v_code provider-test-coverage".to_string(),
         Some(Command::ProviderDoctor { .. }) => "r3v_code provider-doctor".to_string(),
         Some(Command::BugBounty { .. }) => "r3v_code bugbounty".to_string(),
         Some(Command::AuthTest { .. }) => "r3v_code auth-test".to_string(),

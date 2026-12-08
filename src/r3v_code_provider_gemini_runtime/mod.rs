@@ -105,8 +105,7 @@ impl GeminiProvider {
     }
 
     pub fn new() -> Self {
-        let model =
-            std::env::var("R3V_CODE_GEMINI_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.into());
+        let model = std::env::var("R3V_CODE_GEMINI_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.into());
         let provider = Self {
             client: gemini_http_client(),
             model: Arc::new(RwLock::new(model)),

@@ -1,6 +1,6 @@
 use super::{App, DisplayMessage};
-use crate::r3v_code_security_core::investigation::InvestigationStatus;
 use crate::engagement_runtime::EngagementRuntime;
+use crate::r3v_code_security_core::investigation::InvestigationStatus;
 
 fn command_rest<'a>(line: &'a str, command: &str) -> Option<&'a str> {
     if line == command {

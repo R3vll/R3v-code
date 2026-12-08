@@ -932,9 +932,7 @@ impl AccountPicker {
                 metric_span(
                     "ready",
                     summary.ready_count,
-                    crate::r3v_code_tui_style::role_color(
-                        crate::r3v_code_tui_style::Role::Success,
-                    ),
+                    crate::r3v_code_tui_style::role_color(crate::r3v_code_tui_style::Role::Success),
                 ),
                 Span::raw("  "),
                 metric_span(
@@ -962,9 +960,7 @@ impl AccountPicker {
                 spans.push(metric_span(
                     "accounts",
                     summary.named_account_count,
-                    crate::r3v_code_tui_style::role_color(
-                        crate::r3v_code_tui_style::Role::Accent,
-                    ),
+                    crate::r3v_code_tui_style::role_color(crate::r3v_code_tui_style::Role::Accent),
                 ));
             }
             return Line::from(spans);

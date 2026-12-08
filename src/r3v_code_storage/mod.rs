@@ -328,8 +328,7 @@ pub fn harden_user_config_permissions() {
         if let Ok(r3v_code_home) = r3v_code_dir()
             && r3v_code_home.exists()
         {
-            let _ =
-                crate::r3v_code_core::fs::set_directory_permissions_owner_only(&r3v_code_home);
+            let _ = crate::r3v_code_core::fs::set_directory_permissions_owner_only(&r3v_code_home);
         }
     }
 }
